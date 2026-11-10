@@ -1,0 +1,290 @@
+{
+ "id": "ld1-1643398853934-1643398875223-0",
+ "title": "Western Electric tangent galvanometer ",
+ "unitCode": "NMAH",
+ "type": "edanmdm",
+ "url": "edanmdm:nmah_703325",
+ "content": {
+  "freetext": {
+   "date": [
+    {
+     "label": "date made",
+     "content": "ca 1870"
+    }
+   ],
+   "name": [
+    {
+     "label": "maker",
+     "content": "Western Electric"
+    }
+   ],
+   "setName": [
+    {
+     "label": "See more items in",
+     "content": "Work and Industry: Electricity"
+    },
+    {
+     "label": "Exhibition",
+     "content": "Lighting a Revolution"
+    },
+    {
+     "label": "Exhibition Location",
+     "content": "National Museum of American History"
+    }
+   ],
+   "creditLine": [
+    {
+     "label": "Credit Line",
+     "content": "from Western Union Corporation"
+    }
+   ],
+   "dataSource": [
+    {
+     "label": "Data Source",
+     "content": "National Museum of American History"
+    }
+   ],
+   "identifier": [
+    {
+     "label": "ID Number",
+     "content": "EM.332099"
+    },
+    {
+     "label": "accession number",
+     "content": "294351"
+    },
+    {
+     "label": "catalog number",
+     "content": "332099"
+    },
+    {
+     "label": "collector/donor number",
+     "content": "100-678"
+    }
+   ],
+   "objectType": [
+    {
+     "label": "Object Name",
+     "content": "Galvanometer, Tangent"
+    },
+    {
+     "label": "Object Name",
+     "content": "galvanometer"
+    },
+    {
+     "label": "Other Terms",
+     "content": "Galvanometer, Tangent; Measuring Devices"
+    }
+   ],
+   "physicalDescription": [
+    {
+     "label": "Physical Description",
+     "content": "rubber (part: material)"
+    },
+    {
+     "label": "Physical Description",
+     "content": "glass (part: material)"
+    },
+    {
+     "label": "Physical Description",
+     "content": "brass (part: material)"
+    },
+    {
+     "label": "Physical Description",
+     "content": "copper (part: material)"
+    },
+    {
+     "label": "Physical Description",
+     "content": "steel (part: material)"
+    },
+    {
+     "label": "Measurements",
+     "content": "overall: 8 1/2 in x 7 1/2 in x 8 in; 21.59 cm x 19.05 cm x 20.32 cm"
+    }
+   ]
+  },
+  "indexedStructured": {
+   "date": [
+    "1870s"
+   ],
+   "name": [
+    "Western Electric"
+   ],
+   "exhibition": [
+    {
+     "building": "NMAH",
+     "exhibitionTitle": "Lighting a Revolution"
+    }
+   ],
+   "object_type": [
+    "Galvanometer, Tangent",
+    "galvanometer",
+    "Galvanometer, Tangent; Measuring Devices"
+   ],
+   "onPhysicalExhibit": [
+    "Yes"
+   ],
+   "online_media_type": [
+    "Images"
+   ]
+  },
+  "descriptiveNonRepeating": {
+   "guid": "https://n2t.net/ark:/65665/ng49ca746a5-1ec6-704b-e053-15f76fa0b4fa",
+   "title": {
+    "label": "Title",
+    "content": "Western Electric tangent galvanometer "
+   },
+   "record_ID": "nmah_703325",
+   "unit_code": "NMAH",
+   "title_sort": "WESTERN ELECTRIC TANGENT GALVANOMETER ",
+   "data_source": "National Museum of American History",
+   "online_media": {
+    "media": [
+     {
+      "id": "3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876",
+      "type": "3d_voyager",
+      "usage": {
+       "text": "",
+       "codes": "",
+       "access": "CC0"
+      },
+      "content": "https://3d-api.si.edu/voyager/3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876",
+      "resources": [
+       {
+        "url": "https://3d-api.si.edu/content/document/3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876/resources/tangent-galvanometer-full_resolution-obj.zip",
+        "name": "Western Electric tangent galvanometer",
+        "type": "3D mesh",
+        "title": "Western Electric tangent galvanometer (Full resolution 3D mesh, obj, scale in in)",
+        "category": "Full resolution",
+        "filename": "tangent-galvanometer-full_resolution-obj.zip",
+        "attributes": [
+         {
+          "UNITS": "in",
+          "FILE_TYPE": "zip",
+          "MODEL_FILE_TYPE": "obj",
+          "DRACO_COMPRESSED": false,
+          "GLTF_STANDARDIZED": false
+         },
+         {
+          "FILE_SIZE": 603582970
+         }
+        ]
+       },
+       {
+        "url": "https://3d-api.si.edu/content/document/3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876/resources/tangent-galvanometer-150k-4096-obj.zip",
+        "name": "Western Electric tangent galvanometer",
+        "type": "3D mesh",
+        "title": "Western Electric tangent galvanometer (Low resolution 3D mesh, obj, scale in in)",
+        "category": "Low resolution",
+        "filename": "tangent-galvanometer-150k-4096-obj.zip",
+        "attributes": [
+         {
+          "UNITS": "in",
+          "FILE_TYPE": "zip",
+          "MODEL_FILE_TYPE": "obj",
+          "DRACO_COMPRESSED": false,
+          "GLTF_STANDARDIZED": false
+         },
+         {
+          "FILE_SIZE": 8152314
+         }
+        ]
+       },
+       {
+        "url": "https://3d-api.si.edu/content/document/3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876/resources/tangent-galvanometer-150k-4096-gltf.zip",
+        "name": "Western Electric tangent galvanometer",
+        "type": "3D mesh",
+        "title": "Western Electric tangent galvanometer (Low resolution 3D mesh, gltf, scale in in)",
+        "category": "Low resolution",
+        "filename": "tangent-galvanometer-150k-4096-gltf.zip",
+        "attributes": [
+         {
+          "UNITS": "in",
+          "FILE_TYPE": "zip",
+          "MODEL_FILE_TYPE": "gltf",
+          "DRACO_COMPRESSED": false,
+          "GLTF_STANDARDIZED": false
+         },
+         {
+          "FILE_SIZE": 7776396
+         }
+        ]
+       },
+       {
+        "url": "https://3d-api.si.edu/content/document/3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876/resources/tangent-galvanometer-150k-4096.glb",
+        "name": "Western Electric tangent galvanometer",
+        "type": "3D mesh",
+        "title": "Western Electric tangent galvanometer (Low resolution 3D mesh, glb, scale in in)",
+        "category": "Low resolution",
+        "filename": "tangent-galvanometer-150k-4096.glb",
+        "attributes": [
+         {
+          "UNITS": "in",
+          "FILE_TYPE": "glb",
+          "MODEL_FILE_TYPE": "glb",
+          "DRACO_COMPRESSED": false,
+          "GLTF_STANDARDIZED": false
+         },
+         {
+          "FILE_SIZE": 9628652
+         }
+        ]
+       },
+       {
+        "url": "https://3d-api.si.edu/content/document/3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876/resources/tangent-galvanometer-150k-2048-medium-100k-2048_std.usdz",
+        "name": "Western Electric tangent galvanometer",
+        "type": "3D mesh",
+        "title": "Western Electric tangent galvanometer (iOS AR model 3D mesh, usdz, scale in m)",
+        "category": "iOS AR model",
+        "filename": "tangent-galvanometer-150k-2048-medium-100k-2048_std.usdz",
+        "attributes": [
+         {
+          "UNITS": "m",
+          "FILE_TYPE": "usdz",
+          "MODEL_FILE_TYPE": "usdz",
+          "DRACO_COMPRESSED": false,
+          "GLTF_STANDARDIZED": false
+         },
+         {
+          "FILE_SIZE": 4569247
+         }
+        ]
+       },
+       {
+        "url": "https://3d-api.si.edu/content/document/3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876/resources/tangent-galvanometer-150k-2048-medium-100k-2048_std_draco.glb",
+        "name": "Western Electric tangent galvanometer",
+        "type": "3D mesh",
+        "title": "Western Electric tangent galvanometer (Low resolution 3D mesh, glb, scale in m)",
+        "category": "Low resolution",
+        "filename": "tangent-galvanometer-150k-2048-medium-100k-2048_std_draco.glb",
+        "attributes": [
+         {
+          "UNITS": "m",
+          "FILE_TYPE": "glb",
+          "MODEL_FILE_TYPE": "glb",
+          "DRACO_COMPRESSED": true,
+          "GLTF_STANDARDIZED": true
+         },
+         {
+          "FILE_SIZE": 1904088
+         }
+        ]
+       }
+      ],
+      "thumbnail": "https://3d-api.si.edu/content/document/3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876/scene-image-thumb.jpg",
+      "voyagerId": "3d_package:b8360103-172b-4ab2-a6ac-ab7ee9786876"
+     }
+    ],
+    "mediaCount": 1
+   },
+   "metadata_usage": {
+    "access": "CC0"
+   }
+  }
+ },
+ "hash": "bc635d5f5694c1a22f368aceecb870f102e578e7",
+ "docSignature": "e3cb4ee040edc28e080368f2ae767d45",
+ "timestamp": "1663782564",
+ "lastTimeUpdated": "1793203747",
+ "version": "1793181923"
+}

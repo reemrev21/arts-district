@@ -1,0 +1,184 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { cleanText, curateNatural, floorFor, khsResultUsable, pickCc0Glb, rightsProblem, toArtifact, verifiedDate } from './lib.mjs';
+
+const load = () => JSON.parse(readFileSync(new URL('./fixtures/record.json', import.meta.url), 'utf8'));
+const media = (record) => record.content.descriptiveNonRepeating.online_media.media;
+
+describe('pickCc0Glb', () => {
+  it('CC0 미디어의 glb 중 가장 작은 파일을 고른다', () => {
+    const picked = pickCc0Glb(load());
+    expect(picked.url).toMatch(/_std_draco\.glb$/);
+    expect(picked.size).toBe(1904088);
+  });
+
+  it('CC0 가 아니면 null', () => {
+    const record = load();
+    media(record)[0].usage.access = 'Usage conditions apply';
+    expect(pickCc0Glb(record)).toBeNull();
+  });
+
+  it('usage 정보가 없으면 null', () => {
+    const record = load();
+    delete media(record)[0].usage;
+    expect(pickCc0Glb(record)).toBeNull();
+  });
+
+  it('glb 리소스가 없으면 null', () => {
+    const record = load();
+    media(record)[0].resources = media(record)[0].resources.filter((r) => !r.url.endsWith('.glb'));
+    expect(pickCc0Glb(record)).toBeNull();
+  });
+});
+
+describe('rightsProblem', () => {
+  it('제한 표기가 없으면 null', () => {
+    expect(rightsProblem(load())).toBeNull();
+  });
+
+  it('메타데이터 이용조건이 CC0 가 아니면 사유를 돌려준다', () => {
+    const record = load();
+    record.content.descriptiveNonRepeating.metadata_usage = { access: 'Usage conditions apply' };
+    expect(rightsProblem(record)).toMatch(/metadata/);
+  });
+
+  it('objectRights 에 CC0 가 아닌 제한이 적혀 있으면 사유를 돌려준다', () => {
+    const record = load();
+    record.content.freetext.objectRights = [{ label: 'Restrictions & Rights', content: '© Someone, all rights reserved' }];
+    expect(rightsProblem(record)).toMatch(/objectRights/);
+  });
+
+  it('objectRights 가 CC0 이면 null', () => {
+    const record = load();
+    record.content.freetext.objectRights = [{ label: 'Restrictions & Rights', content: 'CC0' }];
+    expect(rightsProblem(record)).toBeNull();
+  });
+});
+
+describe('floorFor', () => {
+  it.each([
+    ['National Museum of American History', 2],
+    ['National Museum of African American History and Culture', 2],
+    ['National Postal Museum', 2],
+    ['National Museum of Asian Art', 3],
+    ['National Portrait Gallery', 3],
+    ['Smithsonian American Art Museum', 3],
+    ['Cooper Hewitt, Smithsonian Design Museum', 3],
+    ['National Museum of African Art', 3],
+    ['NMNH - Paleobiology Dept.', 4],
+    ['National Air and Space Museum', 5],
+    ['Smithsonian Astrophysical Observatory', 5],
+  ])('%s → %i층', (source, floor) => {
+    expect(floorFor(source)).toEqual({ floor, room: source });
+  });
+
+  it('배정 규칙에 없는 기관은 null', () => {
+    expect(floorFor('Smithsonian Gardens')).toBeNull();
+    expect(floorFor(undefined)).toBeNull();
+  });
+});
+
+describe('toArtifact', () => {
+  it('레코드를 매니페스트 항목으로 바꾼다', () => {
+    const artifact = toArtifact(load(), '2026-11-10');
+    expect(artifact).toMatchObject({
+      id: 'si-nmah_703325',
+      source: 'smithsonian',
+      title: 'Western Electric tangent galvanometer',
+      holder: 'National Museum of American History',
+      floor: 2,
+      room: 'National Museum of American History',
+      model: '/models/si/nmah_703325.glb',
+      license: 'CC0',
+      attribution: 'National Museum of American History, Smithsonian Open Access (CC0)',
+      sourceUrl: 'https://n2t.net/ark:/65665/ng49ca746a5-1ec6-704b-e053-15f76fa0b4fa',
+      licenseEvidenceUrl: 'https://www.si.edu/openaccess',
+      verifiedAt: '2026-11-10',
+      description: '',
+    });
+    expect(artifact.downloadUrl).toMatch(/^https:\/\/3d-api\.si\.edu\//);
+    expect(artifact.facts).toContainEqual(['제작 시기', 'ca 1870']);
+    expect(artifact.facts).toContainEqual(['제작자', 'Western Electric']);
+  });
+
+  it('설명 계열 notes 만 description 으로 잇는다', () => {
+    const record = load();
+    record.content.freetext.notes = [
+      { label: 'Summary', content: 'First.' },
+      { label: 'Record Last Modified', content: '1 Jan 2020' },
+      { label: 'Description', content: 'Second.' },
+    ];
+    expect(toArtifact(record, '2026-11-10').description).toBe('First.\n\nSecond.');
+  });
+
+  it('CC0 glb 가 없으면 null', () => {
+    const record = load();
+    media(record)[0].usage.access = 'Usage conditions apply';
+    expect(toArtifact(record, '2026-11-10')).toBeNull();
+  });
+});
+
+describe('curateNatural', () => {
+  const item = (id, title, room = 'NMNH - A') => ({ id, title, room, floor: 4 });
+
+  it('전시실마다 속(제목 첫 단어)이 겹치지 않게 고른다', () => {
+    const picked = curateNatural(
+      [item('1', 'Unio poeyanus'), item('2', 'Unio flexuosa'), item('3', 'Unio alba'), item('4', 'Canis lupus'), item('5', 'Felis catus')],
+      3,
+    );
+    expect(picked.map((a) => a.title.split(' ')[0]).sort()).toEqual(['Canis', 'Felis', 'Unio']);
+  });
+
+  it('속이 모자라면 남은 것으로 정원을 채운다', () => {
+    const picked = curateNatural([item('1', 'Unio a'), item('2', 'Unio b'), item('3', 'Canis c')], 3);
+    expect(picked).toHaveLength(3);
+  });
+
+  it('입력 순서와 무관하게 같은 결과를 낸다', () => {
+    const items = [item('1', 'Unio b'), item('2', 'Unio a'), item('3', 'Canis c'), item('4', 'Felis d')];
+    const ids = (list) => curateNatural(list, 2).map((a) => a.id);
+    expect(ids(items)).toEqual(ids([...items].reverse()));
+  });
+
+  it('4층이 아닌 유물은 그대로 통과시킨다', () => {
+    const other = { id: 'x', title: 'Thing', room: 'R', floor: 2 };
+    expect(curateNatural([other, item('1', 'Unio a'), item('2', 'Unio b')], 1)).toContainEqual(other);
+  });
+});
+
+describe('cleanText', () => {
+  it('<br/> 는 줄바꿈으로, 다른 태그와 ** 강조 표시는 지운다', () => {
+    expect(cleanText('첫 줄.<br/>둘째 **건순합(健順閤)** 줄<BR>the <i>Edgefield Hive</i>')).toBe(
+      '첫 줄.\n둘째 건순합(健順閤) 줄\nthe Edgefield Hive',
+    );
+  });
+
+  it('부등호가 든 보통 글은 그대로 둔다', () => {
+    expect(cleanText('길이 < 3 m, 무게 > 2 kg')).toBe('길이 < 3 m, 무게 > 2 kg');
+  });
+});
+
+describe('toArtifact 의 글 정리', () => {
+  it('제목·설명·세부 정보에 태그가 남지 않는다', () => {
+    const record = load();
+    record.content.descriptiveNonRepeating.title.content = 'Module <i>Columbia</i>';
+    for (const note of record.content.freetext.notes ?? []) note.content = `<em>${note.content}</em>`;
+    const artifact = toArtifact(record, '2026-11-10');
+    expect(artifact.title).toBe('Module Columbia');
+    expect(JSON.stringify([artifact.description, artifact.facts])).not.toMatch(/<\/?em>/);
+  });
+});
+
+describe('verifiedDate', () => {
+  it('가장 오래된 확인 시각의 날짜를 쓴다', () => {
+    expect(verifiedDate([Date.UTC(2026, 10, 10, 5), Date.UTC(2026, 10, 3, 23)])).toBe('2026-11-03');
+  });
+});
+
+describe('khsResultUsable', () => {
+  it('수집이 오류로 끝났거나 한 건도 없으면 기존 자료를 바꾸지 않는다', () => {
+    expect(khsResultUsable([{ id: 'khs-1' }], 'fetch failed')).toBe(false);
+    expect(khsResultUsable([], '')).toBe(false);
+    expect(khsResultUsable([{ id: 'khs-1' }], '')).toBe(true);
+  });
+});

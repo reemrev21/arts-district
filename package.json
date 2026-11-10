@@ -1,0 +1,30 @@
+{
+  "name": "3d-museum",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run validate && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "validate": "tsx scripts/validate-manifest.mjs",
+    "collect": "node scripts/collect/smithsonian.mjs && node scripts/collect/khs.mjs",
+    "credits": "node scripts/gen-credits.mjs",
+    "postinstall": "node scripts/copy-draco.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@types/three": "^0.187.0",
+    "adm-zip": "^0.6.1",
+    "jsdom": "^29.1.1",
+    "obj2gltf": "^3.2.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.7",
+    "vitest": "^5.1.0"
+  }
+}
