@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FloorNo } from '../data/types';
-import { ATRIUM, FLOOR_HEIGHT, FOOTPRINT, buildLayout, groundHeightAt, roomsNear } from './layout';
+import { ATRIUM, FLOOR_HEIGHT, FOOTPRINT, arrivalPoint, buildLayout, groundHeightAt, roomsNear } from './layout';
 
 const make = (counts: number[]) => {
   const items: { id: string; floor: FloorNo; room: string }[] = [];
@@ -149,5 +149,23 @@ describe('roomsNear', () => {
     const near = roomsNear(layout, [0, 0, -30], 5);
     const south = layout.rooms.find((room) => room.floor === 1 && room.bounds.max[2] > 30)!;
     expect(near).not.toContain(south.id);
+  });
+});
+
+describe('arrivalPoint', () => {
+  const layout = buildLayout(
+    Array.from({ length: 200 }, (_, index) => ({ id: `a${index}`, floor: ((index % 5) + 1) as 1 | 2 | 3 | 4 | 5, room: 'r' })),
+  );
+  it.each([1, 2, 3, 4, 5] as const)('%i층 도착 자리는 그 층 바닥 위이고 벽·전시대와 겹치지 않는다', (floor) => {
+    const { position, yaw } = arrivalPoint(floor);
+    const [x, y, z] = position;
+    expect(y).toBe((floor - 1) * FLOOR_HEIGHT);
+    expect(groundHeightAt(x, z, y)).toBe(y);
+    expect(Number.isFinite(yaw)).toBe(true);
+    const margin = 0.6;
+    const hit = layout.colliders.find(
+      (box) => box.max[1] > y + 0.3 && box.min[1] < y + 1.8 && x > box.min[0] - margin && x < box.max[0] + margin && z > box.min[2] - margin && z < box.max[2] + margin,
+    );
+    expect(hit).toBeUndefined();
   });
 });

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FloorNo } from '../data/types';
+import { PALETTES, type Theme } from '../ui/theme';
 import {
   A,
   COLUMNS,
@@ -23,14 +24,10 @@ const TILE = 6; // 재질 무늬 한 장이 덮는 길이(m)
 const SLAB = 0.5;
 const DOOR_HEIGHT = 4.6;
 
-/** 층별 벽 색조: 1층 따뜻한 석재, 2층 붉은 톤, 3층 녹색 톤, 4층 청회색, 5층 남색 */
-export const FLOOR_TINTS: Record<FloorNo, number> = {
-  1: 0x9a8a72,
-  2: 0x6b302b,
-  3: 0x2c4f45,
-  4: 0x4b5a68,
-  5: 0x263257,
-};
+const FLOORS: FloorNo[] = [1, 2, 3, 4, 5];
+const PLASTER = '#f4f2ee'; // 색은 재질 색으로 입힌다 (화면 모드에 따라 바뀐다)
+
+export type Building = THREE.Group & { setTheme(theme: Theme): void };
 
 /** 결정적 난수 (같은 무늬가 매번 나오게) */
 function seeded(seed: number): () => number {
@@ -41,7 +38,8 @@ function seeded(seed: number): () => number {
   };
 }
 
-function marbleTexture(base: string, vein: string, seed: number): THREE.Texture {
+/** 흙벽 같은 무광 질감: 결이나 무늬 없이 고운 입자와 옅은 얼룩만 둔다. */
+function plasterTexture(base: string, seed: number): THREE.Texture {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -49,38 +47,27 @@ function marbleTexture(base: string, vein: string, seed: number): THREE.Texture 
   const random = seeded(seed);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, size, size);
-  // 얼룩
-  for (let i = 0; i < 90; i++) {
-    const radius = 30 + random() * 110;
+  // 손으로 바른 듯한 옅은 얼룩
+  for (let i = 0; i < 60; i++) {
+    const radius = 60 + random() * 140;
     const x = random() * size;
     const y = random() * size;
     const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    const light = random() > 0.5;
-    gradient.addColorStop(0, light ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)');
+    gradient.addColorStop(0, random() > 0.5 ? 'rgba(255,250,240,0.02)' : 'rgba(0,0,0,0.014)');
     gradient.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = gradient;
     // 이음매가 보이지 않게 가장자리를 넘는 얼룩은 반대편에도 그린다.
     for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) ctx.fillRect(x + ox - radius, y + oy - radius, radius * 2, radius * 2);
   }
-  // 결
-  ctx.strokeStyle = vein;
-  for (let i = 0; i < 26; i++) {
-    ctx.globalAlpha = 0.08 + random() * 0.22;
-    ctx.lineWidth = 0.5 + random() * 1.8;
-    let x = random() * size;
-    let y = random() * size;
-    let angle = random() * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    for (let step = 0; step < 40; step++) {
-      angle += (random() - 0.5) * 0.7;
-      x += Math.cos(angle) * 14;
-      y += Math.sin(angle) * 14;
-      ctx.lineTo(x, y);
-    }
-    ctx.stroke();
+  // 고운 입자
+  const image = ctx.getImageData(0, 0, size, size);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const grain = (random() - 0.5) * 7;
+    image.data[i] += grain;
+    image.data[i + 1] += grain;
+    image.data[i + 2] += grain;
   }
-  ctx.globalAlpha = 1;
+  ctx.putImageData(image, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -103,22 +90,9 @@ function boxGeometry(x0: number, y0: number, z0: number, x1: number, y1: number,
   return geometry;
 }
 
-/** 세로 홈이 파인 기둥 몸통 */
-function flutedColumn(radius: number, height: number): THREE.BufferGeometry {
-  const flutes = 16;
-  const segments = flutes * 6;
-  const geometry = new THREE.CylinderGeometry(radius, radius, height, segments, 1, true);
-  const position = geometry.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i);
-    const z = position.getZ(i);
-    const angle = Math.atan2(z, x);
-    const groove = 1 - 0.07 * Math.pow(Math.abs(Math.sin((angle * flutes) / 2)), 0.6);
-    position.setX(i, x * groove);
-    position.setZ(i, z * groove);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
+/** 장식 없는 가는 원기둥 */
+function plainColumn(radius: number, height: number): THREE.BufferGeometry {
+  return new THREE.CylinderGeometry(radius, radius, height, 40, 1, true);
 }
 
 function signTexture(title: string, lines: string[]): THREE.Texture {
@@ -126,17 +100,14 @@ function signTexture(title: string, lines: string[]): THREE.Texture {
   canvas.width = 1024;
   canvas.height = 320;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#1b1712';
+  ctx.fillStyle = '#2b2a28';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = '#b8935a';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#d9b97c';
-  ctx.font = '600 84px "Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", Batang, serif';
+  ctx.fillStyle = '#f3f1ec';
+  ctx.font = '300 72px "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   ctx.fillText(title, canvas.width / 2, lines.length ? 104 : 160);
-  ctx.fillStyle = '#e9e2d3';
+  ctx.fillStyle = '#b3afa8';
   const shown = lines.slice(0, 3);
   if (lines.length > 3) shown[2] = `${shown[2]} 외`;
   const fontSize = shown.length > 2 ? 34 : 40;
@@ -152,18 +123,19 @@ function signTexture(title: string, lines: string[]): THREE.Texture {
   return texture;
 }
 
-export function createBuilding(layout: Layout): THREE.Group {
+export function createBuilding(layout: Layout): Building {
   const group = new THREE.Group();
   group.name = 'building';
   const top = FLOOR_COUNT * FLOOR_HEIGHT;
 
-  const floorMaterial = new THREE.MeshStandardMaterial({ map: marbleTexture('#7a7163', '#2e2820', 7), roughness: 0.55, metalness: 0.05 });
-  const stoneMaterial = new THREE.MeshStandardMaterial({ map: marbleTexture('#a99e8a', '#4f4739', 21), roughness: 0.62 });
-  const darkMaterial = new THREE.MeshStandardMaterial({ map: marbleTexture('#3a342c', '#0d0b09', 33), roughness: 0.5 });
-  const brassMaterial = new THREE.MeshStandardMaterial({ color: 0xb8935a, roughness: 0.32, metalness: 0.9 });
-  const wallTexture = marbleTexture('#d8d2c6', '#6b6457', 49);
+  // 공간은 물러나고 유물만 남게: 무늬·광택·금속 장식 없이 무광 면만 쓴다.
+  const floorMaterial = new THREE.MeshStandardMaterial({ map: plasterTexture(PLASTER, 7), roughness: 0.9 });
+  const stoneMaterial = new THREE.MeshStandardMaterial({ map: plasterTexture(PLASTER, 21), roughness: 0.95 });
+  const darkMaterial = new THREE.MeshStandardMaterial({ map: plasterTexture(PLASTER, 33), roughness: 0.9 });
+  const brassMaterial = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  const wallTexture = plasterTexture(PLASTER, 49);
   const wallMaterials = Object.fromEntries(
-    Object.entries(FLOOR_TINTS).map(([floor, tint]) => [floor, new THREE.MeshStandardMaterial({ map: wallTexture, color: tint, roughness: 0.85 })]),
+    FLOORS.map((floor) => [floor, new THREE.MeshStandardMaterial({ map: wallTexture, roughness: 1 })]),
   ) as Record<string, THREE.MeshStandardMaterial>;
 
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -228,15 +200,6 @@ export function createBuilding(layout: Layout): THREE.Group {
         // 문틀
         addBox(brassMaterial, side * doorMin, y + DOOR_HEIGHT - 0.08, z - 0.34, side * doorMax, y + DOOR_HEIGHT, z + 0.34);
       }
-    }
-
-    // 기둥 받침과 머리
-    for (const [x, z] of COLUMNS) {
-      const r = COLUMN_RADIUS + 0.22;
-      addBox(darkMaterial, x - r, y, z - r, x + r, y + 0.45, z + r);
-      addBox(stoneMaterial, x - r, y + FLOOR_HEIGHT - SLAB - 0.5, z - r, x + r, y + FLOOR_HEIGHT - SLAB, z + r);
-      addBox(brassMaterial, x - r + 0.08, y + 0.45, z - r + 0.08, x + r - 0.08, y + 0.53, z + r - 0.08);
-      addBox(brassMaterial, x - r + 0.08, y + FLOOR_HEIGHT - SLAB - 0.58, z - r + 0.08, x + r - 0.08, y + FLOOR_HEIGHT - SLAB - 0.5, z + r - 0.08);
     }
 
     // 위층 가운데 뚫린 공간의 난간
@@ -311,7 +274,7 @@ export function createBuilding(layout: Layout): THREE.Group {
   }
 
   // 기둥 몸통 (건물 전체 높이로 뻗는다)
-  const columns = new THREE.InstancedMesh(flutedColumn(COLUMN_RADIUS, top), stoneMaterial, COLUMNS.length);
+  const columns = new THREE.InstancedMesh(plainColumn(COLUMN_RADIUS * 0.7, top), stoneMaterial, COLUMNS.length);
   const matrix = new THREE.Matrix4();
   COLUMNS.forEach(([x, z], index) => columns.setMatrixAt(index, matrix.makeTranslation(x, top / 2, z)));
   columns.castShadow = true;
@@ -319,7 +282,8 @@ export function createBuilding(layout: Layout): THREE.Group {
   group.add(columns);
 
   // 천창: 빛나는 유리판과 창살
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(INNER * 2, INNER * 2), new THREE.MeshBasicMaterial({ color: 0xfff1d6, toneMapped: false }));
+  const glassMaterial = new THREE.MeshBasicMaterial({ toneMapped: false });
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(INNER * 2, INNER * 2), glassMaterial);
   glass.rotation.x = Math.PI / 2;
   glass.position.y = top + SLAB - 0.05;
   group.add(glass);
@@ -327,7 +291,8 @@ export function createBuilding(layout: Layout): THREE.Group {
   for (let v = -INNER; v <= INNER; v += 3) {
     bars.push(boxGeometry(v - 0.09, top, -INNER, v + 0.09, top + 0.3, INNER), boxGeometry(-INNER, top, v - 0.09, INNER, top + 0.3, v + 0.09));
   }
-  group.add(new THREE.Mesh(mergeGeometries(bars.map((bar) => (bar.index ? bar.toNonIndexed() : bar)), false), new THREE.MeshBasicMaterial({ color: 0x15120e })));
+  const barMaterial = new THREE.MeshBasicMaterial();
+  group.add(new THREE.Mesh(mergeGeometries(bars.map((bar) => (bar.index ? bar.toNonIndexed() : bar)), false), barMaterial));
 
   // 천창에서 내려오는 빛기둥
   const shaftCanvas = document.createElement('canvas');
@@ -344,7 +309,7 @@ export function createBuilding(layout: Layout): THREE.Group {
     new THREE.MeshBasicMaterial({
       map: new THREE.CanvasTexture(shaftCanvas),
       transparent: true,
-      opacity: 0.1,
+      opacity: 0.02,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -356,7 +321,8 @@ export function createBuilding(layout: Layout): THREE.Group {
   group.add(shaft);
 
   // 1층 남쪽 입구: 밖의 빛이 드는 닫힌 문
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(5, 6.4), new THREE.MeshBasicMaterial({ color: 0xffe2b0, toneMapped: false }));
+  const doorMaterial = new THREE.MeshBasicMaterial({ toneMapped: false });
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(5, 6.4), doorMaterial);
   door.position.set(0, 3.2, HALF - 0.02);
   door.rotation.y = Math.PI;
   group.add(door);
@@ -409,5 +375,17 @@ export function createBuilding(layout: Layout): THREE.Group {
     group.add(sign);
   }
 
-  return group;
+  return Object.assign(group, {
+    setTheme(theme: Theme) {
+      const palette = PALETTES[theme];
+      floorMaterial.color.set(palette.floor);
+      stoneMaterial.color.set(palette.stone);
+      darkMaterial.color.set(palette.trim);
+      brassMaterial.color.set(palette.rail);
+      for (const floor of FLOORS) wallMaterials[String(floor)].color.set(palette.walls[floor]);
+      glassMaterial.color.set(palette.glass);
+      barMaterial.color.set(palette.bars);
+      doorMaterial.color.set(palette.door);
+    },
+  });
 }

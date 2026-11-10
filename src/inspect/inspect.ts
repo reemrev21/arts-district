@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { ExhibitInfo } from '../data/catalog';
 import { renderInfoPanel } from '../ui/infoPanel';
+import { PALETTES, type Theme } from '../ui/theme';
 
 export interface Inspect {
   /** source 가 null 이면(모델을 아직 못 불러옴) 정보만 보여 준다 */
@@ -11,25 +12,28 @@ export interface Inspect {
   readonly isOpen: boolean;
   render(): void;
   resize(): void;
+  setTheme(theme: Theme): void;
 }
 
 const NARROW = 760;
 
 export function createInspect(renderer: THREE.WebGLRenderer, onClose: () => void): Inspect {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0f0d0b);
+  const background = new THREE.Color();
+  scene.background = background;
   const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
-  scene.add(new THREE.HemisphereLight(0xfff4e2, 0x2a2420, 0.9));
-  const key = new THREE.DirectionalLight(0xfff0d8, 2.6);
+  const hemi = new THREE.HemisphereLight(0xffffff);
+  scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xfff6ea, 2.6);
   key.position.set(3, 4, 4);
-  const fill = new THREE.DirectionalLight(0xbfd4ff, 0.9);
+  const fill = new THREE.DirectionalLight(0xe2e8f2, 0.7);
   fill.position.set(-4, 2, 1);
-  const rim = new THREE.DirectionalLight(0xffd9a3, 1.6);
+  const rim = new THREE.DirectionalLight(0xfff0e0, 1.2);
   rim.position.set(0, 3, -5);
   scene.add(key, fill, rim);
   const stand = new THREE.Mesh(
     new THREE.CylinderGeometry(1.25, 1.3, 0.06, 64),
-    new THREE.MeshStandardMaterial({ color: 0x241f1a, roughness: 0.6 }),
+    new THREE.MeshStandardMaterial({ roughness: 1 }),
   );
   stand.position.y = -0.03;
   scene.add(stand);
@@ -113,13 +117,20 @@ export function createInspect(renderer: THREE.WebGLRenderer, onClose: () => void
     get isOpen() {
       return open;
     },
+    setTheme(theme) {
+      const palette = PALETTES[theme];
+      background.set(palette.inspectBackground);
+      (stand.material as THREE.MeshStandardMaterial).color.set(palette.inspectStand);
+      hemi.groundColor.set(palette.inspectGround);
+      hemi.intensity = palette.inspectHemi;
+    },
     open(info, source) {
       if (open) close();
       open = true;
       body.replaceChildren(renderInfoPanel(info));
       body.scrollTop = 0;
       overlay.hidden = false;
-      hint.textContent = source ? '드래그로 돌리고, 휠로 확대·축소합니다' : '3D 모델을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.';
+      hint.textContent = source ? '끌어서 돌리고, 휠이나 두 손가락으로 확대·축소합니다' : '3D 모델을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.';
       stand.visible = Boolean(source);
       resetButton.hidden = !source;
 

@@ -3,16 +3,20 @@ import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ExhibitInfo } from '../data/catalog';
+import { PALETTES, type Theme } from '../ui/theme';
 import { FLOOR_HEIGHT, PEDESTAL_HEIGHT, PEDESTAL_SIZE, roomsNear, type Layout, type Slot } from '../world/layout';
 import { fitTransform } from './fitTransform';
+import { prepareModel } from './modelFixes';
 
-export const TARGET_SIZE = 1.6;
+export const TARGET_SIZE = 2.4;
 const ROOM_RADIUS = 30;
 const LOAD_RADIUS = 24;
 const UNLOAD_RADIUS = 30;
 const MAX_LOADED = 32;
 const MAX_CONCURRENT = 3;
 const PICK_DISTANCE = 6;
+/** 화면에서 직접 눌러 고를 수 있는 거리 */
+export const TAP_DISTANCE = 16;
 const UPDATE_INTERVAL = 0.25;
 
 type Entry = { state: 'loading' | 'loaded' | 'failed'; wanted: boolean; object: THREE.Object3D | null };
@@ -22,12 +26,16 @@ export interface Exhibits {
   update(playerPos: THREE.Vector3, dt?: number): void;
   /** 조준선이 닿은 6m 이내의 유물 */
   pick(raycaster: THREE.Raycaster): ExhibitInfo | null;
+  /** 광선이 닿은 maxDistance 이내의 유물과 거리 */
+  pickHit(raycaster: THREE.Raycaster, maxDistance: number): { info: ExhibitInfo; distance: number } | null;
   /** 불러온 모델. 아직 없거나 실패했으면 null */
   getObject(id: string): THREE.Object3D | null;
   /** 조준 중인 전시대를 밝힌다 */
   highlight(id: string | null): void;
   /** 텍스처 최대 크기 (품질 단계에 따라) */
   maxTextureSize: number;
+  /** 화면 모드에 맞춰 전시대 색과 유물 밝기를 바꾼다 */
+  setTheme(theme: Theme): void;
   readonly loadedCount: number;
 }
 
@@ -76,21 +84,23 @@ function shrinkTextures(object: THREE.Object3D, maxSize: number) {
 }
 
 /** 전시대 조명을 받은 것처럼 모델 자체를 조금 밝힌다 (유물마다 실시간 광원을 두지 않기 위해) */
-function spotlight(object: THREE.Object3D) {
+function spotlight(object: THREE.Object3D, glow: [number, number]) {
   object.traverse((child) => {
     const mesh = child as THREE.Mesh;
     mesh.castShadow = false;
     const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
     for (const material of materials) {
       const standard = material as THREE.MeshStandardMaterial;
-      if (!standard.isMeshStandardMaterial || standard.emissiveMap) continue;
+      if (!standard.isMeshStandardMaterial) continue;
+      standard.emissiveIntensity = standard.map ? glow[0] : glow[1];
+      if (standard.emissiveMap) continue;
       if (standard.map) {
         standard.emissiveMap = standard.map;
         standard.emissive.set(0xffffff);
       } else {
+        // 텍스처 없는 모델은 음영으로 형태가 읽히도록 조금만 밝힌다.
         standard.emissive.copy(standard.color);
       }
-      standard.emissiveIntensity = 0.3;
     }
   });
 }
@@ -101,62 +111,64 @@ export function createExhibits(scene: THREE.Scene, layout: Layout, catalog: Exhi
   const slotById = new Map(slots.map((slot) => [slot.artifactId, slot]));
   const slotsByRoom = new Map(layout.rooms.map((room) => [room.id, room.slots.filter((slot) => infoById.has(slot.artifactId))]));
   const entries = new Map<string, Entry>();
+  let modelGlow = PALETTES.dark.glow;
   const group = new THREE.Group();
   group.name = 'exhibits';
   scene.add(group);
 
-  // 전시대, 윗판, 빛기둥은 한 번에 그린다.
+  // 전시대, 윗판, 바닥 빛은 한 번에 그린다.
   const matrix = new THREE.Matrix4();
   const count = Math.max(1, slots.length);
+  const pedestalMaterial = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  const plateMaterial = new THREE.MeshStandardMaterial({ roughness: 0.8 });
   const pedestals = new THREE.InstancedMesh(
     new THREE.BoxGeometry(PEDESTAL_SIZE, PEDESTAL_HEIGHT, PEDESTAL_SIZE),
-    new THREE.MeshStandardMaterial({ color: 0x2b2620, roughness: 0.55 }),
+    pedestalMaterial,
     count,
   );
   const plates = new THREE.InstancedMesh(
     new THREE.BoxGeometry(PEDESTAL_SIZE + 0.08, 0.05, PEDESTAL_SIZE + 0.08),
-    new THREE.MeshStandardMaterial({ color: 0xb8935a, roughness: 0.35, metalness: 0.9 }),
+    plateMaterial,
     count,
   );
-  const coneGeometry = new THREE.ConeGeometry(0.95, 5.2, 24, 1, true);
-  const coneCanvas = document.createElement('canvas');
-  coneCanvas.width = 4;
-  coneCanvas.height = 128;
-  const coneCtx = coneCanvas.getContext('2d')!;
-  const fade = coneCtx.createLinearGradient(0, 0, 0, 128);
-  fade.addColorStop(0, 'rgba(255,232,190,0.9)');
-  fade.addColorStop(1, 'rgba(255,232,190,0)');
-  coneCtx.fillStyle = fade;
-  coneCtx.fillRect(0, 0, 4, 128);
-  const cones = new THREE.InstancedMesh(
-    coneGeometry,
+  // 전시대 둘레 바닥에 떨어지는 빛 웅덩이 (실제 광원 대신 그린다)
+  const poolCanvas = document.createElement('canvas');
+  poolCanvas.width = poolCanvas.height = 128;
+  const poolCtx = poolCanvas.getContext('2d')!;
+  const glow = poolCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  glow.addColorStop(0, 'rgba(255,240,222,0.5)');
+  glow.addColorStop(0.35, 'rgba(255,240,222,0.24)');
+  glow.addColorStop(1, 'rgba(255,240,222,0)');
+  poolCtx.fillStyle = glow;
+  poolCtx.fillRect(0, 0, 128, 128);
+  const pools = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(coneCanvas),
+      map: new THREE.CanvasTexture(poolCanvas),
       transparent: true,
-      opacity: 0.05,
+      opacity: 0.35,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide,
     }),
     count,
   );
   slots.forEach((slot, index) => {
     const [x, y, z] = slot.position;
+    pools.setMatrixAt(index, matrix.makeTranslation(x, y + 0.015, z));
     pedestals.setMatrixAt(index, matrix.makeTranslation(x, y + PEDESTAL_HEIGHT / 2, z));
     plates.setMatrixAt(index, matrix.makeTranslation(x, y + PEDESTAL_HEIGHT + 0.025, z));
-    cones.setMatrixAt(index, matrix.makeTranslation(x, y + PEDESTAL_HEIGHT + 2.6, z));
   });
-  pedestals.count = plates.count = cones.count = slots.length;
+  pedestals.count = plates.count = pools.count = slots.length;
   pedestals.receiveShadow = true;
-  for (const mesh of [pedestals, plates, cones]) {
+  for (const mesh of [pools, pedestals, plates]) {
     mesh.frustumCulled = false;
     group.add(mesh);
   }
 
   // 조준 표시: 전시대 윗면을 두르는 밝은 테두리
   const ring = new THREE.Mesh(
-    new THREE.BoxGeometry(PEDESTAL_SIZE + 0.2, 0.07, PEDESTAL_SIZE + 0.2),
-    new THREE.MeshBasicMaterial({ color: 0xffe2a6, toneMapped: false }),
+    new THREE.BoxGeometry(PEDESTAL_SIZE + 0.1, 0.03, PEDESTAL_SIZE + 0.1),
+    new THREE.MeshBasicMaterial(),
   );
   ring.visible = false;
   group.add(ring);
@@ -197,8 +209,9 @@ export function createExhibits(scene: THREE.Scene, layout: Layout, catalog: Exhi
             entries.delete(info.id);
             return;
           }
+          prepareModel(gltf.scene, info.id);
           shrinkTextures(gltf.scene, api.maxTextureSize);
-          spotlight(gltf.scene);
+          spotlight(gltf.scene, modelGlow);
           gltf.scene.updateMatrixWorld(true);
           const bounds = new THREE.Box3().setFromObject(gltf.scene);
           const { scale, offset } = fitTransform({ min: bounds.min.toArray(), max: bounds.max.toArray() }, TARGET_SIZE);
@@ -231,6 +244,15 @@ export function createExhibits(scene: THREE.Scene, layout: Layout, catalog: Exhi
 
   const api: Exhibits = {
     maxTextureSize: 1024,
+    setTheme(theme) {
+      const palette = PALETTES[theme];
+      modelGlow = palette.glow;
+      pedestalMaterial.color.set(palette.pedestal);
+      plateMaterial.color.set(palette.plate);
+      (pools.material as THREE.MeshBasicMaterial).opacity = palette.poolOpacity;
+      (ring.material as THREE.MeshBasicMaterial).color.set(palette.accent);
+      for (const entry of entries.values()) if (entry.object) spotlight(entry.object, modelGlow);
+    },
     get loadedCount() {
       let loaded = 0;
       for (const entry of entries.values()) if (entry.state === 'loaded') loaded++;
@@ -256,19 +278,22 @@ export function createExhibits(scene: THREE.Scene, layout: Layout, catalog: Exhi
       pump();
     },
     pick(raycaster) {
+      return api.pickHit(raycaster, PICK_DISTANCE)?.info ?? null;
+    },
+    pickHit(raycaster, maxDistance) {
       const origin = raycaster.ray.origin;
       let best: { id: string; distance: number } | null = null;
       for (const slot of slots) {
         const [x, y, z] = slot.position;
-        if (Math.abs(y - origin.y) > FLOOR_HEIGHT || Math.abs(x - origin.x) > PICK_DISTANCE + 2 || Math.abs(z - origin.z) > PICK_DISTANCE + 2) continue;
+        if (Math.abs(y - origin.y) > FLOOR_HEIGHT || Math.abs(x - origin.x) > maxDistance + 2 || Math.abs(z - origin.z) > maxDistance + 2) continue;
         const half = TARGET_SIZE / 2;
         box.min.set(x - half, y, z - half);
         box.max.set(x + half, y + PEDESTAL_HEIGHT + TARGET_SIZE + 0.1, z + half);
         if (!raycaster.ray.intersectBox(box, hit)) continue;
         const distance = hit.distanceTo(origin);
-        if (distance <= PICK_DISTANCE && (!best || distance < best.distance)) best = { id: slot.artifactId, distance };
+        if (distance <= maxDistance && (!best || distance < best.distance)) best = { id: slot.artifactId, distance };
       }
-      return best ? infoById.get(best.id)! : null;
+      return best ? { info: infoById.get(best.id)!, distance: best.distance } : null;
     },
     getObject(id) {
       const entry = entries.get(id);

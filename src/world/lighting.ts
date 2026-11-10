@@ -1,30 +1,34 @@
 // 조명과 품질 단계. 유물마다 실시간 광원을 두지 않고, 층 단위의 소수 광원만 쓴다.
 import * as THREE from 'three';
 import type { FloorNo } from '../data/types';
+import { PALETTES, type Theme } from '../ui/theme';
 import { A, FLOOR_COUNT, FLOOR_HEIGHT, HALF } from './layout';
 
 export type Quality = 'low' | 'medium' | 'high';
 export const QUALITIES: Quality[] = ['low', 'medium', 'high'];
 export const QUALITY_LABELS: Record<Quality, string> = { low: '낮음', medium: '보통', high: '높음' };
 
-const BACKGROUND = 0x0d0b09;
-
 export interface Lighting {
   setQuality(quality: Quality): void;
   /** 플레이어가 있는 층으로 전시실 조명을 옮긴다 */
   setFloor(floor: FloorNo): void;
+  /** 화면 모드에 맞춰 배경과 빛의 세기를 바꾼다 */
+  setTheme(theme: Theme): void;
   /** 품질 단계에 따른 블룸 사용 여부 */
   readonly bloom: boolean;
 }
 
 export function createLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Lighting {
-  scene.background = new THREE.Color(BACKGROUND);
-  scene.fog = new THREE.FogExp2(BACKGROUND, 0.011);
+  const background = new THREE.Color();
+  scene.background = background;
+  const fog = new THREE.FogExp2(0x000000, 0.01);
+  scene.fog = fog;
 
-  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2a2118, 0.22));
+  const hemi = new THREE.HemisphereLight();
+  scene.add(hemi);
 
-  // 천창으로 드는 주광
-  const sun = new THREE.DirectionalLight(0xffe6bd, 2.4);
+  // 천창으로 드는 햇빛
+  const sun = new THREE.DirectionalLight(0xfff4e6, 1.4);
   sun.position.set(7, FLOOR_COUNT * FLOOR_HEIGHT + 30, 5);
   sun.target.position.set(0, 0, 0);
   sun.shadow.mapSize.set(2048, 2048);
@@ -48,18 +52,18 @@ export function createLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer
     [24, 0, 24],
   ];
   const lamps = spots.map(([x, , z]) => {
-    const lamp = new THREE.PointLight(0xffd9a3, 90, 46, 1.7);
+    const lamp = new THREE.PointLight(0xfff1e2, 60, 48, 1.6);
     lamp.position.set(x, 6.5, z);
     scene.add(lamp);
     return lamp;
   });
-  const atrium = new THREE.PointLight(0xffe9c9, 110, 60, 1.6);
+  const atrium = new THREE.PointLight(0xfff4e8, 70, 56, 1.6);
   atrium.position.set(0, 7, 0);
   scene.add(atrium);
 
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   let bloom = false;
@@ -77,6 +81,19 @@ export function createLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer
         for (const one of Array.isArray(material) ? material : [material]) one.needsUpdate = true;
       });
       bloom = quality === 'high';
+    },
+    setTheme(theme) {
+      const palette = PALETTES[theme];
+      background.set(palette.background);
+      fog.color.set(palette.background);
+      fog.density = palette.fogDensity;
+      hemi.color.set(palette.hemiSky);
+      hemi.groundColor.set(palette.hemiGround);
+      hemi.intensity = palette.hemiIntensity;
+      sun.intensity = palette.sunIntensity;
+      for (const lamp of lamps) lamp.intensity = palette.lampIntensity;
+      atrium.intensity = palette.atriumIntensity;
+      renderer.toneMappingExposure = palette.exposure;
     },
     setFloor(floor) {
       const y = (floor - 1) * FLOOR_HEIGHT;

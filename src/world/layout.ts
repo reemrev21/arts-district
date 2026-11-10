@@ -16,7 +16,7 @@ export const HALF = FOOTPRINT / 2;
 export const A = ATRIUM / 2;
 /** 위층에서 뚫려 있는 가운데 공간의 반폭 */
 export const INNER = 9;
-export const PEDESTAL_SIZE = 1.2;
+export const PEDESTAL_SIZE = 1.5;
 export const PEDESTAL_HEIGHT = 1;
 /** 날개 사이 벽의 출입구 (|x| 기준 중심과 폭) */
 export const DOOR_CENTER = 26;
@@ -127,6 +127,11 @@ function slabAt(floor: number, x: number, z: number): boolean {
   const arriving = STAIRS[floor - 2];
   if (Math.abs(x) < INNER && z >= arriving.z0 && z <= arriving.z1) return false;
   return true;
+}
+
+/** 층 선택으로 옮겨 갈 때 서는 자리: 남관 가운데 통로에서 아트리움(북쪽)을 바라본다. */
+export function arrivalPoint(floor: FloorNo): { position: [number, number, number]; yaw: number } {
+  return { position: [0, floorY(floor), HALF - 7], yaw: 0 };
 }
 
 /** 발 높이 y 에서 (x, z) 로 갔을 때 설 수 있는 바닥 높이. 계단은 매끄러운 경사로 취급한다. */

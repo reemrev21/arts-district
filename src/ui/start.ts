@@ -8,11 +8,10 @@ export interface Start {
 }
 
 const HELP: [string, string][] = [
-  ['W A S D', '이동'],
-  ['마우스', '시점'],
-  ['Shift', '달리기'],
-  ['클릭', '유물 살펴보기'],
-  ['Esc', '나가기'],
+  ['끌기', '둘러보기'],
+  ['바닥 누르기', '걸어가기'],
+  ['유물 누르기', '살펴보기'],
+  ['W A S D', '걷기'],
 ];
 
 export function createStart(options: {
