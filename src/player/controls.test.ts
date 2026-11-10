@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Box } from '../world/layout';
+import type { Box } from '../world/types';
 import { PLAYER_RADIUS, stepPlayer, type PlayerState } from './stepPlayer';
 
 const wall: Box = { min: [-20, 0, -5], max: [20, 4, -4] };

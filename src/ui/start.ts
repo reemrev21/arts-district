@@ -1,6 +1,6 @@
-// 시작 화면: 로비의 층별 안내판.
-import type { FloorNo } from '../data/types';
-import { FLOOR_NAMES } from '../world/layout';
+// 시작 화면: 박물관 지구의 안내판. 다섯 박물관과 조작법을 보여 준다.
+import { MUSEUMS, type MuseumId } from '../data/museums';
+import { DISTRICT_NAME } from './hud';
 
 export interface Start {
   show(): void;
@@ -10,12 +10,14 @@ export interface Start {
 const HELP: [string, string][] = [
   ['끌기', '둘러보기'],
   ['바닥 누르기', '걸어가기'],
-  ['유물 누르기', '살펴보기'],
   ['W A S D', '걷기'],
+  ['Shift', '달리기'],
+  ['E', '입장 · 앉기 · 살펴보기'],
+  ['Esc', '메뉴 · 지도'],
 ];
 
 export function createStart(options: {
-  counts: Record<FloorNo, number>;
+  counts: Record<MuseumId, number>;
   webgl: boolean;
   onEnter: () => void;
   onCredits: () => void;
@@ -26,34 +28,35 @@ export function createStart(options: {
   const total = Object.values(options.counts).reduce((sum, count) => sum + count, 0);
 
   const head = document.createElement('header');
+  const eyebrow = document.createElement('p');
+  eyebrow.className = 'start-eyebrow';
+  eyebrow.textContent = DISTRICT_NAME;
   const title = document.createElement('h1');
   title.textContent = '열린 유물관';
   const lead = document.createElement('p');
   lead.className = 'start-lead';
-  lead.textContent = `스미스소니언과 국가유산청이 공개한 3D 유물 ${total}점을 다섯 층에 걸쳐 걸어서 둘러봅니다.`;
-  head.append(title, lead);
+  lead.textContent = `스미스소니언과 국가유산청이 공개한 3D 유물 ${total}점을, 거리를 따라 선 다섯 박물관에서 걸어서 둘러봅니다.`;
+  head.append(eyebrow, title, lead);
 
   const board = document.createElement('ol');
   board.className = 'directory';
-  board.setAttribute('aria-label', '층별 안내');
-  for (const floor of [5, 4, 3, 2, 1] as FloorNo[]) {
+  board.setAttribute('aria-label', '박물관 안내');
+  for (const museum of MUSEUMS) {
     const row = document.createElement('li');
     const no = document.createElement('span');
     no.className = 'directory-floor';
-    no.textContent = `${floor}층`;
+    no.textContent = museum.no;
     const name = document.createElement('span');
     name.className = 'directory-name';
-    name.textContent = FLOOR_NAMES[floor];
+    const latin = document.createElement('strong');
+    latin.textContent = museum.name;
+    const ko = document.createElement('span');
+    ko.textContent = `${museum.title} · ${museum.theme}`;
+    name.append(latin, ko);
     const count = document.createElement('span');
     count.className = 'directory-count';
-    count.textContent = `${options.counts[floor]}점`;
+    count.textContent = `${options.counts[museum.id]}점`;
     row.append(no, name, count);
-    if (floor === 1) {
-      const here = document.createElement('span');
-      here.className = 'directory-here';
-      here.textContent = '입구';
-      row.append(here);
-    }
     board.append(row);
   }
 
@@ -62,7 +65,7 @@ export function createStart(options: {
   const enter = document.createElement('button');
   enter.type = 'button';
   enter.className = 'primary';
-  enter.textContent = '입장하기';
+  enter.textContent = '거리로 들어가기';
   enter.addEventListener('click', options.onEnter);
   const credits = document.createElement('button');
   credits.type = 'button';

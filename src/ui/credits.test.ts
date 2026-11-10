@@ -54,10 +54,10 @@ describe('renderCredits', () => {
     expect(row.textContent).toContain('공공누리 제1유형 (출처표시)');
   });
 
-  it('층 순서대로 묶고 층마다 건수를 적는다', () => {
+  it('박물관 순서대로 묶고 박물관마다 건수를 적는다', () => {
     const el = renderCredits([item({}), khs]);
-    const heads = [...el.querySelectorAll('.credits-floor h3')].map((one) => one.textContent);
-    expect(heads).toEqual(['1층 한국 국가유산 (1건)', '5층 우주와 과학 (1건)']);
+    const heads = [...el.querySelectorAll('.credits-museum h3')].map((one) => one.textContent);
+    expect(heads).toEqual(['01 COSMOS 우주·과학관 (1건)', '05 HERITAGE 한국 국가유산관 (1건)']);
   });
 
   it('원본 링크는 http(s) 주소일 때만 건다', () => {
@@ -76,6 +76,12 @@ describe('renderCredits', () => {
     const hrefs = [...renderCredits([khs]).querySelectorAll('a')].map((a) => a.getAttribute('href'));
     expect(hrefs).toContain('https://www.si.edu/openaccess');
     expect(hrefs).toContain('https://www.kogl.or.kr/info/license.do');
+  });
+
+  it('건물·거리·소리는 직접 만든 것이고 박물관 이름이 지은 이름임을 밝힌다', () => {
+    const text = renderCredits([khs]).textContent!;
+    expect(text).toContain('외부 이미지·음원·건축 모델은 쓰지 않았고');
+    expect(text).toContain('실제 기관과 관계가 없습니다');
   });
 
   it('제목에 든 HTML 은 글자로만 보인다', () => {

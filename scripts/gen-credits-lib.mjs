@@ -1,5 +1,12 @@
 // CREDITS.md 본문을 만든다. 유물마다 "- " 로 시작하는 줄이 정확히 하나씩 나온다.
-const FLOOR_NAMES = { 1: '한국 국가유산', 2: '미국의 역사', 3: '세계의 예술', 4: '자연사', 5: '우주와 과학' };
+// 매니페스트의 분류 번호(floor)마다 그 유물이 전시되는 박물관. src/data/museums.ts 와 같은 순서와 이름이다.
+const MUSEUMS = [
+  { source: 5, label: '01 COSMOS 우주·과학관' },
+  { source: 4, label: '02 NATURA 자연사관' },
+  { source: 3, label: '03 ATELIER 세계 예술관' },
+  { source: 2, label: '04 ARCHIVE 미국 역사관' },
+  { source: 1, label: '05 HERITAGE 한국 국가유산관' },
+];
 const LICENSE_LABELS = { CC0: 'CC0 (퍼블릭 도메인)', 'KOGL-1': '공공누리 제1유형 (출처표시)' };
 
 const escape = (text) => String(text).replace(/\s+/g, ' ').replace(/([\\|\[\]<>*_`])/g, '\\$1');
@@ -12,9 +19,13 @@ export function creditsMarkdown(manifest) {
     '',
     '## 데이터',
     '',
-    '**Smithsonian Open Access (CC0)**: 2층부터 5층까지의 3D 모델. 3D 파일의 이용조건이 CC0 로 표시된 것만 실었습니다. 안내: <https://www.si.edu/openaccess>, CC0 1.0: <https://creativecommons.org/publicdomain/zero/1.0/deed.ko>',
+    '**Smithsonian Open Access (CC0)**: COSMOS · NATURA · ATELIER · ARCHIVE 네 박물관의 3D 모델. 3D 파일의 이용조건이 CC0 로 표시된 것만 실었습니다. 안내: <https://www.si.edu/openaccess>, CC0 1.0: <https://creativecommons.org/publicdomain/zero/1.0/deed.ko>',
     '',
-    '**국가유산청 공공데이터 (공공누리 제1유형, 출처표시)**: 1층의 3D 모델. 공공데이터포털에 공공누리 제1유형으로 개방된 자료이며, 화면에 맞게 크기와 용량을 줄였습니다. 안내: <https://www.kogl.or.kr/info/license.do>, 공공데이터포털: <https://www.data.go.kr>',
+    '**국가유산청 공공데이터 (공공누리 제1유형, 출처표시)**: HERITAGE(한국 국가유산관)의 3D 모델. 공공데이터포털에 공공누리 제1유형으로 개방된 자료이며, 화면에 맞게 크기와 용량을 줄였습니다. 안내: <https://www.kogl.or.kr/info/license.do>, 공공데이터포털: <https://www.data.go.kr>',
+    '',
+    '## 건물과 거리, 소리',
+    '',
+    '거리와 다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다. 외부 이미지·음원·건축 모델은 쓰지 않았고, 박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.',
     '',
     '## 소프트웨어',
     '',
@@ -22,10 +33,10 @@ export function creditsMarkdown(manifest) {
     '',
     `## 전시 유물 ${manifest.length}건`,
   ];
-  for (const floor of [1, 2, 3, 4, 5]) {
-    const items = manifest.filter((item) => item.floor === floor);
+  for (const museum of MUSEUMS) {
+    const items = manifest.filter((item) => item.floor === museum.source);
     if (!items.length) continue;
-    out.push('', `### ${floor}층 ${FLOOR_NAMES[floor]} (${items.length}건)`, '');
+    out.push('', `### ${museum.label} (${items.length}건)`, '');
     for (const item of items) {
       out.push(`- **${escape(item.title)}** / ${escape(item.attribution)} / ${LICENSE_LABELS[item.license] ?? escape(item.license)} / 원본 <${item.sourceUrl}> / 확인일 ${item.verifiedAt}`);
     }

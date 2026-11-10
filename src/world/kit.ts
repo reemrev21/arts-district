@@ -1,0 +1,540 @@
+// 거리와 박물관 내부가 함께 쓰는 만들기 도구: 절차 텍스처, 재질, 도형 모으기(Batcher), 글씨 판.
+// 텍스처는 모두 이 파일에서 캔버스로 직접 그린다 (외부 이미지 없음).
+import {
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  PlaneGeometry,
+  RepeatWrapping,
+  SRGBColorSpace,
+  Texture,
+} from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { seeded } from './types';
+
+export type TexName = 'plaster' | 'concrete' | 'stone' | 'wood' | 'pavers' | 'asphalt' | 'grass' | 'tile' | 'metal' | 'gravel';
+
+/** 텍스처 한 장이 덮는 길이 (m). UV 는 m 단위로 만들고 repeat 로 맞춘다. */
+const TEX_METRES: Record<TexName, number> = { plaster: 4, concrete: 4.8, stone: 3.2, wood: 3, pavers: 2.4, asphalt: 6, grass: 5, tile: 1.6, metal: 2, gravel: 3 };
+const PX = 512;
+
+function speckle(ctx: CanvasRenderingContext2D, amount: number, seed: number) {
+  const image = ctx.getImageData(0, 0, PX, PX);
+  const rand = seeded(seed);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const d = (rand() - 0.5) * 2 * amount;
+    image.data[i] += d;
+    image.data[i + 1] += d;
+    image.data[i + 2] += d;
+  }
+  ctx.putImageData(image, 0, 0);
+}
+function blotches(ctx: CanvasRenderingContext2D, count: number, strength: number, seed: number) {
+  const rand = seeded(seed);
+  for (let i = 0; i < count; i++) {
+    const x = rand() * PX;
+    const y = rand() * PX;
+    const r = 30 + rand() * 110;
+    const dark = rand() < 0.5;
+    // 이어 붙여도 티가 나지 않게 가장자리 너머에도 같이 그린다.
+    for (const ox of [-PX, 0, PX]) {
+      for (const oy of [-PX, 0, PX]) {
+        if (x + ox + r < 0 || x + ox - r > PX || y + oy + r < 0 || y + oy - r > PX) continue;
+        const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        g.addColorStop(0, dark ? `rgba(0,0,0,${strength})` : `rgba(255,255,255,${strength})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
+    }
+  }
+}
+const gray = (v: number) => `rgb(${v},${v},${v})`;
+
+const DRAW: Record<TexName, (ctx: CanvasRenderingContext2D) => void> = {
+  plaster(ctx) {
+    ctx.fillStyle = gray(236);
+    ctx.fillRect(0, 0, PX, PX);
+    blotches(ctx, 26, 0.035, 11);
+    speckle(ctx, 5, 12);
+  },
+  concrete(ctx) {
+    ctx.fillStyle = gray(214);
+    ctx.fillRect(0, 0, PX, PX);
+    blotches(ctx, 46, 0.06, 21);
+    // 거푸집 줄눈과 폼타이 자국
+    ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+    ctx.lineWidth = 1.5;
+    for (const v of [0, PX / 2]) {
+      ctx.beginPath();
+      ctx.moveTo(0, v + 0.75);
+      ctx.lineTo(PX, v + 0.75);
+      ctx.moveTo(v + 0.75, 0);
+      ctx.lineTo(v + 0.75, PX);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    for (const x of [PX * 0.125, PX * 0.375, PX * 0.625, PX * 0.875]) {
+      for (const y of [PX * 0.125, PX * 0.375, PX * 0.625, PX * 0.875]) {
+        ctx.beginPath();
+        ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    speckle(ctx, 9, 22);
+  },
+  stone(ctx) {
+    const rand = seeded(31);
+    const rows = 8;
+    const h = PX / rows;
+    for (let row = 0; row < rows; row++) {
+      const cols = 4;
+      const w = PX / cols;
+      const shift = (row % 2) * (w / 2);
+      for (let col = -1; col <= cols; col++) {
+        ctx.fillStyle = gray(Math.round(206 + rand() * 30));
+        ctx.fillRect(col * w + shift, row * h, w, h);
+      }
+    }
+    blotches(ctx, 30, 0.04, 32);
+    ctx.strokeStyle = 'rgba(0,0,0,0.26)';
+    ctx.lineWidth = 2;
+    for (let row = 0; row < rows; row++) {
+      const w = PX / 4;
+      const shift = (row % 2) * (w / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, row * h + 1);
+      ctx.lineTo(PX, row * h + 1);
+      for (let col = 0; col <= 4; col++) {
+        ctx.moveTo((col * w + shift) % PX, row * h);
+        ctx.lineTo((col * w + shift) % PX, row * h + h);
+      }
+      ctx.stroke();
+    }
+    speckle(ctx, 7, 33);
+  },
+  wood(ctx) {
+    const rand = seeded(41);
+    const rows = 16;
+    const h = PX / rows;
+    for (let row = 0; row < rows; row++) {
+      const offset = rand() * PX;
+      const length = PX / 2;
+      for (let piece = -1; piece < 3; piece++) {
+        const x = piece * length + offset - PX / 2;
+        const tone = Math.round(196 + rand() * 44);
+        ctx.fillStyle = gray(tone);
+        ctx.fillRect(x, row * h, length, h);
+        // 나뭇결
+        for (let streak = 0; streak < 9; streak++) {
+          ctx.strokeStyle = `rgba(0,0,0,${0.03 + rand() * 0.07})`;
+          ctx.lineWidth = 0.6 + rand();
+          const y = row * h + rand() * h;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.bezierCurveTo(x + length * 0.3, y + (rand() - 0.5) * 5, x + length * 0.7, y + (rand() - 0.5) * 5, x + length, y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(x, row * h, 1.5, h);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(0, row * h, PX, 1.5);
+    }
+    speckle(ctx, 4, 42);
+  },
+  pavers(ctx) {
+    const rand = seeded(51);
+    const rows = 12;
+    const cols = 6;
+    const h = PX / rows;
+    const w = PX / cols;
+    for (let row = 0; row < rows; row++) {
+      const shift = (row % 2) * (w / 2);
+      for (let col = -1; col <= cols; col++) {
+        ctx.fillStyle = gray(Math.round(188 + rand() * 46));
+        ctx.fillRect(col * w + shift + 1, row * h + 1, w - 2, h - 2);
+      }
+    }
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = gray(128);
+    ctx.fillRect(0, 0, PX, PX);
+    ctx.globalCompositeOperation = 'source-over';
+    speckle(ctx, 10, 52);
+  },
+  asphalt(ctx) {
+    ctx.fillStyle = gray(150);
+    ctx.fillRect(0, 0, PX, PX);
+    blotches(ctx, 30, 0.07, 61);
+    speckle(ctx, 26, 62);
+  },
+  grass(ctx) {
+    ctx.fillStyle = gray(176);
+    ctx.fillRect(0, 0, PX, PX);
+    blotches(ctx, 60, 0.09, 71);
+    const rand = seeded(72);
+    for (let i = 0; i < 5200; i++) {
+      ctx.strokeStyle = rand() < 0.5 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.16)';
+      ctx.lineWidth = 1;
+      const x = rand() * PX;
+      const y = rand() * PX;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rand() - 0.5) * 4, y - 3 - rand() * 5);
+      ctx.stroke();
+    }
+    speckle(ctx, 12, 73);
+  },
+  tile(ctx) {
+    // 기와: 세로로 둥근 골이 이어지고 가로로 겹친 줄이 보인다.
+    const cols = 4;
+    const w = PX / cols;
+    for (let col = 0; col < cols; col++) {
+      const g = ctx.createLinearGradient(col * w, 0, (col + 1) * w, 0);
+      g.addColorStop(0, gray(96));
+      g.addColorStop(0.2, gray(150));
+      g.addColorStop(0.42, gray(236));
+      g.addColorStop(0.64, gray(160));
+      g.addColorStop(0.8, gray(100));
+      g.addColorStop(1, gray(84));
+      ctx.fillStyle = g;
+      ctx.fillRect(col * w, 0, w, PX);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    for (let row = 0; row < 4; row++) ctx.fillRect(0, (row * PX) / 4, PX, 4);
+    speckle(ctx, 8, 81);
+  },
+  metal(ctx) {
+    ctx.fillStyle = gray(204);
+    ctx.fillRect(0, 0, PX, PX);
+    const rand = seeded(91);
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = rand() < 0.5 ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)';
+      ctx.fillRect(0, rand() * PX, PX, 0.6 + rand() * 1.4);
+    }
+  },
+  gravel(ctx) {
+    ctx.fillStyle = gray(190);
+    ctx.fillRect(0, 0, PX, PX);
+    const rand = seeded(101);
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = gray(Math.round(150 + rand() * 90));
+      ctx.beginPath();
+      ctx.ellipse(rand() * PX, rand() * PX, 2 + rand() * 4, 2 + rand() * 3, rand() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    speckle(ctx, 10, 102);
+  },
+};
+
+const textures = new Map<TexName, Texture>();
+let anisotropy = 4;
+export function setAnisotropy(value: number) {
+  anisotropy = value;
+  for (const texture of textures.values()) {
+    texture.anisotropy = value;
+    texture.needsUpdate = true;
+  }
+}
+export function texture(name: TexName): Texture {
+  let found = textures.get(name);
+  if (!found) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = PX;
+    DRAW[name](canvas.getContext('2d', { willReadFrequently: true })!);
+    found = new CanvasTexture(canvas);
+    found.wrapS = found.wrapT = RepeatWrapping;
+    found.repeat.setScalar(1 / TEX_METRES[name]);
+    found.colorSpace = SRGBColorSpace;
+    found.anisotropy = anisotropy;
+    textures.set(name, found);
+  }
+  return found;
+}
+
+export interface MatOptions {
+  roughness?: number;
+  metalness?: number;
+  /** 요철 세기 (0 이면 끔) */
+  bump?: number;
+  emissive?: number;
+  emissiveIntensity?: number;
+  opacity?: number;
+  doubleSide?: boolean;
+}
+const materials = new Map<string, MeshStandardMaterial>();
+/** 같은 값으로 부르면 같은 재질을 돌려준다 (draw call 과 셰이더를 아낀다). 앱이 끝날 때까지 살아 있다. */
+export function mat(tex: TexName | null, color: number, options: MatOptions = {}): MeshStandardMaterial {
+  const key = `${tex}|${color}|${JSON.stringify(options)}`;
+  let found = materials.get(key);
+  if (!found) {
+    const map = tex ? texture(tex) : null;
+    found = new MeshStandardMaterial({
+      color,
+      map,
+      bumpMap: map && options.bump !== 0 ? map : null,
+      bumpScale: options.bump ?? 0.6,
+      roughness: options.roughness ?? 0.9,
+      metalness: options.metalness ?? 0,
+      emissive: options.emissive ?? 0x000000,
+      emissiveIntensity: options.emissiveIntensity ?? 1,
+      transparent: options.opacity !== undefined,
+      opacity: options.opacity ?? 1,
+      depthWrite: options.opacity === undefined,
+      side: options.doubleSide ? DoubleSide : undefined,
+    });
+    materials.set(key, found);
+  }
+  return found;
+}
+const glows = new Map<string, MeshBasicMaterial>();
+/** 스스로 빛나는 면 (조명 기구, 창) */
+export function glow(color: number, opacity = 1): MeshBasicMaterial {
+  const key = `${color}|${opacity}`;
+  let found = glows.get(key);
+  if (!found) {
+    found = new MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, side: DoubleSide });
+    glows.set(key, found);
+  }
+  return found;
+}
+
+/** 면의 방향에 맞춰 m 단위 UV 를 입힌다 (텍스처가 늘어나지 않게) */
+export function worldUV<T extends BufferGeometry>(geometry: T): T {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) {
+    const ax = Math.abs(normal.getX(i));
+    const ay = Math.abs(normal.getY(i));
+    const az = Math.abs(normal.getZ(i));
+    if (ay >= ax && ay >= az) {
+      uv[i * 2] = position.getX(i);
+      uv[i * 2 + 1] = position.getZ(i);
+    } else if (ax >= az) {
+      uv[i * 2] = position.getZ(i);
+      uv[i * 2 + 1] = position.getY(i);
+    } else {
+      uv[i * 2] = position.getX(i);
+      uv[i * 2 + 1] = position.getY(i);
+    }
+  }
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+  return geometry;
+}
+
+/** 재질별로 도형을 모았다가 한 메시씩으로 합친다 */
+export class Batcher {
+  private parts = new Map<Material, BufferGeometry[]>();
+
+  /** 이미 제자리에 놓인 도형을 더한다. remap 이 참이면 UV 를 m 단위로 다시 입힌다. */
+  add(material: Material, geometry: BufferGeometry, remap = true): this {
+    let g = geometry.index ? geometry.toNonIndexed() : geometry;
+    if (g !== geometry) geometry.dispose();
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    if (remap || !g.getAttribute('uv')) g = worldUV(g);
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+    const list = this.parts.get(material);
+    if (list) list.push(g);
+    else this.parts.set(material, [g]);
+    return this;
+  }
+
+  /** 양 끝 좌표로 상자를 더한다 */
+  box(material: Material, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): this {
+    const w = Math.abs(x1 - x0);
+    const h = Math.abs(y1 - y0);
+    const d = Math.abs(z1 - z0);
+    if (w < 1e-4 || h < 1e-4 || d < 1e-4) return this;
+    return this.add(material, new BoxGeometry(w, h, d).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+  }
+
+  /** 가운데 (x, z), 바닥 y 에 놓인 상자. yaw 로 돌릴 수 있다. */
+  block(material: Material, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0): this {
+    const g = new BoxGeometry(w, h, d);
+    if (yaw) g.rotateY(yaw);
+    return this.add(material, g.translate(x, y + h / 2, z));
+  }
+
+  /** 가운데 (x, z), 바닥 y 에 선 원기둥 */
+  cylinder(material: Material, x: number, y: number, z: number, radius: number, height: number, segments = 20, topRadius = radius): this {
+    const g = new CylinderGeometry(topRadius, radius, height, segments);
+    const uv = g.getAttribute('uv');
+    const normal = g.getAttribute('normal');
+    const position = g.getAttribute('position');
+    for (let i = 0; i < uv.count; i++) {
+      if (Math.abs(normal.getY(i)) > 0.9) uv.setXY(i, position.getX(i), position.getZ(i));
+      else uv.setXY(i, uv.getX(i) * Math.PI * 2 * radius, uv.getY(i) * height);
+    }
+    return this.add(material, g.translate(x, y + height / 2, z), false);
+  }
+
+  /** 위를 보는 평평한 판 */
+  floor(material: Material, x0: number, z0: number, x1: number, z1: number, y: number, down = false): this {
+    const g = new PlaneGeometry(Math.abs(x1 - x0), Math.abs(z1 - z0)).rotateX(down ? Math.PI / 2 : -Math.PI / 2);
+    return this.add(material, g.translate((x0 + x1) / 2, y, (z0 + z1) / 2));
+  }
+
+  build(options: { cast?: boolean; receive?: boolean; name?: string } = {}): Group {
+    const group = new Group();
+    group.name = options.name ?? 'batch';
+    for (const [material, list] of this.parts) {
+      const merged = list.length === 1 ? list[0] : mergeGeometries(list, false);
+      if (!merged) continue;
+      if (list.length > 1) for (const g of list) g.dispose();
+      const mesh = new Mesh(merged, material);
+      const seeThrough = (material as MeshStandardMaterial).transparent;
+      mesh.castShadow = (options.cast ?? true) && !seeThrough && !(material instanceof MeshBasicMaterial);
+      mesh.receiveShadow = options.receive ?? true;
+      mesh.matrixAutoUpdate = false;
+      group.add(mesh);
+    }
+    this.parts.clear();
+    return group;
+  }
+}
+
+// ── 글씨 ─────────────────────────────────────────────────────────────────────
+export const FONTS = {
+  sans: '"Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Helvetica Neue", Arial, sans-serif',
+  serif: '"Iowan Old Style", "Palatino Linotype", "Noto Serif KR", "AppleMyungjo", Georgia, serif',
+} as const;
+
+export interface TextLine {
+  text: string;
+  /** 글자 높이 (m) */
+  size: number;
+  weight?: number;
+  color?: string;
+  font?: keyof typeof FONTS;
+  /** 글자 사이 (em) */
+  tracking?: number;
+  /** 이 줄 아래 여백 (m) */
+  gap?: number;
+  opacity?: number;
+}
+export interface TextOptions {
+  /** 판 크기 (m) */
+  width: number;
+  height: number;
+  color?: string;
+  background?: string;
+  align?: 'left' | 'center';
+  valign?: 'top' | 'middle';
+  padding?: number;
+  /** m 당 픽셀 */
+  density?: number;
+  /** 위쪽에 긋는 얇은 선 */
+  rule?: boolean;
+}
+
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  if (ctx.measureText(text).width <= maxWidth) return [text];
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word;
+    if (ctx.measureText(next).width <= maxWidth || !current) current = next;
+    else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.slice(0, 3);
+}
+
+export function textTexture(lines: TextLine[], options: TextOptions): CanvasTexture {
+  const density = Math.min(options.density ?? 150, 2048 / Math.max(options.width, options.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(8, Math.round(options.width * density));
+  canvas.height = Math.max(8, Math.round(options.height * density));
+  const ctx = canvas.getContext('2d')!;
+  if (options.background) {
+    ctx.fillStyle = options.background;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  const pad = (options.padding ?? 0) * density;
+  const maxWidth = canvas.width - pad * 2;
+  const laid: { text: string; line: TextLine; px: number }[] = [];
+  let total = 0;
+  for (const line of lines) {
+    if (!line.text) continue;
+    const px = line.size * density;
+    ctx.font = `${line.weight ?? 500} ${px}px ${FONTS[line.font ?? 'sans']}`;
+    if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(line.tracking ?? 0) * px}px`;
+    for (const text of fitText(ctx, line.text, maxWidth)) {
+      laid.push({ text, line, px });
+      total += px * 1.22 + (line.gap ?? 0) * density;
+    }
+  }
+  let y = options.valign === 'top' ? pad : (canvas.height - total) / 2;
+  if (options.rule) {
+    ctx.fillStyle = options.color ?? '#ffffff';
+    ctx.globalAlpha = 0.6;
+    ctx.fillRect(pad, Math.max(2, y - 0.14 * density), Math.min(maxWidth, 0.5 * density), Math.max(2, 0.018 * density));
+    ctx.globalAlpha = 1;
+  }
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = options.align === 'left' ? 'left' : 'center';
+  for (const { text, line, px } of laid) {
+    ctx.font = `${line.weight ?? 500} ${px}px ${FONTS[line.font ?? 'sans']}`;
+    if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(line.tracking ?? 0) * px}px`;
+    ctx.fillStyle = line.color ?? options.color ?? '#ffffff';
+    ctx.globalAlpha = line.opacity ?? 1;
+    ctx.fillText(text, options.align === 'left' ? pad : canvas.width / 2, y + px * 0.61, maxWidth);
+    y += px * 1.22 + (line.gap ?? 0) * density;
+  }
+  ctx.globalAlpha = 1;
+  const result = new CanvasTexture(canvas);
+  result.colorSpace = SRGBColorSpace;
+  result.anisotropy = anisotropy;
+  return result;
+}
+
+/**
+ * 글씨가 적힌 판. 가운데가 원점이고 +z 를 본다.
+ * lit 이 참이면 조명을 받는 판(간판), 아니면 스스로 보이는 글씨(벽 글씨·안내).
+ */
+export function textPlane(lines: TextLine[], options: TextOptions & { lit?: boolean }): Mesh {
+  const map = textTexture(lines, options);
+  const material = options.lit
+    ? new MeshStandardMaterial({ map, roughness: 0.7, transparent: !options.background })
+    : new MeshBasicMaterial({ map, transparent: !options.background, toneMapped: false });
+  if (!options.background) material.depthWrite = false;
+  const mesh = new Mesh(new PlaneGeometry(options.width, options.height), material);
+  mesh.userData.ownsMaterial = true;
+  return mesh;
+}
+
+/** 벽에 붙는 것을 (x, y, z) 에 놓고 normal(x, z) 쪽을 보게 한다 */
+export function faceAlong<T extends Object3D>(object: T, x: number, y: number, z: number, normal: [number, number]): T {
+  object.position.set(x, y, z);
+  object.rotation.y = Math.atan2(normal[0], normal[1]);
+  return object;
+}
+
+/** 그룹이 가진 도형과, 그 그룹만 쓰는 재질·텍스처를 치운다 (공용 재질은 남긴다) */
+export function disposeGroup(root: Object3D) {
+  root.traverse((node) => {
+    const mesh = node as Mesh;
+    if (!mesh.geometry) return;
+    mesh.geometry.dispose();
+    if (mesh.userData.ownsMaterial) {
+      const material = mesh.material as MeshBasicMaterial;
+      material.map?.dispose();
+      material.dispose();
+    }
+  });
+  root.removeFromParent();
+}

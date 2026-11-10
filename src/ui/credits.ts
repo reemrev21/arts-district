@@ -1,7 +1,6 @@
 // 출처와 라이선스 화면. 전시 중인 모든 유물의 출처표시 문구를 빠짐없이 싣는다.
 import type { ExhibitInfo } from '../data/catalog';
-import type { FloorNo } from '../data/types';
-import { FLOOR_NAMES } from '../world/layout';
+import { MUSEUMS } from '../data/museums';
 
 export const DISCLAIMER =
   '이 사이트는 공개 3D 데이터를 활용한 비공식 가상 박물관이며, 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.';
@@ -43,7 +42,7 @@ export function renderCredits(catalog: ExhibitInfo[]): HTMLElement {
   root.append(
     source(
       'Smithsonian Open Access (CC0)',
-      '2층부터 5층까지의 3D 모델은 스미스소니언 협회가 Smithsonian Open Access 로 공개한 자료 가운데, 3D 파일의 이용조건이 CC0 로 표시된 것만 골라 실었습니다. CC0 자료는 출처표시 의무가 없지만 이 사이트는 소장처와 원본 주소를 함께 적습니다.',
+      'COSMOS · NATURA · ATELIER · ARCHIVE 네 박물관의 3D 모델은 스미스소니언 협회가 Smithsonian Open Access 로 공개한 자료 가운데, 3D 파일의 이용조건이 CC0 로 표시된 것만 골라 실었습니다. CC0 자료는 출처표시 의무가 없지만 이 사이트는 소장처와 원본 주소를 함께 적습니다.',
       [
         ['https://www.si.edu/openaccess', 'Smithsonian Open Access 안내'],
         ['https://creativecommons.org/publicdomain/zero/1.0/deed.ko', 'CC0 1.0 전문'],
@@ -51,11 +50,16 @@ export function renderCredits(catalog: ExhibitInfo[]): HTMLElement {
     ),
     source(
       '국가유산청 공공데이터 (공공누리 제1유형)',
-      '1층의 3D 모델은 국가유산청이 공공데이터포털에 공공누리 제1유형(출처표시)으로 개방한 실측 모델링 자료입니다. 출처를 표시하면 자유롭게 이용할 수 있으며, 이 사이트는 화면에 맞게 크기와 용량을 줄여 싣고 유물마다 출처를 적습니다.',
+      'HERITAGE(한국 국가유산관)의 3D 모델은 국가유산청이 공공데이터포털에 공공누리 제1유형(출처표시)으로 개방한 실측 모델링 자료입니다. 출처를 표시하면 자유롭게 이용할 수 있으며, 이 사이트는 화면에 맞게 크기와 용량을 줄여 싣고 유물마다 출처를 적습니다.',
       [
         ['https://www.kogl.or.kr/info/license.do', '공공누리 이용조건 안내'],
         ['https://www.data.go.kr', '공공데이터포털'],
       ],
+    ),
+    source(
+      '건물과 거리, 소리',
+      '거리와 다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 사이트의 코드로 직접 만들었습니다. 외부 이미지·음원·건축 모델은 쓰지 않았고, 박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.',
+      [],
     ),
     source('소프트웨어', '화면은 three.js (MIT 라이선스)로 그립니다.', [
       ['https://github.com/mrdoob/three.js/blob/dev/LICENSE', 'three.js 라이선스'],
@@ -63,11 +67,11 @@ export function renderCredits(catalog: ExhibitInfo[]): HTMLElement {
   );
 
   root.append(el('h2', '', `전시 유물 ${catalog.length}건`));
-  for (const floor of [1, 2, 3, 4, 5] as FloorNo[]) {
-    const items = catalog.filter((info) => info.floor === floor);
+  for (const museum of MUSEUMS) {
+    const items = catalog.filter((info) => info.floor === museum.source);
     if (!items.length) continue;
-    const section = el('section', 'credits-floor');
-    section.append(el('h3', '', `${floor}층 ${FLOOR_NAMES[floor]} (${items.length}건)`));
+    const section = el('section', 'credits-museum');
+    section.append(el('h3', '', `${museum.no} ${museum.name} ${museum.title} (${items.length}건)`));
     const list = el('ul');
     for (const info of items) {
       const li = el('li', 'credits-item');

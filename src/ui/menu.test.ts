@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MUSEUMS, type MuseumId } from '../data/museums';
+import { createMenu, type GuideRoom, type MapData } from './menu';
+import type { Settings } from './settings';
+
+const map: MapData = {
+  bounds: [-92, -70, 92, 98],
+  road: [-170, 30, 170, 39],
+  plaza: [-30, -20, 30, 26],
+  pool: [-6, -2, 6, 10],
+  sites: MUSEUMS.map((museum, index) => ({ id: museum.id, rect: [index * 20, 0, index * 20 + 10, 10], round: index === 0 })),
+};
+const settings: Settings = { quality: 'medium', volume: 0.5, sensitivity: 1, invertLook: false, autoRun: false, bob: true };
+const counts = Object.fromEntries(MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
+const natura = MUSEUMS.find((museum) => museum.id === 'natura')!;
+const rooms: GuideRoom[] = [
+  { id: '0:bW1', floor: 0, title: '고생물 Ⅰ', subtitle: '화석 표본', count: 6 },
+  { id: '1:bW1', floor: 1, title: '무척추동물 Ⅰ', subtitle: '', count: 0 },
+];
+
+const make = () => {
+  const handlers = {
+    onSettings: vi.fn(),
+    onClose: vi.fn(),
+    onCredits: vi.fn(),
+    onTravel: vi.fn(),
+    onEnter: vi.fn(),
+    onFloor: vi.fn(),
+    onRoom: vi.fn(),
+    onExit: vi.fn(),
+  };
+  return { menu: createMenu({ map, counts, settings, ...handlers }), ...handlers };
+};
+const page = (name: string) => document.querySelector<HTMLElement>(`.menu-${name}`)!;
+const buttons = (selector: string) => [...document.querySelectorAll<HTMLButtonElement>(selector)];
+
+beforeEach(() => {
+  document.body.innerHTML = '';
+});
+
+describe('열고 닫기', () => {
+  it('처음에는 닫혀 있고, 고른 탭으로 열린다', () => {
+    const { menu } = make();
+    expect(menu.isOpen).toBe(false);
+    menu.open('settings');
+    expect(menu.isOpen).toBe(true);
+    expect(page('settings').hidden).toBe(false);
+    expect(page('map').hidden).toBe(true);
+  });
+
+  it('닫으면 onClose 를 한 번 부른다', () => {
+    const { menu, onClose } = make();
+    menu.open();
+    menu.close();
+    menu.close();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('지도', () => {
+  it('다섯 박물관을 이름·주제·점수와 함께 싣는다', () => {
+    make();
+    const rows = [...document.querySelectorAll('.menu-museums li')];
+    expect(rows).toHaveLength(5);
+    expect(rows[0].textContent).toContain('COSMOS');
+    expect(rows[0].textContent).toContain(`${MUSEUMS[0].theme} · 1점`);
+    expect(document.querySelectorAll('.chart-site')).toHaveLength(5);
+  });
+
+  it('문 앞으로 가기와 입장이 그 박물관으로 불린다', () => {
+    const { onTravel, onEnter } = make();
+    const row = document.querySelectorAll('.menu-museums li')[4];
+    const [go, enter] = [...row.querySelectorAll('button')];
+    go.click();
+    enter.click();
+    expect(onTravel).toHaveBeenCalledExactlyOnceWith('heritage');
+    expect(onEnter).toHaveBeenCalledExactlyOnceWith('heritage');
+  });
+
+  it('지금 있는 박물관과 위치를 표시한다', () => {
+    const { menu } = make();
+    menu.setPlace(natura, 0, rooms);
+    menu.setPosition(12.34, -5);
+    expect([...document.querySelectorAll('.menu-museums li.is-current')].map((row) => row.textContent)).toHaveLength(1);
+    expect(document.querySelectorAll('.chart-site.is-current')).toHaveLength(1);
+    expect(document.querySelector('.chart-here')!.getAttribute('transform')).toBe('translate(12.3 -5.0)');
+  });
+});
+
+describe('전시 안내', () => {
+  it('거리에서는 다섯 박물관의 층 구성을 보여 주고 나가기 버튼을 숨긴다', () => {
+    const { menu } = make();
+    menu.setPlace(null, 0, []);
+    expect(page('guide').querySelectorAll('.menu-floor')).toHaveLength(5);
+    expect(document.querySelector<HTMLElement>('.menu-exit')!.hidden).toBe(true);
+  });
+
+  it('박물관 안에서는 층을 위층부터 싣고 지금 층을 강조한다', () => {
+    const { menu } = make();
+    menu.setPlace(natura, 1, rooms);
+    const floors = buttons('.menu-floor-button');
+    expect(floors).toHaveLength(natura.floors.length);
+    expect(floors[0].textContent).toContain(`${natura.floors.length}F`);
+    expect(floors.filter((button) => button.getAttribute('aria-current') === 'true').map((button) => button.textContent)).toEqual([
+      `2F${natura.floors[1].title}현재 층`,
+    ]);
+  });
+
+  it('층과 전시실을 누르면 그곳으로 간다', () => {
+    const { menu, onFloor, onRoom } = make();
+    menu.setPlace(natura, 0, rooms);
+    buttons('.menu-floor-button')[0].click();
+    expect(onFloor).toHaveBeenCalledExactlyOnceWith(natura.floors.length - 1);
+    const room = buttons('.menu-rooms button').find((button) => button.textContent!.includes('고생물 Ⅰ'))!;
+    expect(room.textContent).toContain('6점');
+    room.click();
+    expect(onRoom).toHaveBeenCalledExactlyOnceWith('0:bW1');
+  });
+
+  it('유물이 없는 방은 준비 중이라고 적는다', () => {
+    const { menu } = make();
+    menu.setPlace(natura, 0, rooms);
+    expect(buttons('.menu-rooms button').find((button) => button.textContent!.includes('무척추동물 Ⅰ'))!.textContent).toContain('준비 중');
+  });
+
+  it('박물관 안에서는 거리로 나가기 버튼이 보이고 onExit 을 부른다', () => {
+    const { menu, onExit } = make();
+    menu.setPlace(natura, 0, rooms);
+    const exit = document.querySelector<HTMLButtonElement>('.menu-exit')!;
+    expect(exit.hidden).toBe(false);
+    exit.click();
+    expect(onExit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('설정', () => {
+  it('품질을 바꾸면 바뀐 설정 전체를 넘긴다', () => {
+    const { onSettings } = make();
+    const select = page('settings').querySelector('select')!;
+    select.value = 'high';
+    select.dispatchEvent(new Event('change'));
+    expect(onSettings).toHaveBeenCalledExactlyOnceWith({ ...settings, quality: 'high' });
+  });
+
+  it('음량·감도와 이동 설정을 바꿀 수 있다', () => {
+    const { onSettings } = make();
+    const [volume] = [...page('settings').querySelectorAll<HTMLInputElement>('input[type=range]')];
+    volume.value = '0.2';
+    volume.dispatchEvent(new Event('input'));
+    const [, autoRun] = [...page('settings').querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+    autoRun.checked = true;
+    autoRun.dispatchEvent(new Event('change'));
+    expect(onSettings).toHaveBeenLastCalledWith({ ...settings, volume: 0.2, autoRun: true });
+  });
+
+  it('출처와 라이선스를 열 수 있다', () => {
+    const { onCredits } = make();
+    buttons('.menu-foot button').find((button) => button.textContent === '출처와 라이선스')!.click();
+    expect(onCredits).toHaveBeenCalledOnce();
+  });
+});

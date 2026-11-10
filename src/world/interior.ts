@@ -1,0 +1,640 @@
+// 박물관 한 곳의 내부를 평면(plan)대로 짓는다. 박물관마다 재질·천장·조명이 다르다.
+// 유물과 전시대는 exhibits 가 따로 올린다.
+import { BoxGeometry, CircleGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, CanvasTexture, SRGBColorSpace } from 'three';
+import type { MuseumId } from '../data/museums';
+import type { Theme } from '../ui/theme';
+import { drawEmblem } from './emblem';
+import { Batcher, disposeGroup, faceAlong, glow, mat, textPlane, type TexName, type TextLine } from './kit';
+import { CEILING, FLOOR_H, RAIL_H, STAIR_Z, WALL_T, type Furniture, type InteriorPlan, type PlanRoom } from './plan';
+import { seeded, type Environment } from './types';
+
+interface Surface {
+  tex: TexName | null;
+  color: number;
+  roughness?: number;
+  metalness?: number;
+  bump?: number;
+}
+const m = (s: Surface) => mat(s.tex, s.color, { roughness: s.roughness, metalness: s.metalness, bump: s.bump });
+
+export interface InteriorStyle {
+  wall: Surface;
+  floor: Surface;
+  hallFloor: Surface;
+  lobbyFloor: Surface;
+  ceiling: Surface;
+  /** 걸레받이, 문틀, 창살 */
+  trim: Surface;
+  metal: Surface;
+  /** 빛나는 선과 표시의 색 */
+  accent: number;
+  /** 벽 글씨 */
+  ink: string;
+  inkSoft: string;
+  /** 문 위 띠 글씨 */
+  sign: string;
+  font: 'sans' | 'serif';
+  roundColumns: boolean;
+  column: Surface;
+  beams?: { spacing: number; depth: number; width: number; surface: Surface; cross?: boolean };
+  /** 벽 아래위의 빛나는 선 */
+  cove?: number;
+  wainscot?: Surface;
+  posts?: { spacing: number; surface: Surface };
+  /** 천장의 빛나는 판 */
+  panels?: number;
+  /** 천장 조명 띠의 색 */
+  strip: number;
+  skylight: number;
+  lattice: { spacing: number; bars: number[] };
+  seat: Surface;
+  env: Record<Theme, Omit<Environment, 'indoor' | 'sunDir'>>;
+}
+
+const WOOD_DARK: Surface = { tex: 'wood', color: 0x4a3526, roughness: 0.6 };
+const STEEL: Surface = { tex: 'metal', color: 0x8d949c, roughness: 0.35, metalness: 0.85, bump: 0.2 };
+
+export const STYLES: Record<MuseumId, InteriorStyle> = {
+  // 어두운 콘크리트와 금속, 푸른 간접 조명
+  cosmos: {
+    wall: { tex: 'concrete', color: 0x3a4250, roughness: 0.85 },
+    floor: { tex: 'concrete', color: 0x23272f, roughness: 0.32, bump: 0.15 },
+    hallFloor: { tex: 'concrete', color: 0x1b1e25, roughness: 0.22, bump: 0.1 },
+    lobbyFloor: { tex: 'concrete', color: 0x262a32, roughness: 0.3, bump: 0.15 },
+    ceiling: { tex: null, color: 0x101318, roughness: 1 },
+    trim: { tex: 'metal', color: 0x1c2026, roughness: 0.4, metalness: 0.7, bump: 0.2 },
+    metal: STEEL,
+    accent: 0x58b4ff,
+    ink: '#eaf3ff',
+    inkSoft: '#8fb6dc',
+    sign: '#d9ecff',
+    font: 'sans',
+    roundColumns: true,
+    column: STEEL,
+    cove: 0x4aa6ff,
+    strip: 0x9fd0ff,
+    skylight: 0x16335c,
+    lattice: { spacing: 2.4, bars: [] },
+    seat: { tex: 'metal', color: 0x3c424b, roughness: 0.5, metalness: 0.5, bump: 0.2 },
+    env: {
+      dark: { background: 0x05070b, fog: 0x070a10, fogNear: 30, fogFar: 120, hemiSky: 0x9fc4ff, hemiGround: 0x1b2230, hemi: 0.75, sun: 0xbcd8ff, sunIntensity: 0.55, exposure: 1.0, bloom: 0.5, spot: 0xdcecff },
+      light: { background: 0x0b0f16, fog: 0x0d121b, fogNear: 34, fogFar: 130, hemiSky: 0xbdd6ff, hemiGround: 0x2a3344, hemi: 1.25, sun: 0xcfe2ff, sunIntensity: 0.8, exposure: 1.05, bloom: 0.4, spot: 0xe6f1ff },
+    },
+  },
+  // 돌과 나무, 따뜻한 빛
+  natura: {
+    wall: { tex: 'stone', color: 0xcbbfa9, roughness: 0.95 },
+    floor: { tex: 'wood', color: 0xa57c52, roughness: 0.55 },
+    hallFloor: { tex: 'stone', color: 0xb9ad98, roughness: 0.7 },
+    lobbyFloor: { tex: 'stone', color: 0xbdb19b, roughness: 0.65 },
+    ceiling: { tex: 'wood', color: 0x8b6a47, roughness: 0.8 },
+    trim: { tex: 'wood', color: 0x6a4c33, roughness: 0.6 },
+    metal: { tex: 'metal', color: 0x5b5346, roughness: 0.45, metalness: 0.7, bump: 0.2 },
+    accent: 0xffc983,
+    ink: '#2f2619',
+    inkSoft: '#6b5a44',
+    sign: '#fff3df',
+    font: 'serif',
+    roundColumns: true,
+    column: { tex: 'wood', color: 0x7b5a3c, roughness: 0.7 },
+    beams: { spacing: 3, depth: 0.42, width: 0.26, surface: { tex: 'wood', color: 0x6f5037, roughness: 0.7 } },
+    strip: 0xffe3b5,
+    skylight: 0xfff1d4,
+    lattice: { spacing: 1.8, bars: [] },
+    seat: { tex: 'wood', color: 0x8a6442, roughness: 0.55 },
+    env: {
+      dark: { background: 0x17120d, fog: 0x1a140e, fogNear: 34, fogFar: 140, hemiSky: 0xffe1b8, hemiGround: 0x4a3a2a, hemi: 1.0, sun: 0xffd9a6, sunIntensity: 1.0, exposure: 0.95, bloom: 0.35, spot: 0xffe6c2 },
+      light: { background: 0xe9dfcd, fog: 0xe6dccb, fogNear: 40, fogFar: 170, hemiSky: 0xfff3df, hemiGround: 0x9a8468, hemi: 1.75, sun: 0xfff0d6, sunIntensity: 1.5, exposure: 0.92, bloom: 0.18, spot: 0xfff0d8 },
+    },
+  },
+  // 흰 벽과 오크 바닥, 고른 밝은 빛
+  atelier: {
+    wall: { tex: 'plaster', color: 0xf0eadf, roughness: 0.95, bump: 0.25 },
+    floor: { tex: 'wood', color: 0xc8a676, roughness: 0.5 },
+    hallFloor: { tex: 'concrete', color: 0xd4d0c8, roughness: 0.45, bump: 0.15 },
+    lobbyFloor: { tex: 'concrete', color: 0xcfcbc3, roughness: 0.45, bump: 0.15 },
+    ceiling: { tex: 'plaster', color: 0xf4f1ea, roughness: 1, bump: 0.2 },
+    trim: { tex: null, color: 0xd8d2c6, roughness: 0.8 },
+    metal: { tex: 'metal', color: 0xb9bcc0, roughness: 0.4, metalness: 0.7, bump: 0.2 },
+    accent: 0xffffff,
+    ink: '#1c1b19',
+    inkSoft: '#77726a',
+    sign: '#1c1b19',
+    font: 'sans',
+    roundColumns: false,
+    column: { tex: 'plaster', color: 0xf0eadf },
+    panels: 0xfffaf0,
+    strip: 0xfffaf0,
+    skylight: 0xffffff,
+    lattice: { spacing: 2.2, bars: [] },
+    seat: { tex: 'wood', color: 0xb8956a, roughness: 0.5 },
+    env: {
+      dark: { background: 0x1b1a18, fog: 0x1d1c1a, fogNear: 40, fogFar: 160, hemiSky: 0xfff6ea, hemiGround: 0x8a8378, hemi: 1.15, sun: 0xfff4e4, sunIntensity: 0.9, exposure: 0.9, bloom: 0.22, spot: 0xfff6e8 },
+      light: { background: 0xefeae0, fog: 0xefeae0, fogNear: 50, fogFar: 190, hemiSky: 0xffffff, hemiGround: 0xcfc6b6, hemi: 2.0, sun: 0xffffff, sunIntensity: 1.35, exposure: 0.88, bloom: 0.12, spot: 0xffffff },
+    },
+  },
+  // 회색 벽과 짙은 나무, 격자 천장
+  archive: {
+    wall: { tex: 'plaster', color: 0x8f9296, roughness: 0.95, bump: 0.3 },
+    floor: { tex: 'wood', color: 0x5b4130, roughness: 0.5 },
+    hallFloor: { tex: 'stone', color: 0xa9a9a6, roughness: 0.5 },
+    lobbyFloor: { tex: 'stone', color: 0xa3a3a0, roughness: 0.5 },
+    ceiling: { tex: 'plaster', color: 0xb9bab8, roughness: 1, bump: 0.2 },
+    trim: WOOD_DARK,
+    metal: { tex: 'metal', color: 0x8a7650, roughness: 0.4, metalness: 0.8, bump: 0.2 },
+    accent: 0xe9d3a4,
+    ink: '#f3efe6',
+    inkSoft: '#c9c2b2',
+    sign: '#f3efe6',
+    font: 'serif',
+    roundColumns: false,
+    column: { tex: 'stone', color: 0xb5b4af, roughness: 0.7 },
+    beams: { spacing: 3.6, depth: 0.38, width: 0.34, surface: { tex: 'plaster', color: 0xa5a6a5, bump: 0.2 }, cross: true },
+    wainscot: WOOD_DARK,
+    strip: 0xfff0d2,
+    skylight: 0xf4efe2,
+    lattice: { spacing: 2, bars: [] },
+    seat: { tex: 'wood', color: 0x4f392a, roughness: 0.5 },
+    env: {
+      dark: { background: 0x121212, fog: 0x151515, fogNear: 36, fogFar: 140, hemiSky: 0xf2ead8, hemiGround: 0x3c3832, hemi: 0.9, sun: 0xffe9c8, sunIntensity: 0.9, exposure: 0.95, bloom: 0.3, spot: 0xffeccc },
+      light: { background: 0xcfcfcc, fog: 0xcfcfcc, fogNear: 44, fogFar: 170, hemiSky: 0xffffff, hemiGround: 0x8b867c, hemi: 1.6, sun: 0xfff4e0, sunIntensity: 1.3, exposure: 0.9, bloom: 0.16, spot: 0xfff2dc },
+    },
+  },
+  // 한지 벽과 나무 기둥, 서까래 천장
+  heritage: {
+    wall: { tex: 'plaster', color: 0xe6dcc6, roughness: 0.98, bump: 0.35 },
+    floor: { tex: 'wood', color: 0x9b7249, roughness: 0.5 },
+    hallFloor: { tex: 'wood', color: 0x8c6641, roughness: 0.5 },
+    lobbyFloor: { tex: 'stone', color: 0xb3a995, roughness: 0.7 },
+    ceiling: { tex: 'plaster', color: 0xd9ceb6, roughness: 1, bump: 0.3 },
+    trim: { tex: 'wood', color: 0x5e4029, roughness: 0.6 },
+    metal: { tex: 'metal', color: 0x4a4038, roughness: 0.5, metalness: 0.6, bump: 0.2 },
+    accent: 0xffc27a,
+    ink: '#33261a',
+    inkSoft: '#75614b',
+    sign: '#fff1dc',
+    font: 'serif',
+    roundColumns: true,
+    column: { tex: 'wood', color: 0x6a482e, roughness: 0.65 },
+    beams: { spacing: 1.2, depth: 0.22, width: 0.16, surface: { tex: 'wood', color: 0x6a482e, roughness: 0.65 } },
+    posts: { spacing: 3.2, surface: { tex: 'wood', color: 0x644429, roughness: 0.65 } },
+    cove: 0xffc98a,
+    strip: 0xffddb0,
+    skylight: 0xfff0d6,
+    lattice: { spacing: 0.9, bars: [0.9, 2.6, 4.3] },
+    seat: { tex: 'wood', color: 0x7c5a3a, roughness: 0.55 },
+    env: {
+      dark: { background: 0x0f1622, fog: 0x121722, fogNear: 40, fogFar: 150, hemiSky: 0xffe0b4, hemiGround: 0x4a3a2c, hemi: 0.95, sun: 0xffd29a, sunIntensity: 1.0, exposure: 0.95, bloom: 0.35, spot: 0xffe2bb },
+      light: { background: 0xbcd3e6, fog: 0xd9dfe2, fogNear: 50, fogFar: 190, hemiSky: 0xfff4e2, hemiGround: 0x9c8468, hemi: 1.7, sun: 0xfff0d8, sunIntensity: 1.55, exposure: 0.92, bloom: 0.16, spot: 0xfff0d8 },
+    },
+  },
+};
+
+export const interiorEnvironment = (id: MuseumId, theme: Theme): Environment => ({ ...STYLES[id].env[theme], indoor: true, sunDir: [0.22, 1, 0.16] });
+
+export interface InteriorView {
+  group: Group;
+  style: InteriorStyle;
+  dispose(): void;
+}
+
+function emblemPlane(id: MuseumId, size: number, color: string): Mesh {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  drawEmblem(canvas.getContext('2d')!, id, 256, color);
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  const mesh = new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }));
+  mesh.userData.ownsMaterial = true;
+  return mesh;
+}
+
+export function buildInterior(plan: InteriorPlan): InteriorView {
+  const { museum } = plan;
+  const style = STYLES[museum.id];
+  const group = new Group();
+  group.name = `interior-${museum.id}`;
+  // 빛을 가리는 것(가구·기둥)과 가리지 않는 것(벽·바닥·천장)을 따로 모은다.
+  const shell = new Batcher();
+  const solid = new Batcher();
+  const labels = new Group();
+  const top = plan.floors * FLOOR_H;
+
+  const wall = m(style.wall);
+  const trim = m(style.trim);
+  const metal = m(style.metal);
+  const ceiling = m(style.ceiling);
+  const glass = mat(null, 0xcfe0ea, { roughness: 0.08, metalness: 0.1, opacity: 0.16 });
+  const strip = glow(style.strip);
+  const track = mat(null, 0x15171a, { roughness: 0.6 });
+  const seat = m(style.seat);
+  const beamDepth = style.beams?.depth ?? 0;
+
+  /** 선 위의 상자: along 범위 [a, b], 선에서 양쪽으로 half 두께 */
+  const along = (b: Batcher, material: Parameters<Batcher['box']>[0], line: 'x' | 'z', at: number, a: number, c: number, y0: number, y1: number, half: number) =>
+    line === 'z' ? b.box(material, a, y0, at - half, c, y1, at + half) : b.box(material, at - half, y0, a, at + half, y1, c);
+
+  // ── 벽 ──
+  for (const seg of plan.walls) {
+    const { line, at, from, to, y0, y1 } = seg;
+    const full = y1 - y0 > FLOOR_H - 0.01;
+    if (seg.kind === 'wall') {
+      along(shell, wall, line, at, from, to, y0, y1, WALL_T / 2);
+      if (!full) continue;
+      along(shell, trim, line, at, from, to, y0, y0 + 0.14, WALL_T / 2 + 0.025);
+      if (style.cove !== undefined) {
+        along(shell, glow(style.cove), line, at, from, to, y0 + 0.16, y0 + 0.2, WALL_T / 2 + 0.03);
+        along(shell, glow(style.cove, 0.85), line, at, from, to, y0 + CEILING - 0.1, y0 + CEILING - 0.06, WALL_T / 2 + 0.03);
+      }
+      if (style.wainscot) {
+        along(shell, m(style.wainscot), line, at, from, to, y0 + 0.14, y0 + 1.1, WALL_T / 2 + 0.02);
+        along(shell, m(style.wainscot), line, at, from, to, y0 + 1.1, y0 + 1.16, WALL_T / 2 + 0.045);
+      }
+      if (style.posts) {
+        const post = m(style.posts.surface);
+        along(shell, post, line, at, from, to, y0 + CEILING - 0.62, y0 + CEILING - 0.34, WALL_T / 2 + 0.035);
+        const count = Math.max(1, Math.round((to - from) / style.posts.spacing));
+        for (let i = 0; i <= count; i++) {
+          const c = from + ((to - from) * i) / count;
+          along(shell, post, line, at, Math.max(from, c - 0.11), Math.min(to, c + 0.11), y0, y0 + CEILING, WALL_T / 2 + 0.045);
+        }
+      }
+    } else if (seg.kind === 'glass') {
+      const y2 = full ? y0 + CEILING : y1;
+      along(shell, glass, line, at, from, to, y0, y2, 0.02);
+      along(shell, trim, line, at, from, to, y2 - 0.12, y2, 0.06);
+      if (full) along(shell, trim, line, at, from, to, y0, y0 + 0.12, 0.06);
+      const count = Math.max(1, Math.round((to - from) / style.lattice.spacing));
+      for (let i = 0; i <= count; i++) {
+        const c = from + ((to - from) * i) / count;
+        along(shell, trim, line, at, Math.max(from, c - 0.035), Math.min(to, c + 0.035), y0, y2, 0.05);
+      }
+      if (full) for (const bar of style.lattice.bars) along(shell, trim, line, at, from, to, y0 + bar - 0.03, y0 + bar + 0.03, 0.045);
+    } else {
+      // 난간: 유리판과 손잡이, 그 아래 바닥판의 옆면
+      along(shell, glass, line, at, from, to, y0 + 0.08, y0 + RAIL_H - 0.08, 0.015);
+      along(solid, metal, line, at, from, to, y0 + RAIL_H - 0.06, y0 + RAIL_H, 0.04);
+      along(shell, trim, line, at, from, to, y0, y0 + 0.08, 0.05);
+      const count = Math.max(1, Math.round((to - from) / 2));
+      for (let i = 0; i <= count; i++) {
+        const c = from + ((to - from) * i) / count;
+        along(shell, metal, line, at, c - 0.025, c + 0.025, y0, y0 + RAIL_H - 0.06, 0.03);
+      }
+      along(shell, wall, line, at, from, to, y0 - (FLOOR_H - CEILING), y0, WALL_T / 2);
+    }
+  }
+
+  // ── 문틀과 문지방 ──
+  for (const door of plan.doors) {
+    const a = door.center - door.width / 2;
+    const b = door.center + door.width / 2;
+    const half = WALL_T / 2 + 0.05;
+    const frame = door.kind === 'glass' ? trim : door.kind === 'portal' ? wall : trim;
+    if (door.kind !== 'portal') {
+      along(shell, frame, door.line, door.at, a - 0.1, a, door.y, door.y + door.height + 0.1, half);
+      along(shell, frame, door.line, door.at, b, b + 0.1, door.y, door.y + door.height + 0.1, half);
+      along(shell, frame, door.line, door.at, a, b, door.y + door.height, door.y + door.height + 0.1, half);
+    }
+    along(shell, m({ ...style.trim, bump: 0 }), door.line, door.at, a, b, door.y - 0.02, door.y + 0.006, WALL_T / 2 + 0.02);
+  }
+
+  // ── 바닥과 천장 ──
+  const rail = (room: PlanRoom, y: number) => {
+    // 천장 레일 조명: 긴 쪽으로 두 줄
+    const [x0, z0, x1, z1] = room.rect;
+    const longZ = z1 - z0 >= x1 - x0;
+    for (const t of [0.27, 0.73]) {
+      if (longZ) {
+        const x = x0 + (x1 - x0) * t;
+        shell.box(track, x - 0.03, y - 0.05, z0 + 0.8, x + 0.03, y, z1 - 0.8);
+        shell.box(strip, x + 0.5, y - 0.012, z0 + 1.6, x + 0.62, y, z1 - 1.6);
+      } else {
+        const z = z0 + (z1 - z0) * t;
+        shell.box(track, x0 + 0.8, y - 0.05, z - 0.03, x1 - 0.8, y, z + 0.03);
+        shell.box(strip, x0 + 1.6, y - 0.012, z + 0.5, x1 - 1.6, y, z + 0.62);
+      }
+    }
+  };
+  for (const room of plan.rooms) {
+    const [x0, z0, x1, z1] = room.rect;
+    const y = room.y;
+    if (room.kind === 'core') {
+      if (room.floor === 0) shell.floor(m(style.lobbyFloor), x0, z0, x1, z1, 0);
+      continue;
+    }
+    if (room.kind === 'court') {
+      if (room.floor === 0) shell.floor(mat('gravel', 0xcfc8b8, { roughness: 1 }), x0, z0, x1, z1, y);
+      continue;
+    }
+    const surface = room.kind === 'lobby' ? style.lobbyFloor : room.kind === 'hall' ? style.hallFloor : style.floor;
+    shell.floor(m(surface), x0, z0, x1, z1, y);
+    if (room.open) continue;
+    const cy = y + CEILING;
+    shell.floor(ceiling, x0, z0, x1, z1, cy, true);
+    if (style.beams) {
+      const { spacing, depth, width, surface: beamSurface, cross } = style.beams;
+      const beam = m(beamSurface);
+      const acrossX = z1 - z0 >= x1 - x0;
+      const lay = (acrossXAxis: boolean, gap: number) => {
+        const [lo, hi] = acrossXAxis ? [z0, z1] : [x0, x1];
+        const count = Math.max(1, Math.round((hi - lo) / gap));
+        for (let i = 1; i < count; i++) {
+          const c = lo + ((hi - lo) * i) / count;
+          if (acrossXAxis) shell.box(beam, x0, cy - depth, c - width / 2, x1, cy, c + width / 2);
+          else shell.box(beam, c - width / 2, cy - depth, z0, c + width / 2, cy, z1);
+        }
+      };
+      lay(acrossX, spacing);
+      if (cross) lay(!acrossX, spacing);
+    }
+    if (style.panels !== undefined) {
+      // 빛나는 천장 판
+      const panel = glow(style.panels);
+      const nx = Math.max(1, Math.round((x1 - x0) / 4.5));
+      const nz = Math.max(1, Math.round((z1 - z0) / 4.5));
+      for (let ix = 0; ix < nx; ix++) {
+        for (let iz = 0; iz < nz; iz++) {
+          const cx = x0 + ((x1 - x0) * (ix + 0.5)) / nx;
+          const cz = z0 + ((z1 - z0) * (iz + 0.5)) / nz;
+          shell.floor(panel, cx - 1.3, cz - 1.3, cx + 1.3, cz + 1.3, cy - 0.015, true);
+        }
+      }
+    }
+    rail(room, cy - beamDepth - 0.02);
+  }
+  // 전시 자리 위의 조명 기구
+  for (const slot of plan.slots) {
+    const room = plan.rooms.find((one) => one.id === slot.roomId)!;
+    const y = room.open ? slot.position[1] + CEILING : slot.position[1] + CEILING - beamDepth - 0.07;
+    const [x, , z] = slot.position;
+    const [fx, fz] = slot.facing;
+    const lx = x + fx * 1.1;
+    const lz = z + fz * 1.1;
+    if (room.open) shell.box(track, lx - 0.02, y, lz - 0.02, lx + 0.02, plan.skylights[0]?.y ?? y + 1, lz + 0.02);
+    shell.cylinder(track, lx, y - 0.24, lz, 0.075, 0.24, 10);
+    shell.add(glow(style.strip), new CircleGeometry(0.06, 10).rotateX(Math.PI / 2).translate(lx, y - 0.245, lz), false);
+  }
+
+  // ── 천창 ──
+  for (const light of plan.skylights) {
+    const [x0, z0, x1, z1] = light.rect;
+    shell.floor(glow(style.skylight), x0, z0, x1, z1, light.y, true);
+    const nx = Math.max(1, Math.round((x1 - x0) / 3.2));
+    const nz = Math.max(1, Math.round((z1 - z0) / 3.2));
+    for (let i = 0; i <= nx; i++) {
+      const x = x0 + ((x1 - x0) * i) / nx;
+      shell.box(trim, x - 0.07, light.y - 0.3, z0, x + 0.07, light.y - 0.02, z1);
+    }
+    for (let i = 0; i <= nz; i++) {
+      const z = z0 + ((z1 - z0) * i) / nz;
+      shell.box(trim, x0, light.y - 0.22, z - 0.05, x1, light.y - 0.02, z + 0.05);
+    }
+    // 위층 천장과 천창 사이의 턱
+    const lip = light.y - (FLOOR_H - 0.5) + CEILING;
+    shell.box(wall, x0, lip, z0, x1, light.y + 0.1, z0 + 0.15);
+    shell.box(wall, x0, lip, z1 - 0.15, x1, light.y + 0.1, z1);
+    shell.box(wall, x0, lip, z0, x0 + 0.15, light.y + 0.1, z1);
+    shell.box(wall, x1 - 0.15, lip, z0, x1, light.y + 0.1, z1);
+  }
+
+  // ── 계단실 ──
+  const core = plan.rooms.find((room) => room.kind === 'core')!;
+  const [cx0, cz0, cx1, cz1] = core.rect;
+  const spine = (cx0 + cx1) / 2;
+  shell.box(wall, spine - 0.1, 0, STAIR_Z[0], spine + 0.1, top - 0.8, STAIR_Z[1]);
+  shell.floor(ceiling, cx0, cz0, cx1, cz1, top - (FLOOR_H - CEILING), true);
+  shell.box(strip, spine - 1.6, top - (FLOOR_H - CEILING) - 0.02, cz0 + 1, spine - 1.48, top - (FLOOR_H - CEILING), cz1 - 1);
+  const stepSurface = m(style.lobbyFloor);
+  for (let floor = 1; floor < plan.floors; floor++) {
+    const y = floor * FLOOR_H;
+    const south = floor % 2 === 0;
+    shell.box(stepSurface, cx0, y - 0.3, south ? STAIR_Z[1] : cz0, cx1, y, south ? cz1 : STAIR_Z[0]);
+    // 계단참 위의 조명
+    shell.box(strip, spine - 1.2, y - 0.34, south ? STAIR_Z[1] + 1 : cz0 + 1, spine + 1.2, y - 0.31, south ? STAIR_Z[1] + 1.1 : cz0 + 1.1);
+  }
+  const STEPS = 30;
+  for (const run of plan.stairs) {
+    const [x0, z0, x1, z1] = run.rect;
+    const rise = (run.y1 - run.y0) / STEPS;
+    const going = (z1 - z0) / STEPS;
+    for (let i = 0; i < STEPS; i++) {
+      const a = run.dir < 0 ? z1 - (i + 1) * going : z0 + i * going;
+      const stepTop = run.y0 + (i + 1) * rise;
+      solid.box(stepSurface, x0, Math.max(run.y0, stepTop - 0.6), a, x1, stepTop, a + going);
+      solid.box(trim, x0, stepTop - 0.03, run.dir < 0 ? a + going - 0.05 : a, x1, stepTop + 0.004, run.dir < 0 ? a + going : a + 0.05);
+    }
+    const length = Math.hypot(z1 - z0, run.y1 - run.y0);
+    const angle = Math.atan2(run.y1 - run.y0, z1 - z0) * (run.dir < 0 ? 1 : -1);
+    for (const x of [x0 + 0.07, x1 - 0.07]) {
+      solid.add(metal, new BoxGeometry(0.05, 0.05, length).rotateX(angle).translate(x, (run.y0 + run.y1) / 2 + 0.95, (z0 + z1) / 2));
+    }
+  }
+
+  // ── 가구와 글씨 ──
+  const ink = style.ink;
+  const addLabel = (lines: TextLine[], width: number, height: number, item: Furniture, options: { background?: string; align?: 'left' | 'center'; padding?: number; rule?: boolean; color?: string; lift?: number } = {}) => {
+    const plane = textPlane(lines, { width, height, color: options.color ?? ink, background: options.background, align: options.align, padding: options.padding, rule: options.rule });
+    const off = options.lift ?? 0.06;
+    faceAlong(plane, item.position[0] + item.normal[0] * off, item.position[1], item.position[2] + item.normal[1] * off, item.normal);
+    labels.add(plane);
+    return plane;
+  };
+  const rand = seeded(museum.no.length * 97 + museum.name.length);
+
+  for (const item of plan.furniture) {
+    const [x, y, z] = item.position;
+    const [nx, nz] = item.normal;
+    if (item.kind === 'bench') {
+      const longX = nx === 0;
+      const [hx, hz] = longX ? [1, 0.24] : [0.24, 1];
+      solid.box(seat, x - hx, y + 0.38, z - hz, x + hx, y + 0.46, z + hz);
+      for (const s of [-0.8, 0.8]) {
+        const [px, pz] = longX ? [x + s, z] : [x, z + s];
+        const [lx, lz] = longX ? [0.04, 0.2] : [0.2, 0.04];
+        solid.box(metal, px - lx, y, pz - lz, px + lx, y + 0.38, pz + lz);
+      }
+    } else if (item.kind === 'column') {
+      const h = item.size[2];
+      if (style.roundColumns) {
+        solid.cylinder(m(style.column), x, y, z, 0.3, h, 20, museum.id === 'natura' ? 0.24 : 0.3);
+        solid.cylinder(m(style.lobbyFloor), x, y, z, 0.42, 0.16, 20);
+      } else {
+        solid.box(m(style.column), x - 0.3, y, z - 0.3, x + 0.3, y + h, z + 0.3);
+        solid.box(m(style.column), x - 0.4, y, z - 0.4, x + 0.4, y + 0.36, z + 0.4);
+        solid.box(m(style.column), x - 0.4, y + h - 0.4, z - 0.4, x + 0.4, y + h, z + 0.4);
+      }
+    } else if (item.kind === 'panel') {
+      const w = item.size[0] / 2;
+      shell.box(wall, x - w, y, z - 0.15, x + w, y + FLOOR_H, z + 0.15);
+      shell.box(trim, x - w, y, z - 0.17, x + w, y + 0.14, z + 0.17);
+    } else if (item.kind === 'lintel') {
+      const [w, , h] = item.size;
+      const [first, second] = item.text ?? [];
+      const big = Math.min(h * 0.42, (w * 0.9) / Math.max(4, first.length * 0.62));
+      addLabel(
+        [
+          { text: first, size: big, weight: 600, tracking: /^[\x20-\x7e]+$/.test(first) ? 0.14 : 0.04, font: style.font, gap: h * 0.06 },
+          { text: second ?? '', size: Math.min(big * 0.42, 0.16), weight: 400, tracking: 0.06, opacity: 0.72 },
+        ],
+        w,
+        h,
+        item,
+        { color: ink },
+      );
+    } else if (item.kind === 'graphic') {
+      const [w, , h] = item.size;
+      const [floor, title, subtitle, note] = item.text ?? [];
+      addLabel(
+        [
+          { text: `${museum.no} ${museum.name}  ·  ${floor}`, size: 0.12, weight: 600, tracking: 0.18, color: style.inkSoft, gap: 0.2 },
+          { text: title, size: title.length > 9 ? 0.38 : 0.5, weight: 700, font: style.font, gap: 0.12 },
+          { text: subtitle, size: 0.15, weight: 400, color: style.inkSoft, gap: 0.22 },
+          { text: note, size: 0.115, weight: 500, tracking: 0.04, color: style.inkSoft },
+        ],
+        w,
+        h,
+        item,
+        { align: 'left', padding: 0.25, rule: true },
+      );
+    } else if (item.kind === 'directory') {
+      const [w, , h] = item.size;
+      solid.box(trim, x - (nx ? 0.05 : w / 2 + 0.06), y - h / 2 - 0.06, z - (nz ? 0.05 : w / 2 + 0.06), x + (nx ? 0.05 : w / 2 + 0.06), y + h / 2 + 0.06, z + (nz ? 0.05 : w / 2 + 0.06));
+      const lines: TextLine[] = [
+        { text: `${museum.no} ${museum.name}`, size: 0.1, weight: 600, tracking: 0.2, color: '#9aa3ad', gap: 0.03 },
+        { text: '층별 안내', size: 0.2, weight: 700, gap: 0.14 },
+      ];
+      for (let floor = plan.floors - 1; floor >= 0; floor--) {
+        const here = floor === item.floor;
+        const def = museum.floors[floor];
+        lines.push({ text: `${floor + 1}F   ${def.title}${here ? '   ● 현재 층' : ''}`, size: 0.135, weight: here ? 700 : 500, color: here ? `#${style.accent.toString(16).padStart(6, '0')}` : '#f2f2f0', gap: 0.02 });
+        lines.push({ text: def.rooms.map((room) => room.title).join(' · '), size: 0.082, weight: 400, color: '#aab0b7', gap: 0.1 });
+      }
+      lines.push({ text: '가까이에서 누르면 지도가 열립니다', size: 0.07, weight: 400, color: '#7d848c' });
+      addLabel(lines, w, h, item, { background: '#14171b', align: 'left', padding: 0.2, color: '#f2f2f0', lift: 0.11 });
+    } else if (item.kind === 'elevator') {
+      const [w, , h] = item.size;
+      // 문틀과 문짝 (서쪽 벽에 붙어 동쪽을 본다)
+      solid.box(metal, x, y, z - w / 2 - 0.12, x + 0.2, y + h, z - w / 2);
+      solid.box(metal, x, y, z + w / 2, x + 0.2, y + h, z + w / 2 + 0.12);
+      solid.box(metal, x, y + h - 0.5, z - w / 2, x + 0.2, y + h, z + w / 2);
+      const leaf = mat('metal', 0x9ea5ad, { roughness: 0.3, metalness: 0.9, bump: 0.15 });
+      solid.box(leaf, x + 0.08, y, z - w / 2, x + 0.12, y + h - 0.5, z - 0.01);
+      solid.box(leaf, x + 0.08, y, z + 0.01, x + 0.12, y + h - 0.5, z + w / 2);
+      shell.box(glow(style.accent), x + 0.2, y + 1.15, z + w / 2 + 0.3, x + 0.215, y + 1.27, z + w / 2 + 0.38);
+      addLabel(
+        [
+          { text: `${item.floor + 1}F`, size: 0.2, weight: 700, gap: 0.02 },
+          { text: 'ELEVATOR', size: 0.07, weight: 500, tracking: 0.3, opacity: 0.7 },
+        ],
+        1.6,
+        0.42,
+        { ...item, position: [x + 0.2, y + h - 0.25, z] },
+        { color: '#ffffff', lift: 0.01 },
+      );
+    } else if (item.kind === 'exit') {
+      const [w, , h] = item.size;
+      solid.box(trim, x - w / 2 - 0.12, y, z - 0.12, x - w / 2, y + h, z + 0.05);
+      solid.box(trim, x + w / 2, y, z - 0.12, x + w / 2 + 0.12, y + h, z + 0.05);
+      solid.box(trim, x - w / 2, y + h - 0.14, z - 0.12, x + w / 2, y + h, z + 0.05);
+      shell.box(glow(0xdfe9f2, 0.82), x - w / 2, y + 0.1, z - 0.06, x + w / 2, y + h - 0.14, z - 0.04);
+      for (const c of [-w / 2 + 0.03, -0.03, w / 2 - 0.09]) solid.box(metal, x + c, y, z - 0.09, x + c + 0.06, y + h - 0.14, z - 0.03);
+      solid.box(metal, x - w / 2, y, z - 0.09, x + w / 2, y + 0.1, z - 0.03);
+      for (const c of [-0.28, 0.2]) solid.box(metal, x + c, y + 0.95, z - 0.16, x + c + 0.05, y + 1.5, z - 0.11);
+      addLabel(
+        [
+          { text: '거리로 나가기', size: 0.2, weight: 600, gap: 0.02 },
+          { text: 'EXIT', size: 0.09, weight: 500, tracking: 0.4, opacity: 0.7 },
+        ],
+        3.2,
+        0.6,
+        { ...item, position: [x, y + h + 0.5, z] },
+        { color: ink, lift: 0.03 },
+      );
+    } else if (item.kind === 'desk') {
+      const [w, d, h] = item.size;
+      solid.box(trim, x - w / 2, y, z + d / 2 - 0.1, x + w / 2, y + h, z + d / 2);
+      solid.box(trim, x - w / 2, y, z - d / 2, x - w / 2 + 0.1, y + h, z + d / 2);
+      solid.box(trim, x + w / 2 - 0.1, y, z - d / 2, x + w / 2, y + h, z + d / 2);
+      solid.box(m(style.lobbyFloor), x - w / 2 - 0.05, y + h, z - d / 2, x + w / 2 + 0.05, y + h + 0.05, z + d / 2 + 0.05);
+      shell.box(glow(style.strip), x - w / 2 + 0.1, y + 0.02, z + d / 2, x + w / 2 - 0.1, y + 0.05, z + d / 2 + 0.012);
+      addLabel(
+        [
+          { text: '안내', size: 0.2, weight: 700, gap: 0.02 },
+          { text: 'INFORMATION', size: 0.07, weight: 500, tracking: 0.3, opacity: 0.7 },
+        ],
+        2.4,
+        0.5,
+        { ...item, position: [x, y + 0.62, z + d / 2] },
+        { color: style.sign, lift: 0.012 },
+      );
+      // 데스크 뒤 벽의 박물관 이름과 상징
+      const back = -16 + WALL_T / 2 + 0.07;
+      const emblem = emblemPlane(museum.id, 0.9, style.ink);
+      emblem.position.set(4.9, y + 2.75, back);
+      labels.add(emblem);
+      const name = textPlane(
+        [
+          { text: museum.name, size: 0.34, weight: 700, tracking: 0.16, font: style.font, gap: 0.03 },
+          { text: museum.title, size: 0.13, weight: 400, color: style.inkSoft },
+        ],
+        { width: 2.3, height: 0.9, color: ink, align: 'left' },
+      );
+      name.position.set(6.65, y + 2.75, back);
+      labels.add(name);
+    } else if (item.kind === 'ring') {
+      const radius = item.size[0];
+      const accent = glow(style.accent);
+      shell.add(accent, new TorusGeometry(radius, 0.07, 8, 72).rotateX(Math.PI / 2).translate(x, y + FLOOR_H + 3.5, z), false);
+      shell.add(accent, new TorusGeometry(radius * 0.66, 0.05, 8, 64).rotateX(Math.PI / 2).translate(x, y + FLOOR_H + 4.4, z), false);
+      shell.add(glow(style.accent, 0.5), new RingGeometry(radius - 0.06, radius, 72).rotateX(-Math.PI / 2).translate(x, y + 0.012, z), false);
+    } else if (item.kind === 'garden' && item.rect) {
+      // 안마당: 디딤돌, 이끼 둔덕, 나무 한 그루, 돌
+      const stone = mat('stone', 0x8f8a80, { roughness: 0.95 });
+      const moss = mat('grass', 0x6f8a4e, { roughness: 1 });
+      const bark = mat('wood', 0x4a3829, { roughness: 0.9 });
+      const leaf = mat('grass', 0x4f7440, { roughness: 1 });
+      const [, , , z1] = item.rect;
+      for (let i = 0; i < 7; i++) {
+        const sz = z1 - 1.4 - i * 1.5;
+        const sx = x + (i % 2 ? 0.28 : -0.28);
+        if (Math.abs(sz - z) < 1.6) continue;
+        solid.box(stone, sx - 0.55, y, sz - 0.42, sx + 0.55, y + 0.07, sz + 0.42);
+      }
+      for (const [mx, mz, r] of [
+        [x - 4.6, z - 4, 2.6],
+        [x + 4.4, z - 6.5, 2.2],
+        [x + 3.2, z + 1.5, 1.7],
+        [x - 3.8, z - 8.6, 1.5],
+      ] as const) {
+        solid.add(moss, new SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.22, 1).translate(mx, y, mz));
+      }
+      solid.cylinder(bark, x, y, z, 0.26, 3.4, 10, 0.16);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const r = 1.1 + rand() * 0.7;
+        solid.add(leaf, new IcosahedronGeometry(1 + rand() * 0.5, 1).scale(1, 0.6, 1).translate(x + Math.cos(a) * r, y + 3.5 + rand() * 1.3, z + Math.sin(a) * r));
+      }
+      solid.add(leaf, new IcosahedronGeometry(1.5, 1).scale(1, 0.62, 1).translate(x, y + 4.9, z));
+      for (const [rx, rz, r] of [
+        [x - 5.6, z + 3.4, 0.7],
+        [x + 5.4, z - 2.4, 0.9],
+        [x + 2.4, z - 9, 0.6],
+      ] as const) {
+        solid.add(stone, new IcosahedronGeometry(r, 1).scale(1.2, 0.7, 1).translate(rx, y + r * 0.35, rz));
+      }
+      // 석등
+      const lx = x - 5.2;
+      const lz = z + 7.6;
+      solid.cylinder(stone, lx, y, lz, 0.32, 0.2, 8);
+      solid.cylinder(stone, lx, y + 0.2, lz, 0.13, 0.75, 8);
+      solid.box(glow(style.accent, 0.9), lx - 0.17, y + 0.95, lz - 0.17, lx + 0.17, y + 1.27, lz + 0.17);
+      solid.cylinder(stone, lx, y + 1.27, lz, 0.42, 0.22, 8, 0.08);
+    }
+  }
+
+  const shellGroup = shell.build({ cast: false, name: 'shell' });
+  const solidGroup = solid.build({ cast: true, name: 'solid' });
+  group.add(shellGroup, solidGroup, labels);
+  group.updateMatrixWorld(true);
+  return { group, style, dispose: () => disposeGroup(group) };
+}

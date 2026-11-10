@@ -1,29 +1,43 @@
+// 박물관 지구: 거리를 걷다가 박물관에 들어가고, 층을 오르내리며 유물을 살펴본다.
+// 거리와 박물관 실내는 따로 만든다. 실내는 들어간 박물관 하나만 올리고, 나오면 치운다.
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { createAudio } from './audio/audio';
 import { catalog } from './data/catalog';
-import type { FloorNo } from './data/types';
+import { MUSEUMS, assignArtifacts, museumById, museumOf, type MuseumDef, type MuseumId } from './data/museums';
 import { TAP_DISTANCE, createExhibits } from './exhibits/exhibits';
 import { createInspect } from './inspect/inspect';
 import { createControls } from './player/controls';
 import './style.css';
 import { renderCredits } from './ui/credits';
-import { createHud, floorFromKey, loadQuality } from './ui/hud';
+import { createHud, floorFromKey } from './ui/hud';
+import { createMenu, type GuideRoom, type MenuTab } from './ui/menu';
+import { loadSettings, saveSettings, type Settings } from './ui/settings';
 import { createStart } from './ui/start';
 import { PALETTES, applyPageTheme, loadTheme, saveTheme, type Theme } from './ui/theme';
-import { createBuilding } from './world/building';
-import { arrivalPoint, buildLayout, groundHeightAt } from './world/layout';
+import { buildDistrict, districtEnvironment } from './world/district';
+import { BOUNDS, PLAZA, POOL, ROAD, SITES, arrival, buildDistrictPlan, doorOf } from './world/districtPlan';
+import { buildInterior, interiorEnvironment, type InteriorView } from './world/interior';
 import { createLighting, type Quality } from './world/lighting';
+import { buildInteriorPlan, floorAt, roomAt, type InteriorPlan, type PlanRoom } from './world/plan';
+import { placePoint, placeRect, yawToward, type Interactable, type Rect, type Walkable } from './world/types';
 
 const TEXTURE_SIZE: Record<Quality, number> = { low: 512, medium: 1024, high: 2048 };
+const SPOTS: Record<Quality, number> = { low: 0, medium: 2, high: 4 };
+/** 이 거리 안의 유물은 조준하지 않아도 살펴볼 수 있다 */
+const NEAR_EXHIBIT = 3.2;
+const STRIDE = 1.5;
 
 applyPageTheme(loadTheme());
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const params = new URLSearchParams(location.search);
-const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } as Record<FloorNo, number>;
-for (const info of catalog) counts[info.floor]++;
+const counts = Object.fromEntries(MUSEUMS.map((museum) => [museum.id, 0])) as Record<MuseumId, number>;
+for (const info of catalog) counts[museumOf(info.floor).id]++;
 
 // 출처 화면은 WebGL 이 없어도 열 수 있다.
 const creditsScreen = document.createElement('div');
@@ -59,74 +73,170 @@ if (!renderer) {
   run(renderer);
 }
 
+/** 들어가 있는 박물관 */
+interface Inside {
+  museum: MuseumDef;
+  plan: InteriorPlan;
+  view: InteriorView;
+  rooms: GuideRoom[];
+}
+
 function run(renderer: THREE.WebGLRenderer) {
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 220);
-  // 전시실 이름표가 한국어로 나오도록 번역된 전시실 이름으로 묶는다.
-  const layout = buildLayout(catalog.map((info) => ({ id: info.id, floor: info.floor, room: info.roomKo })));
-  const building = createBuilding(layout);
-  scene.add(building);
+  // 거리 끝의 건물과 하늘까지 보이도록 멀리 그린다.
+  const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 900);
   const lighting = createLighting(scene, renderer);
-  const controls = createControls(camera, canvas, layout);
-  const exhibits = createExhibits(scene, layout, catalog);
+  // 유리와 금속에 비칠 주변 (코드로 만든 방 하나를 흐리게 구운 것)
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  renderer.info.autoReset = false;
+  const controls = createControls(camera, canvas);
+  const exhibits = createExhibits(scene, catalog);
+  const audio = createAudio();
+  const assignItems = catalog.map((info) => ({ id: info.id, floor: info.floor, room: info.room, title: info.title }));
 
-  const composer = new EffectComposer(renderer);
+  const districtPlan = buildDistrictPlan();
+  const district = buildDistrict(districtPlan);
+  scene.add(district.group);
+  controls.setWorld(districtPlan.walkable);
+  controls.place(...districtPlan.spawn.position, districtPlan.spawn.yaw);
+
+  let theme = loadTheme();
+  let settings = loadSettings();
+  let inside: Inside | null = null;
+  let entered = false;
+  /** 장소를 옮기는 중 (문이 열리고 화면이 덮였다 걷히는 동안) */
+  let busy = false;
+  let floor = 0;
+  let room: PlanRoom | null = null;
+
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.6, 0.9));
+  const gtao = new GTAOPass(scene, camera, 1, 1);
+  gtao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
+  gtao.blendIntensity = 0.85;
+  composer.addPass(gtao);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.6, 0.92);
+  composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  let entered = false;
-  let quality = loadQuality();
-  const applyQuality = (next: Quality) => {
-    quality = next;
-    lighting.setQuality(next);
-    exhibits.maxTextureSize = TEXTURE_SIZE[next];
-    resize();
-  };
+  const world = (): Walkable => (inside ? inside.plan.walkable : districtPlan.walkable);
+  const worldGroup = (): THREE.Object3D => (inside ? inside.view.group : district.group);
+  const interactables = (): Interactable[] => (inside ? inside.plan.interactables : districtPlan.interactables);
+  const environment = () => (inside ? interiorEnvironment(inside.museum.id, theme) : districtEnvironment(theme));
 
+  // ── 한 프레임씩 진행하는 움직임 (문 열림, 걸어 들어가기) ─────────────────────
+  const tweens: { time: number; duration: number; step: (k: number) => void; done: () => void }[] = [];
+  const tween = (seconds: number, step: (k: number) => void) =>
+    new Promise<void>((done) => {
+      tweens.push({ time: 0, duration: seconds, step, done });
+    });
+  const ease = (k: number) => k * k * (3 - 2 * k);
+
+  // ── 화면 ────────────────────────────────────────────────────────────────────
   const inspect = createInspect(renderer, () => {
-    controls.enabled = true;
+    controls.enabled = !busy && !menu.isOpen;
     hud.setVisible(true);
   });
 
-  const setMenu = (open: boolean) => {
-    hud.setPaused(open);
-    controls.enabled = !open;
+  const showPlace = () => {
+    hud.setPlace(inside?.museum ?? null, floor);
+    menu.setPlace(inside?.museum ?? null, floor, inside?.rooms ?? []);
   };
 
-  // 층 선택: 그 층 남관 통로로 옮긴다.
-  const goToFloor = (floor: FloorNo) => {
-    const { position, yaw } = arrivalPoint(floor);
-    controls.place(position[0], position[1], position[2], yaw);
-    marker.visible = false;
-    setMenu(false);
-  };
-  window.addEventListener('keydown', (event) => {
-    if (!entered || inspect.isOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code === 'Escape') {
-      event.preventDefault();
-      setMenu(controls.enabled);
-      return;
+  const applySettings = (next: Settings) => {
+    const qualityChanged = next.quality !== lighting.quality;
+    settings = next;
+    saveSettings(next);
+    controls.sensitivity = next.sensitivity;
+    controls.invertLook = next.invertLook;
+    controls.autoRun = next.autoRun;
+    controls.bob = next.bob;
+    audio.setVolume(next.volume);
+    exhibits.maxTextureSize = TEXTURE_SIZE[next.quality];
+    exhibits.spots = SPOTS[next.quality];
+    if (qualityChanged) {
+      lighting.setQuality(next.quality);
+      resize();
     }
-    const floor = floorFromKey(event.code);
-    if (!floor || !controls.enabled) return;
-    event.preventDefault();
-    goToFloor(floor);
-  });
+  };
+
+  const openMenu = (tab: MenuTab) => {
+    if (!entered || busy || inspect.isOpen) return;
+    controls.enabled = false;
+    audio.setMuted(true);
+    hud.setPrompt(null);
+    menu.setPosition(...streetPosition());
+    menu.open(tab);
+  };
+
+  /** 지도에 찍을 자리: 실내에 있으면 그 박물관 문 앞 */
+  const streetPosition = (): [number, number] => {
+    if (!inside) return [controls.position.x, controls.position.z];
+    const at = arrival(inside.museum.id).position;
+    return [at[0], at[2]];
+  };
 
   const hud = createHud({
-    quality,
-    onQuality: applyQuality,
-    onResume: () => setMenu(false),
+    theme,
+    onTheme: (next) => {
+      saveTheme(next);
+      applyTheme(next);
+    },
+    onMenu: () => openMenu(inside ? 'guide' : 'map'),
+    onMap: () => openMenu('map'),
+    counts,
+    onEnter: (id) => void enterMuseum(id, false),
+    onTravel: (id) => void travel(id),
+    onFloor: (index) => void goToFloor(index),
+    onInteract: () => interact(),
+  });
+
+  const siteRect = (id: MuseumId): Rect => {
+    const site = SITES[id];
+    const all = site.footprint.map((rect) => placeRect(site.placement, rect));
+    return [Math.min(...all.map((r) => r[0])), Math.min(...all.map((r) => r[1])), Math.max(...all.map((r) => r[2])), Math.max(...all.map((r) => r[3]))];
+  };
+  const menu = createMenu({
+    map: {
+      bounds: BOUNDS,
+      road: ROAD,
+      plaza: PLAZA,
+      pool: POOL,
+      sites: MUSEUMS.map((museum) => ({ id: museum.id, rect: siteRect(museum.id), round: museum.id === 'cosmos' })),
+    },
+    counts,
+    settings,
+    onSettings: applySettings,
+    onClose: () => {
+      audio.setMuted(false);
+      controls.enabled = !busy && !inspect.isOpen;
+    },
     onCredits: openCredits,
-    onFloor: goToFloor,
-    onMenu: () => setMenu(true),
-    theme: loadTheme(),
-    onTheme: (theme) => {
-      saveTheme(theme);
-      applyTheme(theme);
+    onTravel: (id) => {
+      menu.close();
+      void travel(id);
+    },
+    onEnter: (id) => {
+      menu.close();
+      void enterMuseum(id, false);
+    },
+    onFloor: (index) => {
+      menu.close();
+      void goToFloor(index);
+    },
+    onRoom: (roomId) => {
+      menu.close();
+      void goToRoom(roomId);
+    },
+    onExit: () => {
+      menu.close();
+      void exitMuseum();
     },
   });
+
   const start = createStart({
     counts,
     webgl: true,
@@ -136,10 +246,12 @@ function run(renderer: THREE.WebGLRenderer) {
       hud.setVisible(true);
       hud.setHint(true);
       controls.enabled = true;
+      audio.start();
     },
     onCredits: openCredits,
   });
   controls.enabled = false;
+  canvas.addEventListener('pointerdown', () => audio.start());
 
   function resize() {
     const width = window.innerWidth;
@@ -152,41 +264,218 @@ function run(renderer: THREE.WebGLRenderer) {
     inspect.resize();
   }
   window.addEventListener('resize', resize);
-  applyQuality(quality);
-
-  const raycaster = new THREE.Raycaster();
-  raycaster.far = 60;
-  let targetId: string | null = null;
 
   // 걸어갈 자리 표시
   const marker = new THREE.Mesh(
     new THREE.RingGeometry(0.22, 0.26, 48).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false, fog: false }),
   );
   marker.visible = false;
   scene.add(marker);
 
-  function applyTheme(theme: Theme) {
-    applyPageTheme(theme);
-    lighting.setTheme(theme);
-    building.setTheme(theme);
-    exhibits.setTheme(theme);
-    inspect.setTheme(theme);
-    hud.setTheme(theme);
-    (marker.material as THREE.MeshBasicMaterial).color.set(PALETTES[theme].accent);
+  const applyEnvironment = () => {
+    const env = environment();
+    lighting.setEnvironment(env);
+    scene.environmentIntensity = env.indoor ? 0.22 : theme === 'dark' ? 0.14 : 0.4;
+    exhibits.setTheme(theme, env.spot);
+    hud.setTone(theme === 'dark' || inside?.museum.id === 'cosmos');
+    lighting.follow(controls.position);
+  };
+  function applyTheme(next: Theme) {
+    theme = next;
+    applyPageTheme(next);
+    district.setTheme(next);
+    applyEnvironment();
+    inspect.setTheme(next);
+    hud.setTheme(next);
+    (marker.material as THREE.MeshBasicMaterial).color.set(PALETTES[next].accent);
   }
-  applyTheme(loadTheme());
 
-  /** 화면의 한 점이 가리키는 것: 유물이거나, 건물의 한 지점 */
+  // ── 장소 옮기기 ─────────────────────────────────────────────────────────────
+  const clearPointing = () => {
+    marker.visible = false;
+    targetId = null;
+    exhibits.highlight(null);
+    hud.setTarget(null);
+    hud.setPrompt(null);
+    canvas.classList.remove('is-pointing');
+  };
+
+  /** 화면을 덮은 동안 장소를 바꾼다 */
+  const transit = async (change: () => void, ms = 420) => {
+    busy = true;
+    controls.enabled = false;
+    clearPointing();
+    await hud.fade(true, ms);
+    change();
+    showPlace();
+    // 새 장소가 한 번 그려진 뒤에 걷는다.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await hud.fade(false, ms);
+    busy = false;
+    controls.enabled = !menu.isOpen && !inspect.isOpen;
+  };
+
+  const unloadInterior = () => {
+    if (!inside) return;
+    scene.remove(inside.view.group);
+    inside.view.dispose();
+    exhibits.setPlan(null);
+    inside = null;
+    room = null;
+    floor = 0;
+  };
+  const loadInterior = (museum: MuseumDef) => {
+    unloadInterior();
+    district.group.visible = false;
+    const plan = buildInteriorPlan(museum, assignArtifacts(museum, assignItems));
+    const view = buildInterior(plan);
+    scene.add(view.group);
+    const rooms = plan.rooms
+      .filter((one) => one.kind !== 'core' && one.title)
+      .map((one) => ({ id: one.id, floor: one.floor, title: one.title, subtitle: one.subtitle, count: one.artifactIds.length }));
+    inside = { museum, plan, view, rooms };
+    exhibits.setPlan(plan, view.style);
+    controls.setWorld(plan.walkable);
+    controls.place(...plan.spawn.position, plan.spawn.yaw);
+    floor = plan.spawn.floor;
+    room = null;
+    audio.setPlace('indoor');
+    applyEnvironment();
+    // 새로 올린 재질이 지금 품질(그림자)에 맞게 만들어지도록 한다.
+    lighting.setQuality(settings.quality);
+  };
+  const showStreet = (id: MuseumId, facingDoor: boolean) => {
+    unloadInterior();
+    district.group.visible = true;
+    controls.setWorld(districtPlan.walkable);
+    if (facingDoor) {
+      // 계단 아래에서 건물을 올려다보는 자리
+      const site = SITES[id];
+      const [x, z] = placePoint(site.placement, 0, site.podium.depth + site.podium.stairDepth + 5);
+      controls.place(x, districtPlan.walkable.groundHeightAt(x, z, 4), z, yawToward(0, site.placement.flip ? 1 : -1), 0.08);
+    } else {
+      const at = arrival(id);
+      controls.place(...at.position, at.yaw);
+    }
+    audio.setPlace('street');
+    applyEnvironment();
+  };
+
+  /** 박물관에 들어간다. walk 면 문이 열리고 걸어 들어가는 모습을 보여 준다. */
+  async function enterMuseum(id: MuseumId, walk: boolean) {
+    const museum = museumById(id);
+    if (!museum || busy || inside?.museum.id === id) return;
+    // 실내로 바뀐 뒤에는 걸어 들어가는 움직임이 더 끼어들지 않게 한다.
+    let arrived = false;
+    if (walk && !inside) {
+      busy = true;
+      controls.enabled = false;
+      clearPointing();
+      audio.door();
+      const door = doorOf(id);
+      const from = controls.position.clone();
+      const fromYaw = controls.yaw;
+      const toYaw = yawToward(...door.inward);
+      // 가까운 쪽으로 돈다.
+      const turn = Math.atan2(Math.sin(toYaw - fromYaw), Math.cos(toYaw - fromYaw));
+      void tween(1.5, (k) => {
+        if (!arrived) district.setDoor(id, ease(Math.min(1, k * 1.6)));
+      });
+      void tween(1.5, (k) => {
+        if (arrived) return;
+        const e = ease(k);
+        const reach = 0.82; // 문턱 바로 앞까지
+        controls.place(
+          from.x + (door.position[0] - from.x) * e * reach,
+          from.y + (door.position[1] - from.y) * e,
+          from.z + (door.position[2] - from.z) * e * reach,
+          fromYaw + turn * Math.min(1, e * 1.8),
+        );
+      });
+      await new Promise((resolve) => window.setTimeout(resolve, 950));
+    }
+    await transit(() => {
+      arrived = true;
+      loadInterior(museum);
+      district.setDoor(id, 0);
+    }, 520);
+    const first = roomAt(inside!.plan, controls.position.x, controls.position.z, controls.position.y);
+    hud.showRoom(`${museum.no} ${museum.name}`, `${museum.title} · ${museum.theme}`);
+    room = first;
+  }
+
+  async function exitMuseum() {
+    if (!inside || busy) return;
+    const id = inside.museum.id;
+    audio.door();
+    await transit(() => {
+      showStreet(id, false);
+      district.setDoor(id, 1);
+    }, 520);
+    void tween(1.4, (k) => district.setDoor(id, 1 - ease(k)));
+  }
+
+  /** 지도에서 고른 박물관 앞으로 간다 */
+  async function travel(id: MuseumId) {
+    if (busy) return;
+    await transit(() => showStreet(id, true));
+  }
+
+  async function goToFloor(index: number) {
+    if (!inside || busy) return;
+    const stop = inside.plan.stops.find((one) => one.floor === index);
+    if (!stop) return;
+    await transit(() => {
+      controls.place(...stop.position, stop.yaw);
+      floor = index;
+    }, 260);
+  }
+
+  /** 전시실 문 안쪽에 선다 */
+  async function goToRoom(roomId: string) {
+    if (!inside || busy) return;
+    const { plan } = inside;
+    const goal = plan.rooms.find((one) => one.id === roomId);
+    if (!goal) return;
+    const door = plan.doors.find((one) => one.rooms.includes(roomId));
+    await transit(() => {
+      floor = goal.floor;
+      if (!door) {
+        const cx = (goal.rect[0] + goal.rect[2]) / 2;
+        const cz = (goal.rect[1] + goal.rect[3]) / 2;
+        const stop = plan.stops.find((one) => one.floor === goal.floor);
+        if (goal.kind === 'gallery' || !stop) controls.place(cx, goal.y, cz, 0);
+        else controls.place(...stop.position, stop.yaw);
+        return;
+      }
+      // 문에서 방 안쪽으로 한 걸음 들어가 방 안을 본다.
+      const into = door.rooms[0] === roomId ? -1 : 1;
+      const at = door.at + into * 1.4;
+      if (door.line === 'z') controls.place(door.center, door.y, at, yawToward(0, into));
+      else controls.place(at, door.y, door.center, yawToward(into, 0));
+    }, 260);
+  }
+
+  // ── 가리키기와 쓰기 ─────────────────────────────────────────────────────────
+  const raycaster = new THREE.Raycaster();
+  const center = new THREE.Vector2(0, 0);
+  let targetId: string | null = null;
+  /** E 키나 안내를 눌렀을 때 할 일 */
+  let action: { kind: 'exhibit'; id: string } | { kind: 'thing'; thing: Interactable } | null = null;
+
+  const opaque = (hit: THREE.Intersection) => {
+    const material = (hit.object as THREE.Mesh).material as THREE.Material | THREE.Material[];
+    return !(Array.isArray(material) ? material[0] : material)?.transparent;
+  };
+  /** 화면의 한 점이 가리키는 것: 유물이거나, 건물·거리의 한 지점 */
   const lookAt = (point: THREE.Vector2) => {
     raycaster.setFromCamera(point, camera);
-    const wall = raycaster.intersectObject(building, true).find((hit) => {
-      const material = (hit.object as THREE.Mesh).material as THREE.Material | THREE.Material[];
-      return !(Array.isArray(material) ? material[0] : material)?.transparent;
-    });
-    const exhibit = exhibits.pickHit(raycaster, TAP_DISTANCE);
+    raycaster.far = inside ? 60 : 120;
+    const wall = raycaster.intersectObject(worldGroup(), true).find(opaque) ?? null;
+    const exhibit = inside ? exhibits.pickHit(raycaster, TAP_DISTANCE) : null;
     if (exhibit && (!wall || wall.distance > exhibit.distance)) return { info: exhibit.info, wall: null };
-    return { info: null, wall: wall ?? null };
+    return { info: null, wall };
   };
 
   const openInspect = (id: string) => {
@@ -194,51 +483,204 @@ function run(renderer: THREE.WebGLRenderer) {
     if (!info) return;
     controls.enabled = false;
     hud.setVisible(false);
-    hud.setTarget(null);
-    exhibits.highlight(null);
-    marker.visible = false;
-    targetId = null;
+    hud.setHint(false);
+    clearPointing();
     inspect.open(info, exhibits.getObject(id));
   };
+
+  const use = (thing: Interactable) => {
+    hud.setHint(false);
+    if (thing.kind === 'enter' && thing.museum) void enterMuseum(thing.museum as MuseumId, true);
+    else if (thing.kind === 'exit') void exitMuseum();
+    else if (thing.kind === 'bench' && thing.seat) {
+      controls.sit(thing.seat);
+      marker.visible = false;
+    } else if (thing.kind === 'elevator') openMenu('guide');
+    else if (thing.kind === 'sign') openMenu(inside ? 'guide' : 'map');
+  };
+  function interact() {
+    if (!entered || busy || !controls.enabled || !action) return;
+    if (action.kind === 'exhibit') openInspect(action.id);
+    else use(action.thing);
+  }
+
+  const flatDistance = (a: [number, number, number], x: number, z: number) => Math.hypot(a[0] - x, a[2] - z);
+  /** 가까이 있어서 쓸 수 있는 것 가운데 가장 가까운 것 */
+  const nearestThing = (): { thing: Interactable; distance: number } | null => {
+    const { x, y, z } = controls.position;
+    let best: { thing: Interactable; distance: number } | null = null;
+    for (const thing of interactables()) {
+      if (Math.abs(thing.position[1] - 1.5 - y) > 2.6) continue;
+      if (thing.kind === 'bench' && controls.sitting) continue;
+      const distance = flatDistance(thing.position, x, z);
+      if (distance <= thing.radius && (!best || distance < best.distance)) best = { thing, distance };
+    }
+    return best;
+  };
+
+  const updateAction = (pointed: string | null) => {
+    const thing = nearestThing();
+    let exhibitId = pointed;
+    if (inside && !exhibitId) {
+      raycaster.setFromCamera(center, camera);
+      exhibitId = exhibits.pick(raycaster)?.id ?? exhibits.nearest(controls.position, NEAR_EXHIBIT)?.id ?? null;
+    }
+    const slot = exhibitId ? exhibits.slotOf(exhibitId) : null;
+    const exhibitDistance = slot ? flatDistance(slot.position, controls.position.x, controls.position.z) : Infinity;
+    if (exhibitId && (pointed || !thing || exhibitDistance < thing.distance)) {
+      const info = catalog.find((one) => one.id === exhibitId);
+      action = { kind: 'exhibit', id: exhibitId };
+      hud.setPrompt(info ? `${info.titleKo} 살펴보기` : '살펴보기');
+    } else if (thing) {
+      action = { kind: 'thing', thing: thing.thing };
+      hud.setPrompt(thing.thing.label);
+    } else {
+      action = null;
+      hud.setPrompt(null);
+    }
+  };
+
   controls.onTap((point) => {
-    if (inspect.isOpen) return;
+    if (inspect.isOpen || busy) return;
     const { info, wall } = lookAt(point);
     if (info) {
-      hud.setHint(false);
       openInspect(info.id);
       return;
     }
     if (!wall) return;
     const feet = controls.position.y;
     const { x, y, z } = wall.point;
-    // 다른 층(아트리움 너머로 보이는 바닥)은 걸어갈 수 없다.
-    if (y < feet - 4.5 || y > feet + 7) return;
-    const onFloor = Math.abs(groundHeightAt(x, z, y + 0.2) - y) < 0.35;
+    // 누른 곳에 쓸 수 있는 것(문, 벤치, 안내판, 엘리베이터)이 있으면 쓴다. 멀면 그쪽으로 걸어간다.
+    const thing = interactables().find((one) => flatDistance(one.position, x, z) < 1.3 && Math.abs(one.position[1] - 1.5 - feet) < 2.6);
+    if (thing) {
+      if (flatDistance(thing.position, controls.position.x, controls.position.z) <= thing.radius) {
+        use(thing);
+        return;
+      }
+      hud.setHint(false);
+      controls.walkTo(thing.position[0], thing.position[2]);
+      return;
+    }
+    // 다른 층(뚫린 자리 너머로 보이는 바닥)은 걸어갈 수 없다.
+    if (y < feet - 3.5 || y > feet + 5) return;
+    const onFloor = Math.abs(world().groundHeightAt(x, z, y + 0.2) - y) < 0.35;
     marker.visible = onFloor;
     if (onFloor) marker.position.set(x, y + 0.03, z);
     hud.setHint(false);
     controls.walkTo(x, z);
   });
 
-  // 확인용 주소: ?shot=x,y,z,yaw,pitch (시작 화면 없이 그 자리에서 보기), ?open=<id>, ?fps=1
+  window.addEventListener('keydown', (event) => {
+    if (!entered || inspect.isOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !creditsScreen.hidden) return;
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      if (menu.isOpen) menu.close();
+      else openMenu(inside ? 'guide' : 'map');
+      return;
+    }
+    if (event.code === 'KeyM') {
+      event.preventDefault();
+      if (menu.isOpen) menu.close();
+      else openMenu('map');
+      return;
+    }
+    if (menu.isOpen || busy || !controls.enabled) return;
+    const typing = (event.target as HTMLElement | null)?.closest?.('input, select, textarea');
+    if (typing) return;
+    if (event.code === 'KeyE' || event.code === 'Enter') {
+      if (!action) return;
+      event.preventDefault();
+      interact();
+      return;
+    }
+    const index = inside ? floorFromKey(event.code, inside.plan.floors) : null;
+    if (index === null) return;
+    event.preventDefault();
+    void goToFloor(index);
+  });
+
+  // ── 시작 ────────────────────────────────────────────────────────────────────
+  lighting.setQuality(settings.quality);
+  applySettings(settings);
+  applyTheme(theme);
+  resize();
+  showPlace();
+
+  // 확인용 주소: ?museum=<id>[&floor=n] (바로 그 박물관 안), ?shot=x,y,z,yaw,pitch (그 자리에서 보기),
+  // ?open=<유물 id> (그 유물 살펴보기), ?fps=1
+  let pendingOpen = params.get('open');
+  const openInfo = pendingOpen ? catalog.find((one) => one.id === pendingOpen) : undefined;
+  const debugMuseum = museumById(params.get('museum') ?? '') ?? (openInfo ? museumOf(openInfo.floor) : undefined);
   const shot = params.get('shot');
-  if (shot) {
-    const [x = 0, y = 0, z = 29, yaw = 0, pitch = 0] = shot.split(',').map(Number);
-    controls.place(x, y, z, yaw, pitch);
+  if (debugMuseum || shot) {
     entered = true;
     hud.setVisible(true);
     controls.enabled = true;
+    if (debugMuseum) {
+      loadInterior(debugMuseum);
+      const stop = inside!.plan.stops.find((one) => one.floor === Number(params.get('floor') ?? 1) - 1);
+      if (stop && stop.floor > 0) {
+        controls.place(...stop.position, stop.yaw);
+        floor = stop.floor;
+      }
+      const slot = pendingOpen ? exhibits.slotOf(pendingOpen) : null;
+      if (slot) {
+        const [fx, fz] = slot.facing;
+        controls.place(slot.position[0] + fx * 2.6, slot.position[1], slot.position[2] + fz * 2.6, yawToward(-fx, -fz));
+        floor = floorAt(inside!.plan, slot.position[1]);
+      }
+      showPlace();
+    }
+    if (shot) {
+      const [x = 0, y = 0, z = 0, yaw = 0, pitch = 0] = shot.split(',').map(Number);
+      controls.place(x, y, z, yaw, pitch);
+    }
   } else {
     start.show();
   }
-  let pendingOpen = params.get('open');
+  if (params.has('debug')) {
+    // 자동 확인용: 주요 동선을 스크립트로 따라갈 수 있게 한다.
+    Object.assign(window, {
+      __museum: {
+        enter: (id: MuseumId, walk = false) => enterMuseum(id, walk),
+        exit: exitMuseum,
+        travel,
+        floor: goToFloor,
+        room: goToRoom,
+        open: openInspect,
+        close: () => inspect.close(),
+        menu: openMenu,
+        interact,
+        place: (x: number, y: number, z: number, yaw = 0, pitch = 0) => controls.place(x, y, z, yaw, pitch),
+        state: () => ({
+          museum: inside?.museum.id ?? null,
+          floor,
+          room: room?.id ?? null,
+          busy,
+          position: controls.position.toArray(),
+          yaw: controls.yaw,
+          loaded: exhibits.loadedCount,
+          inspecting: inspect.isOpen,
+          near: exhibits.nearest(controls.position, 40)?.id ?? null,
+          action: action ? (action.kind === 'exhibit' ? action.id : action.thing.id) : null,
+          rooms: inside?.rooms ?? [],
+          slots: inside?.plan.slots.length ?? 0,
+          warnings: inside?.plan.warnings ?? [],
+          calls: renderer.info.render.calls,
+          triangles: renderer.info.render.triangles,
+        }),
+      },
+    });
+  }
   const showFps = params.has('fps');
 
+  const lastFeet = new THREE.Vector3().copy(controls.position);
+  let walked = 0;
   let last = performance.now();
-  let floor: FloorNo | null = null;
   let frames = 0;
   let fpsTime = 0;
   renderer.setAnimationLoop(() => {
+    renderer.info.reset();
     const now = performance.now();
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
@@ -246,7 +688,7 @@ function run(renderer: THREE.WebGLRenderer) {
       frames++;
       fpsTime += dt;
       if (fpsTime >= 0.5) {
-        hud.setFps(`${Math.round(frames / fpsTime)} fps, 모델 ${exhibits.loadedCount}개`);
+        hud.setFps(`${Math.round(frames / fpsTime)} fps · 그리기 ${renderer.info.render.calls}회 · 모델 ${exhibits.loadedCount}개`);
         frames = fpsTime = 0;
       }
     }
@@ -254,29 +696,72 @@ function run(renderer: THREE.WebGLRenderer) {
       inspect.render();
       return;
     }
+    for (let i = tweens.length - 1; i >= 0; i--) {
+      const one = tweens[i];
+      one.time += dt;
+      const k = Math.min(1, one.time / one.duration);
+      one.step(k);
+      if (k >= 1) {
+        tweens.splice(i, 1);
+        one.done();
+      }
+    }
     controls.update(dt);
-    if (controls.floor !== floor) {
-      floor = controls.floor;
-      lighting.setFloor(floor);
-      hud.setFloor(floor);
+    lighting.follow(controls.position);
+
+    // 발소리
+    const moved = Math.hypot(controls.position.x - lastFeet.x, controls.position.z - lastFeet.z);
+    lastFeet.copy(controls.position);
+    if (!busy && moved < 1) {
+      walked += moved;
+      if (walked > STRIDE) {
+        walked = 0;
+        audio.step();
+      }
     }
-    exhibits.update(controls.position, dt);
+
+    if (inside) {
+      const { plan, museum } = inside;
+      const nextFloor = floorAt(plan, controls.position.y);
+      if (nextFloor !== floor) {
+        floor = nextFloor;
+        showPlace();
+      }
+      const nextRoom = roomAt(plan, controls.position.x, controls.position.z, controls.position.y);
+      if (nextRoom && nextRoom !== room) {
+        // 전시실에 들어서면 제목을 잠깐 보여 준다.
+        if (room && nextRoom.title && nextRoom.kind !== 'core' && !busy) {
+          hud.showRoom(nextRoom.title, nextRoom.subtitle || `${museum.name} · ${museum.floors[nextRoom.floor]?.title ?? ''}`);
+        }
+        room = nextRoom;
+      }
+      exhibits.update(controls.position, dt);
+    }
     if (!controls.walkTarget) marker.visible = false;
-    // 마우스가 가리키는 유물을 밝히고 이름을 보여 준다.
-    const hover = controls.hover;
-    const info = hover ? lookAt(hover).info : null;
-    if ((info?.id ?? null) !== targetId) {
-      targetId = info?.id ?? null;
-      exhibits.highlight(targetId);
-      hud.setTarget(info ? info.titleKo : null);
-      canvas.classList.toggle('is-pointing', Boolean(info));
+
+    if (controls.enabled && !busy) {
+      // 마우스가 가리키는 유물을 밝히고 이름을 보여 준다.
+      const hover = controls.hover;
+      const info = hover && inside ? lookAt(hover).info : null;
+      if ((info?.id ?? null) !== targetId) {
+        targetId = info?.id ?? null;
+        hud.setTarget(info ? info.titleKo : null);
+        canvas.classList.toggle('is-pointing', Boolean(info));
+      }
+      updateAction(targetId);
+      exhibits.highlight(action?.kind === 'exhibit' ? action.id : null);
     }
+
     if (pendingOpen && exhibits.getObject(pendingOpen)) {
       openInspect(pendingOpen);
       pendingOpen = null;
       return;
     }
-    if (lighting.bloom) composer.render();
+    const glow = lighting.bloom;
+    gtao.enabled = lighting.ao;
+    bloom.enabled = glow > 0;
+    bloom.strength = glow;
+    if (gtao.enabled || bloom.enabled) composer.render();
     else renderer.render(scene, camera);
   });
 }

@@ -1,5 +1,5 @@
 // 1인칭 이동의 순수 계산: 입력 → 수평 이동, 충돌 상자에 막히면 벽을 따라 미끄러진다.
-import type { Box } from '../world/layout';
+import type { Box } from '../world/types';
 
 export type Vec3 = [number, number, number];
 export interface PlayerState {

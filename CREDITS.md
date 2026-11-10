@@ -4,9 +4,13 @@
 
 ## 데이터
 
-**Smithsonian Open Access (CC0)**: 2층부터 5층까지의 3D 모델. 3D 파일의 이용조건이 CC0 로 표시된 것만 실었습니다. 안내: <https://www.si.edu/openaccess>, CC0 1.0: <https://creativecommons.org/publicdomain/zero/1.0/deed.ko>
+**Smithsonian Open Access (CC0)**: COSMOS · NATURA · ATELIER · ARCHIVE 네 박물관의 3D 모델. 3D 파일의 이용조건이 CC0 로 표시된 것만 실었습니다. 안내: <https://www.si.edu/openaccess>, CC0 1.0: <https://creativecommons.org/publicdomain/zero/1.0/deed.ko>
 
-**국가유산청 공공데이터 (공공누리 제1유형, 출처표시)**: 1층의 3D 모델. 공공데이터포털에 공공누리 제1유형으로 개방된 자료이며, 화면에 맞게 크기와 용량을 줄였습니다. 안내: <https://www.kogl.or.kr/info/license.do>, 공공데이터포털: <https://www.data.go.kr>
+**국가유산청 공공데이터 (공공누리 제1유형, 출처표시)**: HERITAGE(한국 국가유산관)의 3D 모델. 공공데이터포털에 공공누리 제1유형으로 개방된 자료이며, 화면에 맞게 크기와 용량을 줄였습니다. 안내: <https://www.kogl.or.kr/info/license.do>, 공공데이터포털: <https://www.data.go.kr>
+
+## 건물과 거리, 소리
+
+거리와 다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다. 외부 이미지·음원·건축 모델은 쓰지 않았고, 박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.
 
 ## 소프트웨어
 
@@ -14,110 +18,21 @@ three.js (MIT 라이선스): <https://github.com/mrdoob/three.js/blob/dev/LICENS
 
 ## 전시 유물 204건
 
-### 1층 한국 국가유산 (28건)
+### 01 COSMOS 우주·과학관 (11건)
 
-- **경복궁 건순합** / 국가유산청, 「국가유산청\_경복궁 건순합 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115264/fileData.do> / 확인일 2026-11-10
-- **창덕궁 가정당** / 국가유산청, 「국가유산청\_창덕궁 가정당 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114657/fileData.do> / 확인일 2026-11-10
-- **창경궁 경춘전** / 국가유산청, 「국가유산청\_창경궁 경춘전 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114523/fileData.do> / 확인일 2026-11-10
-- **종묘 공민왕신당** / 국가유산청, 「국가유산청\_종묘 공민왕신당 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114569/fileData.do> / 확인일 2026-11-10
-- **사직단 내유담장** / 국가유산청, 「국가유산청\_사직단 내유담장 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115299/fileData.do> / 확인일 2026-11-10
-- **서울문묘 및 성균관 대성전** / 국가유산청, 「국가유산청\_서울문묘 및 성균관 대성전 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114562/fileData.do> / 확인일 2026-11-10
-- **흥인지문** / 국가유산청, 「국가유산청\_흥인지문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114594/fileData.do> / 확인일 2026-11-10
-- **경주 불국사 다보탑** / 국가유산청, 「국가유산청\_경주 불국사 다보탑 3D 모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15150537/fileData.do> / 확인일 2026-11-10
-- **경복궁 건춘문** / 국가유산청, 「국가유산청\_경복궁 건춘문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115265/fileData.do> / 확인일 2026-11-10
-- **창덕궁 관광청** / 국가유산청, 「국가유산청\_창덕궁 관광청 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114603/fileData.do> / 확인일 2026-11-10
-- **창경궁 명정전 남십자각** / 국가유산청, 「국가유산청\_창경궁 명정전 남십자각 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114524/fileData.do> / 확인일 2026-11-10
-- **종묘 공신당** / 국가유산청, 「국가유산청\_종묘 공신당 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114570/fileData.do> / 확인일 2026-11-10
-- **사직단 내유문** / 국가유산청, 「국가유산청\_사직단 내유문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115300/fileData.do> / 확인일 2026-11-10
-- **서울문묘 및 성균관 동무** / 국가유산청, 「국가유산청\_서울문묘 및 성균관 동무 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114563/fileData.do> / 확인일 2026-11-10
-- **경복궁 경안문** / 국가유산청, 「국가유산청\_경복궁 경안문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115266/fileData.do> / 확인일 2026-11-10
-- **창덕궁 관람정** / 국가유산청, 「국가유산청\_창덕궁 관람정 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114659/fileData.do> / 확인일 2026-11-10
-- **창경궁 명정전 남행각** / 국가유산청, 「국가유산청\_창경궁 명정전 남행각 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114526/fileData.do> / 확인일 2026-11-10
-- **종묘 남신문** / 국가유산청, 「국가유산청\_종묘 남신문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114571/fileData.do> / 확인일 2026-11-10
-- **사직단 대문** / 국가유산청, 「국가유산청\_사직단 대문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115297/fileData.do> / 확인일 2026-11-10
-- **서울문묘 및 성균관 동재** / 국가유산청, 「국가유산청\_서울문묘 및 성균관 동재 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114564/fileData.do> / 확인일 2026-11-10
-- **경복궁 교태전 동행각** / 국가유산청, 「국가유산청\_경복궁 교태전 동행각 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115267/fileData.do> / 확인일 2026-11-10
-- **창덕궁 관물헌** / 국가유산청, 「국가유산청\_창덕궁 관물헌 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114604/fileData.do> / 확인일 2026-11-10
-- **창경궁 명정전 북십자각** / 국가유산청, 「국가유산청\_창경궁 명정전 북십자각 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114527/fileData.do> / 확인일 2026-11-10
-- **사직단 사단과직단** / 국가유산청, 「국가유산청\_사직단 사단과직단 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115303/fileData.do> / 확인일 2026-11-10
-- **서울문묘 및 성균관 명륜당** / 국가유산청, 「국가유산청\_서울문묘 및 성균관 명륜당 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114565/fileData.do> / 확인일 2026-11-10
-- **경복궁 대전내소주방** / 국가유산청, 「국가유산청\_경복궁 대전내소주방 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115269/fileData.do> / 확인일 2026-11-10
-- **창덕궁 구선원전** / 국가유산청, 「국가유산청\_창덕궁 구선원전 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114605/fileData.do> / 확인일 2026-11-10
-- **창경궁 명정전 북월랑** / 국가유산청, 「국가유산청\_창경궁 명정전 북월랑 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114528/fileData.do> / 확인일 2026-11-10
+- **Command Module, Apollo 11** / National Air and Space Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/nv9ce74610f-62de-46b6-904f-58abfecb555c> / 확인일 2026-11-10
+- **Orbiter, Space Shuttle, OV-103, Discovery** / National Air and Space Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/nv90f447f4d-55c5-4511-90c3-86bd30bfdbfc> / 확인일 2026-11-10
+- **Cassiopeia A Supernova Remnant** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:732d123d-7a35-411b-a4e1-5e355adcacf8> / 확인일 2026-11-10
+- **Chandra X-ray Observatory** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:571330ee-71f5-4f81-b09e-ebb1ff0236d0> / 확인일 2026-11-10
+- **Crab Nebula** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:6634445f-6955-4bc8-aeaf-db2d7610133b> / 확인일 2026-11-10
+- **DG Tau** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:c3d10433-1b0a-44f3-9308-97d623195468> / 확인일 2026-11-10
+- **IC 443** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:18c403be-a992-48c6-815e-a3361a6fec77> / 확인일 2026-11-10
+- **Tycho Supernova Remnant** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:c0bc58e6-b172-4543-ad58-50261aea523c> / 확인일 2026-11-10
+- **U Scorpii** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:b9faba9c-71f0-4c31-8b3e-8e01d22195ca> / 확인일 2026-11-10
+- **V745 SCO** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:52bc894c-5e67-4c0a-bbc4-0e7d4d99b05e> / 확인일 2026-11-10
+- **Vela Pulsar** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:414a42d3-7445-46c8-a57d-9418738ea167> / 확인일 2026-11-10
 
-### 2층 미국의 역사 (31건)
-
-- **apron** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b3-65cd-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **apron** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a7-7aaf-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Baseball** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746aa-2a93-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Camilla Gottlieb's Suitcase** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ad-9266-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Chest binder worn by professional skateboarder Leo Baker** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-5374-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Chester telegraph relay** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a5-3a3a-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Cowbell instrument** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-520f-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Davenport electric motor, US patent #132** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ab-d1df-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **De la Fuente sugar beet knife** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-8bfd-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Declaration of Independence Desk** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a3-cf33-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **dress, 1-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-9f3a-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **dress, 1-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-7ba9-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **dress, 1-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-7baa-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **dress, 2-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b3-77c2-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Feedsack Dress** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ab-62b5-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Gym Suit uniform worn at Alhambra High School** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a5-04ad-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **gymnasium suit, 3-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-7aef-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Henry trough battery** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a5-1ff7-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Jar Made by “Dave”** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746aa-351c-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **John Deere Plow** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ab-d0b6-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Marge Villa jersey** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-52e0-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Mechanic Engine Company Fire Hat** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ac-0224-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Morse-Vail Telegraph Key** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a9-46b1-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **patent model, Page induction coil, US #76654** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b1-fe41-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **shirtwaist** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-73f8-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **skirt, 2-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-321a-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Slugger's stickball baseball bat** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-bccc-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Sunstone Capital** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ab-7128-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **The Peace Keeper baseball bat** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b3-b1fd-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Western Electric tangent galvanometer** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a5-1ec6-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
-- **Amelia Earhart's flight suit** / National Postal Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://postalmuseum.si.edu/object/npm_0.279483.3> / 확인일 2026-11-10
-
-### 3층 세계의 예술 (35건)
-
-- **Armchair with slip seat** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/59271> / 확인일 2026-11-10
-- **Ewer** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/185561> / 확인일 2026-11-10
-- **Kylix** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/147728> / 확인일 2026-11-10
-- **Panel for a cabinet door** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/122727> / 확인일 2026-11-10
-- **Side Chair** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/40459> / 확인일 2026-11-10
-- **Side Chair** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/228546> / 확인일 2026-11-10
-- **Hunting horn** / National Museum of African Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/ys7e9eeb878-48af-4cd7-a3a3-6fe56c82b7e1> / 확인일 2026-11-10
-- **Tusk** / National Museum of African Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/ys7a3f230ba-972a-4ddf-82be-269516cb20ed> / 확인일 2026-11-10
-- **Baluster vase, from a five-piece garniture (F1980.190-.194)** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1980.191a-c/> / 확인일 2026-11-10
-- **Baluster vase, one of three in a five-piece garniture (F1980.190--194)** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1980.192a-c/> / 확인일 2026-11-10
-- **Beaker-shaped vase, from a five-piece garniture** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1980.194a-b/> / 확인일 2026-11-10
-- **Beaker-shaped vase, from a five-piece garniture (F1980.190-.194)** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1980.193a-b/> / 확인일 2026-11-10
-- **Buddha draped in robes portraying the Realms of Desire** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1923.15/> / 확인일 2026-11-10
-- **Gathering of Buddhas and bodhisattvas** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1921.1/> / 확인일 2026-11-10
-- **Kneeling winged monster** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1916.345/> / 확인일 2026-11-10
-- **Lidded incense burner (xianglu) with geometric decoration and narrative scenes** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1947.15a-b/> / 확인일 2026-11-10
-- **Western Paradise of the Buddha Amitabha** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1921.2/> / 확인일 2026-11-10
-- **Abraham Lincoln** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.71.24> / 확인일 2026-11-10
-- **Abraham Lincoln** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.71.26> / 확인일 2026-11-10
-- **Abraham Lincoln** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_S_NPG.71.6> / 확인일 2026-11-10
-- **Andrew Jackson** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.85.8> / 확인일 2026-11-10
-- **Andrew Jackson** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.99.112> / 확인일 2026-11-10
-- **George Washington** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.70.4> / 확인일 2026-11-10
-- **Helen Adams Keller** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.75.16> / 확인일 2026-11-10
-- **James Garfield** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.2008.3> / 확인일 2026-11-10
-- **Rutherford B. Hayes** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.76.27> / 확인일 2026-11-10
-- **Theodore Roosevelt** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.74.16> / 확인일 2026-11-10
-- **George Washington** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=9575> / 확인일 2026-11-10
-- **Girl Skating** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=80645> / 확인일 2026-11-10
-- **Life Cast of Left Forearm and Hand (fragment, study for "The Greek Slave")** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=20049> / 확인일 2026-11-10
-- **Model of the Greek Slave** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=20060> / 확인일 2026-11-10
-- **Old Arrow Maker** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=14629> / 확인일 2026-11-10
-- **Old Arrow Maker** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=14630> / 확인일 2026-11-10
-- **The Dying Tecumseh** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=19670> / 확인일 2026-11-10
-- **The Wounded Scout, a Friend in the Swamp** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=21164> / 확인일 2026-11-10
-
-### 4층 자연사 (99건)
+### 02 NATURA 자연사관 (99건)
 
 - **Cyathea furfuracea Baker** / NMNH - Botany Dept., Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/3ad622612-2779-4d68-83f3-01855a8e56c1> / 확인일 2026-11-10
 - **Ferocactus acanthodes (Engelm.) Britton & Rose** / NMNH - Botany Dept., Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/3fbabcea2-4a2a-4dd5-9707-e8c1a8cfab68> / 확인일 2026-11-10
@@ -219,16 +134,105 @@ three.js (MIT 라이선스): <https://github.com/mrdoob/three.js/blob/dev/LICENS
 - **Globicephala melas (Traill, 1809)** / NMNH - Vertebrate Zoology - Mammals Division, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/3f5a3d4bc-dc9d-4a6e-9406-d9c04f2724ae> / 확인일 2026-11-10
 - **Globicephala melas melas (Traill, 1809)** / NMNH - Vertebrate Zoology - Mammals Division, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/3dd176d5a-0c9d-4259-bdc8-ccde6b2b9fe6> / 확인일 2026-11-10
 
-### 5층 우주와 과학 (11건)
+### 03 ATELIER 세계 예술관 (35건)
 
-- **Command Module, Apollo 11** / National Air and Space Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/nv9ce74610f-62de-46b6-904f-58abfecb555c> / 확인일 2026-11-10
-- **Orbiter, Space Shuttle, OV-103, Discovery** / National Air and Space Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/nv90f447f4d-55c5-4511-90c3-86bd30bfdbfc> / 확인일 2026-11-10
-- **Cassiopeia A Supernova Remnant** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:732d123d-7a35-411b-a4e1-5e355adcacf8> / 확인일 2026-11-10
-- **Chandra X-ray Observatory** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:571330ee-71f5-4f81-b09e-ebb1ff0236d0> / 확인일 2026-11-10
-- **Crab Nebula** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:6634445f-6955-4bc8-aeaf-db2d7610133b> / 확인일 2026-11-10
-- **DG Tau** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:c3d10433-1b0a-44f3-9308-97d623195468> / 확인일 2026-11-10
-- **IC 443** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:18c403be-a992-48c6-815e-a3361a6fec77> / 확인일 2026-11-10
-- **Tycho Supernova Remnant** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:c0bc58e6-b172-4543-ad58-50261aea523c> / 확인일 2026-11-10
-- **U Scorpii** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:b9faba9c-71f0-4c31-8b3e-8e01d22195ca> / 확인일 2026-11-10
-- **V745 SCO** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:52bc894c-5e67-4c0a-bbc4-0e7d4d99b05e> / 확인일 2026-11-10
-- **Vela Pulsar** / Smithsonian Astrophysical Observatory, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://3d-api.si.edu/voyager/3d_package:414a42d3-7445-46c8-a57d-9418738ea167> / 확인일 2026-11-10
+- **Armchair with slip seat** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/59271> / 확인일 2026-11-10
+- **Ewer** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/185561> / 확인일 2026-11-10
+- **Kylix** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/147728> / 확인일 2026-11-10
+- **Panel for a cabinet door** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/122727> / 확인일 2026-11-10
+- **Side Chair** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/40459> / 확인일 2026-11-10
+- **Side Chair** / Cooper Hewitt, Smithsonian Design Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://collection.cooperhewitt.org/view/objects/asitem/id/228546> / 확인일 2026-11-10
+- **Hunting horn** / National Museum of African Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/ys7e9eeb878-48af-4cd7-a3a3-6fe56c82b7e1> / 확인일 2026-11-10
+- **Tusk** / National Museum of African Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <http://n2t.net/ark:/65665/ys7a3f230ba-972a-4ddf-82be-269516cb20ed> / 확인일 2026-11-10
+- **Baluster vase, from a five-piece garniture (F1980.190-.194)** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1980.191a-c/> / 확인일 2026-11-10
+- **Baluster vase, one of three in a five-piece garniture (F1980.190--194)** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1980.192a-c/> / 확인일 2026-11-10
+- **Beaker-shaped vase, from a five-piece garniture** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1980.194a-b/> / 확인일 2026-11-10
+- **Beaker-shaped vase, from a five-piece garniture (F1980.190-.194)** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1980.193a-b/> / 확인일 2026-11-10
+- **Buddha draped in robes portraying the Realms of Desire** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1923.15/> / 확인일 2026-11-10
+- **Gathering of Buddhas and bodhisattvas** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1921.1/> / 확인일 2026-11-10
+- **Kneeling winged monster** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1916.345/> / 확인일 2026-11-10
+- **Lidded incense burner (xianglu) with geometric decoration and narrative scenes** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1947.15a-b/> / 확인일 2026-11-10
+- **Western Paradise of the Buddha Amitabha** / National Museum of Asian Art, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://asia.si.edu/object/F1921.2/> / 확인일 2026-11-10
+- **Abraham Lincoln** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.71.24> / 확인일 2026-11-10
+- **Abraham Lincoln** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.71.26> / 확인일 2026-11-10
+- **Abraham Lincoln** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_S_NPG.71.6> / 확인일 2026-11-10
+- **Andrew Jackson** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.85.8> / 확인일 2026-11-10
+- **Andrew Jackson** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.99.112> / 확인일 2026-11-10
+- **George Washington** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.70.4> / 확인일 2026-11-10
+- **Helen Adams Keller** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.75.16> / 확인일 2026-11-10
+- **James Garfield** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.2008.3> / 확인일 2026-11-10
+- **Rutherford B. Hayes** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.76.27> / 확인일 2026-11-10
+- **Theodore Roosevelt** / National Portrait Gallery, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://npg.si.edu/object/npg_NPG.74.16> / 확인일 2026-11-10
+- **George Washington** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=9575> / 확인일 2026-11-10
+- **Girl Skating** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=80645> / 확인일 2026-11-10
+- **Life Cast of Left Forearm and Hand (fragment, study for "The Greek Slave")** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=20049> / 확인일 2026-11-10
+- **Model of the Greek Slave** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=20060> / 확인일 2026-11-10
+- **Old Arrow Maker** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=14629> / 확인일 2026-11-10
+- **Old Arrow Maker** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=14630> / 확인일 2026-11-10
+- **The Dying Tecumseh** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=19670> / 확인일 2026-11-10
+- **The Wounded Scout, a Friend in the Swamp** / Smithsonian American Art Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://americanart.si.edu/collections/search/artwork/?id=21164> / 확인일 2026-11-10
+
+### 04 ARCHIVE 미국 역사관 (31건)
+
+- **apron** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b3-65cd-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **apron** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a7-7aaf-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Baseball** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746aa-2a93-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Camilla Gottlieb's Suitcase** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ad-9266-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Chest binder worn by professional skateboarder Leo Baker** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-5374-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Chester telegraph relay** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a5-3a3a-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Cowbell instrument** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-520f-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Davenport electric motor, US patent #132** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ab-d1df-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **De la Fuente sugar beet knife** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-8bfd-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Declaration of Independence Desk** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a3-cf33-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **dress, 1-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-9f3a-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **dress, 1-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-7ba9-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **dress, 1-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-7baa-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **dress, 2-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b3-77c2-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Feedsack Dress** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ab-62b5-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Gym Suit uniform worn at Alhambra High School** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a5-04ad-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **gymnasium suit, 3-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-7aef-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Henry trough battery** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a5-1ff7-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Jar Made by “Dave”** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746aa-351c-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **John Deere Plow** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ab-d0b6-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Marge Villa jersey** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-52e0-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Mechanic Engine Company Fire Hat** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ac-0224-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Morse-Vail Telegraph Key** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a9-46b1-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **patent model, Page induction coil, US #76654** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b1-fe41-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **shirtwaist** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a1-73f8-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **skirt, 2-piece** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-321a-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Slugger's stickball baseball bat** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b4-bccc-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Sunstone Capital** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746ab-7128-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **The Peace Keeper baseball bat** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746b3-b1fd-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Western Electric tangent galvanometer** / National Museum of American History, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://n2t.net/ark:/65665/ng49ca746a5-1ec6-704b-e053-15f76fa0b4fa> / 확인일 2026-11-10
+- **Amelia Earhart's flight suit** / National Postal Museum, Smithsonian Open Access (CC0) / CC0 (퍼블릭 도메인) / 원본 <https://postalmuseum.si.edu/object/npm_0.279483.3> / 확인일 2026-11-10
+
+### 05 HERITAGE 한국 국가유산관 (28건)
+
+- **경복궁 건순합** / 국가유산청, 「국가유산청\_경복궁 건순합 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115264/fileData.do> / 확인일 2026-11-10
+- **창덕궁 가정당** / 국가유산청, 「국가유산청\_창덕궁 가정당 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114657/fileData.do> / 확인일 2026-11-10
+- **창경궁 경춘전** / 국가유산청, 「국가유산청\_창경궁 경춘전 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114523/fileData.do> / 확인일 2026-11-10
+- **종묘 공민왕신당** / 국가유산청, 「국가유산청\_종묘 공민왕신당 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114569/fileData.do> / 확인일 2026-11-10
+- **사직단 내유담장** / 국가유산청, 「국가유산청\_사직단 내유담장 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115299/fileData.do> / 확인일 2026-11-10
+- **서울문묘 및 성균관 대성전** / 국가유산청, 「국가유산청\_서울문묘 및 성균관 대성전 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114562/fileData.do> / 확인일 2026-11-10
+- **흥인지문** / 국가유산청, 「국가유산청\_흥인지문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114594/fileData.do> / 확인일 2026-11-10
+- **경주 불국사 다보탑** / 국가유산청, 「국가유산청\_경주 불국사 다보탑 3D 모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15150537/fileData.do> / 확인일 2026-11-10
+- **경복궁 건춘문** / 국가유산청, 「국가유산청\_경복궁 건춘문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115265/fileData.do> / 확인일 2026-11-10
+- **창덕궁 관광청** / 국가유산청, 「국가유산청\_창덕궁 관광청 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114603/fileData.do> / 확인일 2026-11-10
+- **창경궁 명정전 남십자각** / 국가유산청, 「국가유산청\_창경궁 명정전 남십자각 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114524/fileData.do> / 확인일 2026-11-10
+- **종묘 공신당** / 국가유산청, 「국가유산청\_종묘 공신당 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114570/fileData.do> / 확인일 2026-11-10
+- **사직단 내유문** / 국가유산청, 「국가유산청\_사직단 내유문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115300/fileData.do> / 확인일 2026-11-10
+- **서울문묘 및 성균관 동무** / 국가유산청, 「국가유산청\_서울문묘 및 성균관 동무 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114563/fileData.do> / 확인일 2026-11-10
+- **경복궁 경안문** / 국가유산청, 「국가유산청\_경복궁 경안문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115266/fileData.do> / 확인일 2026-11-10
+- **창덕궁 관람정** / 국가유산청, 「국가유산청\_창덕궁 관람정 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114659/fileData.do> / 확인일 2026-11-10
+- **창경궁 명정전 남행각** / 국가유산청, 「국가유산청\_창경궁 명정전 남행각 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114526/fileData.do> / 확인일 2026-11-10
+- **종묘 남신문** / 국가유산청, 「국가유산청\_종묘 남신문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114571/fileData.do> / 확인일 2026-11-10
+- **사직단 대문** / 국가유산청, 「국가유산청\_사직단 대문 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115297/fileData.do> / 확인일 2026-11-10
+- **서울문묘 및 성균관 동재** / 국가유산청, 「국가유산청\_서울문묘 및 성균관 동재 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114564/fileData.do> / 확인일 2026-11-10
+- **경복궁 교태전 동행각** / 국가유산청, 「국가유산청\_경복궁 교태전 동행각 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115267/fileData.do> / 확인일 2026-11-10
+- **창덕궁 관물헌** / 국가유산청, 「국가유산청\_창덕궁 관물헌 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114604/fileData.do> / 확인일 2026-11-10
+- **창경궁 명정전 북십자각** / 국가유산청, 「국가유산청\_창경궁 명정전 북십자각 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114527/fileData.do> / 확인일 2026-11-10
+- **사직단 사단과직단** / 국가유산청, 「국가유산청\_사직단 사단과직단 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115303/fileData.do> / 확인일 2026-11-10
+- **서울문묘 및 성균관 명륜당** / 국가유산청, 「국가유산청\_서울문묘 및 성균관 명륜당 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114565/fileData.do> / 확인일 2026-11-10
+- **경복궁 대전내소주방** / 국가유산청, 「국가유산청\_경복궁 대전내소주방 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15115269/fileData.do> / 확인일 2026-11-10
+- **창덕궁 구선원전** / 국가유산청, 「국가유산청\_창덕궁 구선원전 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114605/fileData.do> / 확인일 2026-11-10
+- **창경궁 명정전 북월랑** / 국가유산청, 「국가유산청\_창경궁 명정전 북월랑 실측모델링」, 공공데이터포털, 공공누리 제1유형(출처표시) / 공공누리 제1유형 (출처표시) / 원본 <https://www.data.go.kr/data/15114528/fileData.do> / 확인일 2026-11-10
