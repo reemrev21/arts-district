@@ -1,0 +1,159 @@
+// 유물 살펴보기: 별도 장면에서 모델을 돌려 보고 확대·축소한다. 옆에 정보 패널을 띄운다.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { ExhibitInfo } from '../data/catalog';
+import { renderInfoPanel } from '../ui/infoPanel';
+
+export interface Inspect {
+  /** source 가 null 이면(모델을 아직 못 불러옴) 정보만 보여 준다 */
+  open(info: ExhibitInfo, source: THREE.Object3D | null): void;
+  close(): void;
+  readonly isOpen: boolean;
+  render(): void;
+  resize(): void;
+}
+
+const NARROW = 760;
+
+export function createInspect(renderer: THREE.WebGLRenderer, onClose: () => void): Inspect {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0f0d0b);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
+  scene.add(new THREE.HemisphereLight(0xfff4e2, 0x2a2420, 0.9));
+  const key = new THREE.DirectionalLight(0xfff0d8, 2.6);
+  key.position.set(3, 4, 4);
+  const fill = new THREE.DirectionalLight(0xbfd4ff, 0.9);
+  fill.position.set(-4, 2, 1);
+  const rim = new THREE.DirectionalLight(0xffd9a3, 1.6);
+  rim.position.set(0, 3, -5);
+  scene.add(key, fill, rim);
+  const stand = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.25, 1.3, 0.06, 64),
+    new THREE.MeshStandardMaterial({ color: 0x241f1a, roughness: 0.6 }),
+  );
+  stand.position.y = -0.03;
+  scene.add(stand);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enabled = false;
+  controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.autoRotateSpeed = 1.2;
+  controls.addEventListener('start', () => {
+    controls.autoRotate = false;
+  });
+
+  const overlay = document.createElement('div');
+  overlay.className = 'inspect';
+  overlay.hidden = true;
+  const side = document.createElement('aside');
+  side.className = 'inspect-side';
+  side.setAttribute('aria-label', '유물 정보');
+  const bar = document.createElement('div');
+  bar.className = 'inspect-bar';
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.textContent = '닫기';
+  const resetButton = document.createElement('button');
+  resetButton.type = 'button';
+  resetButton.textContent = '처음 위치로';
+  bar.append(resetButton, closeButton);
+  const body = document.createElement('div');
+  body.className = 'inspect-body';
+  const hint = document.createElement('p');
+  hint.className = 'inspect-hint';
+  side.append(bar, body);
+  overlay.append(hint, side);
+  document.body.append(overlay);
+
+  let model: THREE.Object3D | null = null;
+  let open = false;
+  let home = { position: new THREE.Vector3(), target: new THREE.Vector3() };
+
+  const resize = () => {
+    const width = renderer.domElement.clientWidth || window.innerWidth;
+    const height = renderer.domElement.clientHeight || window.innerHeight;
+    camera.aspect = width / height;
+    // 정보 패널이 가리는 만큼 모델을 반대쪽으로 민다.
+    if (open && width > NARROW) camera.setViewOffset(width, height, side.offsetWidth / 2, 0, width, height);
+    else if (open) camera.setViewOffset(width, height, 0, side.offsetHeight / 2, width, height);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  };
+
+  const reset = () => {
+    camera.position.copy(home.position);
+    controls.target.copy(home.target);
+    controls.autoRotate = true;
+    controls.update();
+  };
+
+  const close = () => {
+    if (!open) return;
+    open = false;
+    overlay.hidden = true;
+    controls.enabled = false;
+    if (model) scene.remove(model); // 원본과 자원을 함께 쓰므로 여기서 해제하지 않는다
+    model = null;
+    body.replaceChildren();
+    resize();
+    onClose();
+  };
+
+  closeButton.addEventListener('click', close);
+  resetButton.addEventListener('click', reset);
+  window.addEventListener('keydown', (event) => {
+    if (open && event.code === 'Escape') {
+      event.preventDefault();
+      close();
+    }
+  });
+
+  return {
+    get isOpen() {
+      return open;
+    },
+    open(info, source) {
+      if (open) close();
+      open = true;
+      body.replaceChildren(renderInfoPanel(info));
+      body.scrollTop = 0;
+      overlay.hidden = false;
+      hint.textContent = source ? '드래그로 돌리고, 휠로 확대·축소합니다' : '3D 모델을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.';
+      stand.visible = Boolean(source);
+      resetButton.hidden = !source;
+
+      let radius = 1;
+      const center = new THREE.Vector3(0, 0.8, 0);
+      if (source) {
+        model = source.clone(true);
+        model.position.set(0, 0, 0);
+        model.updateMatrixWorld(true);
+        scene.add(model);
+        const bounds = new THREE.Box3().setFromObject(model);
+        if (!bounds.isEmpty()) {
+          bounds.getCenter(center);
+          radius = Math.max(0.2, bounds.getSize(new THREE.Vector3()).length() / 2);
+        }
+      }
+      stand.scale.set(radius * 0.62, 1, radius * 0.62);
+      const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.15;
+      home = {
+        position: new THREE.Vector3(distance * 0.55, center.y + distance * 0.22, distance * 0.8).setLength(distance).add(new THREE.Vector3(0, center.y, 0)),
+        target: center.clone(),
+      };
+      controls.minDistance = distance * 0.2;
+      controls.maxDistance = distance * 6;
+      controls.enabled = Boolean(source);
+      reset();
+      resize();
+      closeButton.focus();
+    },
+    close,
+    render() {
+      controls.update();
+      renderer.render(scene, camera);
+    },
+    resize,
+  };
+}
