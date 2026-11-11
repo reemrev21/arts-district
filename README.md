@@ -63,6 +63,53 @@ npm run dev       # 안내되는 주소를 브라우저로 엽니다
 | `npm run validate` | 모든 유물에 라이선스와 출처 표기가 있는지 검사합니다 |
 | `npm run credits` | `data/manifest.json` 으로 `CREDITS.md` 를 다시 만듭니다 |
 
+## 유물 데이터 저장과 배포
+
+유물 데이터는 "목록"과 "모델 파일"로 나누어 서로 다른 곳에 둡니다. 목록은 용량이 작고 라이선스 검사의 대상이라 git 에 넣고, 모델 파일은 용량이 커서(전체 약 300MB) git 밖의 파일 저장소에 둡니다.
+
+| 무엇 | 어디에 있나 | git | 배포되는 곳 |
+| --- | --- | --- | --- |
+| 유물 목록 `data/manifest.json` | 저장소 | 포함 | 빌드할 때 사이트 코드에 묶여 Vercel 로 나갑니다 |
+| 한국어 번역 `data/translations.ko.json` | 저장소 | 포함 | 위와 같음 |
+| 출처 목록 `CREDITS.md` | 저장소 | 포함 | 저장소 문서(`npm run credits` 로 생성) |
+| 모델 파일 `public/models/` | 로컬 | 제외 | Vercel Blob 저장소 `museum-models` |
+| 수집 캐시·원본 `data/raw/` | 로컬 | 제외 | 배포하지 않음 |
+
+### 유물 목록
+
+`data/manifest.json` 은 유물 204점(스미스소니언 176점, 국가유산청 28점)의 배열이며, 수집 스크립트만 씁니다. 손으로 항목을 넣지 않습니다. 항목 하나는 다음 값을 가집니다.
+
+| 필드 | 내용 |
+| --- | --- |
+| `id`, `source` | 유물 식별자와 출처(`smithsonian`, `khs`) |
+| `title`, `holder`, `description`, `facts` | 제목, 소장처, 설명, 부가 정보(원문) |
+| `floor`, `room` | 놓일 층과 전시실 |
+| `model` | 모델 파일 경로. `/models/si/<id>.glb` 또는 `/models/khs/<id>.glb` |
+| `license`, `attribution`, `sourceUrl`, `licenseEvidenceUrl`, `verifiedAt` | 라이선스, 출처 표기 문구, 원본 링크, 이용조건 근거 링크, 이용조건을 조회한 날짜 |
+
+스미스소니언 유물의 한국어 제목·설명과 소장처 이름은 `data/translations.ko.json` 에 따로 두고, 화면에 낼 때 목록과 합칩니다(`src/data/catalog.ts`).
+
+### 모델 파일
+
+모델은 모두 GLB 이고, 수집 단계에서 질감을 2048px WebP 로, 형상을 Draco 로 압축한 것만 씁니다. 로컬에서는 `public/models/si/`, `public/models/khs/` 에 놓이며 목록의 `model` 경로와 그대로 대응합니다. `data/raw/` 에는 출처 API 응답 캐시와 압축 전 원본이 남는데, 다시 받을 수 있는 중간 산출물입니다.
+
+### 배포
+
+```
+출처 (스미스소니언 Open Access, 공공데이터포털)
+   │  npm run collect  (이용조건 판정, 내려받기, 압축)
+   ├─ data/manifest.json ── git push ──▶ GitHub main ──▶ Vercel 프로젝트 3d-museum (사이트)
+   └─ public/models/*.glb ── npm run upload ──▶ Vercel Blob 저장소 museum-models (모델)
+```
+
+- **사이트**: Vercel 프로젝트 `3d-museum` 에 있습니다. GitHub `main` 에 push 하면 프로덕션으로 배포되고, 빌드는 `npm run validate` 를 먼저 거치므로 라이선스·출처 정보가 빠진 유물이 있으면 배포되지 않습니다.
+- **모델**: Vercel Blob 저장소 `museum-models` 에 공개 접근으로 올립니다. `npm run upload` 는 목록에 있는 모델만, 로컬과 같은 `models/...` 경로로 올리고, 이미 올라가 있고 크기가 같은 파일은 건너뜁니다(`--all` 로 전부 다시 올림). `BLOB_READ_WRITE_TOKEN` 이 필요하며 `.env.local` 에 두고 커밋하지 않습니다.
+- **둘을 잇는 값**: 사이트는 환경 변수 `VITE_MODEL_BASE_URL` 뒤에 목록의 `model` 경로를 붙여 모델을 불러옵니다(`src/data/modelUrl.ts`). Vercel 프로젝트에는 Blob 저장소 주소를 넣어 두었고, 비워 두면 같은 사이트의 `public/models/` 를 쓰므로 로컬 개발에서는 설정이 필요 없습니다. 이 값은 빌드할 때 들어가므로 바꾸면 다시 배포해야 합니다.
+- **유물이 바뀌었을 때**: `npm run collect` → `npm run credits` → `npm run upload` 를 실행한 뒤 `data/manifest.json` 과 `CREDITS.md` 를 push 합니다. 모델을 먼저 올려야 새 목록이 배포됐을 때 파일이 없는 유물이 생기지 않습니다.
+- **지울 때**: `npm run upload` 는 올리기만 합니다. 목록에서 빠진 유물의 모델은 Blob 저장소에서 직접 지워야 합니다.
+- **한도**: Vercel Hobby 요금제는 Blob 저장 1GB, 월 전송 10GB 까지입니다. 넘으면 과금되지 않고 30일간 Blob 을 쓸 수 없게 되므로 압축을 거치지 않은 모델은 올리지 않습니다.
+- Blob 저장소의 파일 주소는 문서에 싣거나 따로 공유하지 않습니다(아래 "공개 중에 지킬 것").
+
 ## 저작권과 출처 표기
 
 - **싣는 기준**: 3D 파일의 이용조건이 CC0 로 표시된 스미스소니언 자료와, 공공데이터포털에 공공누리 제1유형(출처표시)으로 개방된 국가유산청 자료만 싣습니다. 이용조건이 없거나 권리 표기에 제한이 있는 자료는 수집 단계에서 뺍니다.
