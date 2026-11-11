@@ -538,6 +538,14 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
             break;
           }
         }
+        // 대형 유물 두 점이 좁은 방에서 바짝 마주 보게 되면 대각선으로 벌려 놓는다.
+        if (large && !grand && chosen.length === 2 && Math.hypot(chosen[0].x - chosen[1].x, chosen[0].z - chosen[1].z) < spec.spacing) {
+          const apart = diagonalPair(room.rect, spec.wallOffset).find((pair) => pair.every((spot) => !isBlocked(spot.x, spot.z, 0)));
+          if (apart) {
+            chosen = apart;
+            spare = [];
+          }
+        }
         if (chosen.length < ids.length) warnings.push(`${museum.name} ${room.title}: 자리가 모자라 ${ids.length - chosen.length}점을 놓지 못했습니다.`);
         chosen.forEach((spot, index) => {
           const grandSize = large && room.kind === 'hall' && ids.length <= 3;
@@ -669,6 +677,25 @@ function centerLine(rect: Rect, count: number): Candidate[] {
     out.push({ x: (x0 + x1) / 2, z: z1 + (z0 - z1) * (0.16 + t * 0.68), facing: [0, 1], wall: false });
   }
   return out;
+}
+
+/** 대형 유물 두 점을 마주 보는 두 벽에 엇갈려 놓는 자리. 방향이 다른 두 가지를 돌려준다. */
+function diagonalPair(rect: Rect, wallOffset: number): [Candidate, Candidate][] {
+  const [x0, z0, x1, z1] = rect;
+  const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const alongX = x1 - x0 >= z1 - z0;
+  const shift = (alongX ? x1 - x0 : z1 - z0) * 0.22;
+  return [1, -1].map((side): [Candidate, Candidate] =>
+    alongX
+      ? [
+          { x: cx + side * shift, z: z0 + wallOffset, facing: [0, 1], wall: true },
+          { x: cx - side * shift, z: z1 - wallOffset, facing: [0, -1], wall: true },
+        ]
+      : [
+          { x: x0 + wallOffset, z: cz + side * shift, facing: [1, 0], wall: true },
+          { x: x1 - wallOffset, z: cz - side * shift, facing: [-1, 0], wall: true },
+        ],
+  );
 }
 
 function candidatesFor(

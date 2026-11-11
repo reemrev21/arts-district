@@ -45,6 +45,16 @@ describe.each(plans)('$museum.name 내부 평면', ({ mine, plan }) => {
     }
   });
 
+  it('좁은 방의 대형 유물 두 점은 엇갈리게 놓여 서로 넉넉히 떨어진다', () => {
+    const { plan } = plans.find(({ museum }) => museum.id === 'heritage')!;
+    const pair = plan.slots.filter((slot) => slot.roomId === '1:gN');
+    expect(pair).toHaveLength(2);
+    const [a, b] = pair;
+    expect(Math.hypot(a.position[0] - b.position[0], a.position[2] - b.position[2])).toBeGreaterThan(9);
+    // 받침대가 동서로도 겹치지 않아 그 사이로 지나갈 수 있다.
+    expect(Math.abs(a.position[0] - b.position[0]) - (a.stand[0] + b.stand[0]) / 2).toBeGreaterThan(2);
+  });
+
   it('계단으로 모든 층에 오를 수 있다', () => {
     expect(plan.stairs.length).toBe(plan.floors - 1);
     for (const run of plan.stairs) {
