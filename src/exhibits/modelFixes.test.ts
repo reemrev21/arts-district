@@ -26,6 +26,24 @@ describe('prepareModel', () => {
     expect(geometry.getAttribute('normal')).toBe(normal);
   });
 
+  it('색 정보가 없는 새하얀 재질은 돌빛으로 바꾼다', () => {
+    const { scene } = bareMesh();
+    prepareModel(scene, 'si-anything');
+    const material = (scene.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    expect(material.color.getHex()).not.toBe(0xffffff);
+  });
+
+  it('색이나 텍스처가 있는 재질은 그대로 둔다', () => {
+    const { scene } = bareMesh();
+    const mesh = scene.children[0] as THREE.Mesh;
+    const tinted = new THREE.MeshStandardMaterial({ color: 0x336699 });
+    const textured = new THREE.MeshStandardMaterial({ map: new THREE.Texture() });
+    mesh.material = [tinted, textured];
+    prepareModel(scene, 'si-anything');
+    expect(tinted.color.getHex()).toBe(0x336699);
+    expect(textured.color.getHex()).toBe(0xffffff);
+  });
+
   it('z축이 위인 다보탑 모델을 세운다', () => {
     const { scene } = bareMesh();
     prepareModel(scene, 'khs-15150537');
