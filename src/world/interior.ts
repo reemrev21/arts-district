@@ -475,9 +475,14 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
       shell.box(wall, x - w, y, z - 0.15, x + w, y + FLOOR_H, z + 0.15);
       shell.box(trim, x - w, y, z - 0.17, x + w, y + 0.14, z + 0.17);
     } else if (item.kind === 'lintel') {
-      const [w, , h] = item.size;
+      const [w, , full] = item.size;
       const [first, second] = item.text ?? [];
-      const big = Math.min(h * 0.42, (w * 0.9) / Math.max(4, first.length * 0.62));
+      // 천장에 보가 있으면 보 끝이 벽까지 닿아 글씨 윗부분을 가린다. 보 아래까지만 쓴다.
+      const bottom = y - full / 2;
+      const upper = beamDepth ? Math.min(y + full / 2, item.floor * FLOOR_H + CEILING - beamDepth - 0.08) : y + full / 2;
+      const h = upper - bottom;
+      // 줄어든 자리에서는 글씨가 차지하는 몫을 늘려 너무 작아지지 않게 한다.
+      const big = Math.min(h * (h < full ? 0.5 : 0.42), (w * 0.9) / Math.max(4, first.length * 0.62));
       addLabel(
         [
           { text: first, size: big, weight: 600, tracking: /^[\x20-\x7e]+$/.test(first) ? 0.14 : 0.04, font: style.font, gap: h * 0.06 },
@@ -485,7 +490,7 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
         ],
         w,
         h,
-        item,
+        { ...item, position: [x, (bottom + upper) / 2, z] },
         { color: ink },
       );
     } else if (item.kind === 'graphic') {
@@ -575,18 +580,29 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
         { color: style.sign, lift: 0.012 },
       );
       // 데스크 뒤 벽의 박물관 이름과 상징
-      const back = -16 + WALL_T / 2 + 0.07;
+      // 벽에 기둥이 서는 양식에서는 글씨가 기둥에 걸친다. 기둥 앞에 판을 대고 그 위에 쓴다.
+      const face = -16 + WALL_T / 2;
+      const cx = style.posts ? x + 0.19 : 6.125;
+      const back = face + (style.posts ? 0.085 : 0.07);
+      if (style.posts) {
+        const [bx0, bx1, by0, by1, rim] = [x - w / 2, x + w / 2, y + 2.05, y + 3.45, 0.07];
+        shell.box(wall, bx0 + rim, by0 + rim, -16, bx1 - rim, by1 - rim, face + 0.075);
+        shell.box(trim, bx0, by0, -16, bx0 + rim, by1, face + 0.095);
+        shell.box(trim, bx1 - rim, by0, -16, bx1, by1, face + 0.095);
+        shell.box(trim, bx0 + rim, by0, -16, bx1 - rim, by0 + rim, face + 0.095);
+        shell.box(trim, bx0 + rim, by1 - rim, -16, bx1 - rim, by1, face + 0.095);
+      }
       const emblem = emblemPlane(museum.id, 0.9, style.ink);
-      emblem.position.set(4.9, y + 2.75, back);
+      emblem.position.set(cx - 1.225, y + 2.75, back);
       labels.add(emblem);
       const name = textPlane(
         [
           { text: museum.name, size: 0.34, weight: 700, tracking: 0.16, font: style.font, gap: 0.03 },
-          { text: museum.title, size: 0.13, weight: 400, color: style.inkSoft },
+          { text: museum.title, size: style.posts ? 0.17 : 0.13, weight: 400, color: style.inkSoft },
         ],
         { width: 2.3, height: 0.9, color: ink, align: 'left' },
       );
-      name.position.set(6.65, y + 2.75, back);
+      name.position.set(cx + 0.525, y + 2.75, back);
       labels.add(name);
     } else if (item.kind === 'ring') {
       const radius = item.size[0];
