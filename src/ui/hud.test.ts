@@ -9,13 +9,14 @@ const make = () => {
   const onMap = vi.fn();
   const onGuide = vi.fn();
   const onTheme = vi.fn();
+  const onSound = vi.fn();
   const onInteract = vi.fn();
   const onEnter = vi.fn();
   const onTravel = vi.fn();
   const onExit = vi.fn();
   const counts = Object.fromEntries(MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
-  const hud = createHud({ theme: 'dark', onTheme, onMenu, onMap, onGuide, onInteract, counts, onEnter, onTravel, onExit });
-  return { hud, onMenu, onMap, onGuide, onTheme, onInteract, onEnter, onTravel, onExit };
+  const hud = createHud({ theme: 'dark', onTheme, sound: true, onSound, onMenu, onMap, onGuide, onInteract, counts, onEnter, onTravel, onExit });
+  return { hud, onMenu, onMap, onGuide, onTheme, onSound, onInteract, onEnter, onTravel, onExit };
 };
 const text = (selector: string) => document.querySelector(selector)!.textContent;
 
@@ -156,6 +157,25 @@ describe('floorFromKey', () => {
     expect(floorFromKey('Digit4', 3)).toBeNull();
     expect(floorFromKey('Digit0', 3)).toBeNull();
     expect(floorFromKey('KeyW', 3)).toBeNull();
+  });
+});
+
+describe('소리', () => {
+  it('켜져 있으면 끄기를 보여 주고, 누르면 onSound(false) 를 부른다', () => {
+    const { onSound } = make();
+    const button = document.querySelector<HTMLButtonElement>('.hud-sound-toggle')!;
+    expect(button.textContent).toBe('소리 끄기');
+    button.click();
+    expect(onSound).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('setSound(false) 뒤에는 켜기를 보여 주고, 누르면 onSound(true) 를 부른다', () => {
+    const { hud, onSound } = make();
+    hud.setSound(false);
+    const button = document.querySelector<HTMLButtonElement>('.hud-sound-toggle')!;
+    expect(button.getAttribute('aria-label')).toBe('소리 켜기');
+    button.click();
+    expect(onSound).toHaveBeenCalledExactlyOnceWith(true);
   });
 });
 

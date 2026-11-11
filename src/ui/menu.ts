@@ -43,6 +43,8 @@ export interface Menu {
   setPlace(museum: MuseumDef | null, floor: number, rooms: GuideRoom[], roomId?: string | null): void;
   /** 지도에 찍을 현재 위치 (거리 좌표) */
   setPosition(x: number, z: number): void;
+  /** 메뉴 밖(상단 소리 버튼)에서 음량이 바뀌었을 때 설정 화면을 맞춘다 */
+  setVolume(volume: number): void;
 }
 
 const HELP: [string, string][] = [
@@ -298,7 +300,8 @@ export function createMenu(options: {
     });
     return input;
   };
-  field('환경음 크기', slider(0, 1, 0.05, settings.volume, (value) => (settings.volume = value)));
+  const volume = slider(0, 1, 0.05, settings.volume, (value) => (settings.volume = value));
+  field('환경음 크기', volume);
   field('둘러보기 감도', slider(0.4, 2, 0.1, settings.sensitivity, (value) => (settings.sensitivity = value)));
   const toggle = (key: 'invertLook' | 'autoRun' | 'bob') => {
     const input = el('input');
@@ -366,6 +369,10 @@ export function createMenu(options: {
     },
     setPosition(x, z) {
       here.setAttribute('transform', `translate(${x.toFixed(1)} ${z.toFixed(1)})`);
+    },
+    setVolume(next) {
+      settings.volume = next;
+      volume.value = String(next);
     },
   };
   return api;

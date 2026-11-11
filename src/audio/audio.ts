@@ -29,7 +29,7 @@ export function createAudio(): Audio {
   let street: GainNode | null = null;
   let indoor: GainNode | null = null;
   let noise: AudioBuffer | null = null;
-  let volume = 0.5;
+  let volume = 0.4;
   let muted = false;
   let place: Place = 'street';
   let museum: MuseumId | null = null;

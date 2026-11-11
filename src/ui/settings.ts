@@ -16,6 +16,9 @@ export interface Settings {
 
 const QUALITY_KEY = 'museum.quality';
 const SETTINGS_KEY = 'museum.settings';
+const SOUND_KEY = 'museum.sound';
+/** 설정에서 음량을 0 으로 둔 채 소리를 켰을 때 돌아갈 크기 */
+export const DEFAULT_VOLUME = 0.4;
 
 const clamp = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
@@ -32,6 +35,23 @@ export function loadQuality(): Quality {
   return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'low' : 'medium';
 }
 
+/** 소리를 켜 두었는지: 상단 버튼으로 바꾼다. 음량 설정과 따로 기억해, 다시 켜면 쓰던 크기로 돌아온다 */
+export function loadSound(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function saveSound(on: boolean): void {
+  try {
+    localStorage.setItem(SOUND_KEY, on ? 'on' : 'off');
+  } catch {
+    // 저장하지 못해도 이번 방문에는 적용된다.
+  }
+}
+
 export function loadSettings(): Settings {
   let saved: Record<string, unknown> = {};
   try {
@@ -42,7 +62,7 @@ export function loadSettings(): Settings {
   }
   return {
     quality: loadQuality(),
-    volume: clamp(saved.volume, 0, 1, 0.5),
+    volume: clamp(saved.volume, 0, 1, DEFAULT_VOLUME),
     sensitivity: clamp(saved.sensitivity, 0.4, 2, 1),
     invertLook: flag(saved.invertLook, false),
     autoRun: flag(saved.autoRun, false),

@@ -20,7 +20,7 @@ import { createFloorMap } from './ui/floorMap';
 import { createHud, floorFromKey } from './ui/hud';
 import { createMenu, type GuideRoom, type MapData, type MenuTab } from './ui/menu';
 import { createMinimap } from './ui/minimap';
-import { loadSettings, saveSettings, type Settings } from './ui/settings';
+import { DEFAULT_VOLUME, loadSettings, loadSound, saveSettings, saveSound, type Settings } from './ui/settings';
 import { createStart } from './ui/start';
 import { PALETTES, applyPageTheme, loadTheme, saveTheme, type Theme } from './ui/theme';
 import { buildDistrict, districtEnvironment } from './world/district';
@@ -108,6 +108,8 @@ function run(renderer: THREE.WebGLRenderer) {
 
   let theme = loadTheme();
   let settings = loadSettings();
+  /** 상단 소리 버튼: 끄면 음량 설정은 그대로 두고 소리만 멈춘다 */
+  let soundOn = loadSound();
   let inside: Inside | null = null;
   let entered = false;
   /** 장소를 옮기는 중 (문이 열리고 화면이 덮였다 걷히는 동안) */
@@ -162,15 +164,37 @@ function run(renderer: THREE.WebGLRenderer) {
     menu.setPlace(inside?.museum ?? null, floor, inside?.rooms ?? [], room?.id ?? null);
   };
 
+  /** 실제로 소리가 나는지: 버튼이 꺼져 있거나 음량이 0 이면 꺼진 것으로 보인다 */
+  const audible = () => soundOn && settings.volume > 0;
+  const applyVolume = () => {
+    audio.setVolume(soundOn ? settings.volume : 0);
+    hud.setSound(audible());
+  };
+  const changeSound = (on: boolean) => {
+    soundOn = on;
+    saveSound(on);
+    if (on && settings.volume === 0) {
+      // 음량을 0 으로 내려 둔 채 켰으면 기본 크기로 되돌린다.
+      menu.setVolume(DEFAULT_VOLUME);
+      applySettings({ ...settings, volume: DEFAULT_VOLUME });
+    } else applyVolume();
+    if (on) audio.start();
+  };
+
   const applySettings = (next: Settings) => {
     const qualityChanged = next.quality !== lighting.quality;
+    // 꺼 둔 채 설정에서 음량을 올리면 소리를 듣겠다는 뜻이므로 다시 켠다.
+    if (!soundOn && next.volume > 0 && next.volume !== settings.volume) {
+      soundOn = true;
+      saveSound(true);
+    }
     settings = next;
     saveSettings(next);
     controls.sensitivity = next.sensitivity;
     controls.invertLook = next.invertLook;
     controls.autoRun = next.autoRun;
     controls.bob = next.bob;
-    audio.setVolume(next.volume);
+    applyVolume();
     exhibits.maxTextureSize = TEXTURE_SIZE[next.quality];
     exhibits.spots = SPOTS[next.quality];
     if (qualityChanged) {
@@ -229,6 +253,8 @@ function run(renderer: THREE.WebGLRenderer) {
     floorMap: floorMap.element,
     theme,
     onTheme: changeTheme,
+    sound: audible(),
+    onSound: changeSound,
     onMenu: () => openMenu('map'),
     onMap: () => openMenu('map'),
     onGuide: () => openMenu('guide'),
@@ -280,7 +306,7 @@ function run(renderer: THREE.WebGLRenderer) {
       hud.setVisible(true);
       hud.setHint(true);
       // 소리를 꺼 둔 사람에게는 권하지 않는다.
-      if (settings.volume > 0) hud.showSound();
+      if (audible()) hud.showSound();
       controls.enabled = true;
       audio.start();
     },

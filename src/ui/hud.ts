@@ -28,6 +28,8 @@ export interface Hud {
   setFps(text: string): void;
   /** 지금 화면 모드 (버튼에는 바꿀 모드 이름이 보인다) */
   setTheme(theme: Theme): void;
+  /** 지금 소리가 나는지 (버튼의 그림은 지금 상태를, 이름은 누르면 할 일을 보인다) */
+  setSound(on: boolean): void;
   /** 지금 장면이 어두운지: 글자 색을 장면에 맞춘다 (밝은 화면 모드에서도 어두운 전시관에서는 밝은 글자) */
   setTone(dark: boolean): void;
   /** 장소를 옮길 때 화면을 덮는다. 다 덮이면(걷히면) 끝난다. */
@@ -45,6 +47,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
 export function createHud(options: {
   theme: Theme;
   onTheme: (theme: Theme) => void;
+  /** 지금 소리가 나는지 */
+  sound: boolean;
+  onSound: (on: boolean) => void;
   onMenu: () => void;
   onMap: () => void;
   /** 전시 안내(층과 전시실 목록)를 바로 연다 */
@@ -140,6 +145,7 @@ export function createHud(options: {
     map: svg('<path d="M2.5 5.2 7.5 3l5 2.2 5-2.2v11.8l-5 2.2-5-2.2-5 2.2z"/><path d="M7.5 3v11.8M12.5 5.2V17"/>'),
     menu: svg('<path d="M3.5 6h13M3.5 10h13M3.5 14h13"/>'),
     sound: svg('<path d="M3 7.8h2.8L10 4.5v11l-4.2-3.3H3z"/><path d="M12.8 7.6a3.4 3.4 0 0 1 0 4.8M15 5.4a6.5 6.5 0 0 1 0 9.2"/>'),
+    muted: svg('<path d="M3 7.8h2.8L10 4.5v11l-4.2-3.3H3z"/><path d="M13 7.8l4.4 4.4M17.4 7.8 13 12.2"/>'),
     guide: svg('<path d="M10 5.2C8.2 4 5.8 3.6 3 3.8v11.4c2.8-.2 5.2.2 7 1.4 1.8-1.2 4.2-1.6 7-1.4V3.8c-2.8-.2-5.2.2-7 1.4zM10 5.2v11.4"/>'),
   };
   // 전시 안내는 아이콘만으로는 알아보기 어려워 이름을 늘 적어 둔다.
@@ -163,9 +169,18 @@ export function createHud(options: {
     themeTool.button.setAttribute('aria-label', `화면을 ${THEME_LABELS[other()]}`);
   };
   showTheme();
+  let soundOn = options.sound;
+  const soundTool = tool('hud-sound-toggle', ICONS.sound, '소리 끄기');
+  soundTool.button.addEventListener('click', () => options.onSound(!soundOn));
+  const showSoundState = () => {
+    soundTool.button.querySelector('svg')!.outerHTML = soundOn ? ICONS.sound : ICONS.muted;
+    soundTool.tip.textContent = soundOn ? '소리 끄기' : '소리 켜기';
+    soundTool.button.setAttribute('aria-label', soundOn ? '소리 끄기' : '소리 켜기');
+  };
+  showSoundState();
   const menu = tool('hud-menu', ICONS.menu, '메뉴', 'Esc');
   menu.button.addEventListener('click', options.onMenu);
-  tools.append(guide, map.button, themeTool.button, menu.button);
+  tools.append(guide, map.button, themeTool.button, soundTool.button, menu.button);
   bar.append(street, nav, tools);
 
   const hint = el('p', 'hud-hint', '끌어서 둘러보고, 바닥을 눌러 걸어갑니다');
@@ -243,6 +258,10 @@ export function createHud(options: {
     showSound() {
       sound.classList.add('is-shown');
       window.setTimeout(() => sound.classList.remove('is-shown'), 7000);
+    },
+    setSound(on) {
+      soundOn = on;
+      showSoundState();
     },
     setTone(dark) {
       root.dataset.tone = dark ? 'dark' : 'light';
