@@ -11,6 +11,23 @@
   </head>
   <body>
     <canvas id="view" aria-label="3D 박물관 화면"></canvas>
+    <!-- 스크립트가 아예 시작하지 못한 경우(오래된 브라우저, 받기 실패)에 빈 화면 대신 보여 주는 안내 -->
+    <p id="boot-note" hidden style="position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 26em; padding: 0 1.5rem; z-index: 10">
+      화면을 불러오지 못했습니다. 브라우저가 오래되었거나 연결이 끊겼을 수 있습니다. 최신 Chrome, Edge, Safari, Firefox 에서 다시 열어 주세요.
+    </p>
+    <script>
+      (function () {
+        var note = document.getElementById('boot-note');
+        function show() {
+          if (!window.__museumBooted) note.hidden = false;
+        }
+        // 문법을 읽지 못하거나 파일을 받지 못하면 error 가 난다. 그래도 조용히 멈춘 경우를 위해 한참 뒤 한 번 더 본다.
+        window.addEventListener('error', show, true);
+        window.addEventListener('load', function () {
+          setTimeout(show, 8000);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

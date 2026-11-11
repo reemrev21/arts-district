@@ -48,11 +48,27 @@ try {
   console.warn('WebGL 을 시작하지 못했습니다.', error);
 }
 
-if (!renderer) {
+/** 3D 화면을 쓸 수 없을 때: 빈 화면 대신 안내를 보여 준다 */
+const showUnsupported = () => {
+  canvas.hidden = true;
   createStart({ counts, webgl: false, onEnter: () => {} }).show();
+};
+if (!renderer) {
+  showUnsupported();
 } else {
-  run(renderer);
+  try {
+    run(renderer);
+  } catch (error) {
+    // 거리를 만들다 실패하면(오래된 브라우저, 그래픽 기능 부족) 검은 화면으로 남지 않게 한다.
+    console.error('거리를 만들지 못했습니다.', error);
+    renderer.setAnimationLoop(null);
+    for (const node of [...document.body.children]) if (node !== canvas && node.tagName !== 'SCRIPT') node.remove();
+    showUnsupported();
+  }
 }
+// index.html 의 시작 확인 스크립트에게 화면이 떴음을 알린다.
+(window as { __museumBooted?: boolean }).__museumBooted = true;
+document.getElementById('boot-note')?.remove();
 
 /** 들어가 있는 박물관 */
 interface Inside {
@@ -95,7 +111,9 @@ function run(renderer: THREE.WebGLRenderer) {
   let floor = 0;
   let room: PlanRoom | null = null;
 
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  // 반정밀 실수 버퍼에 그릴 수 없는 그래픽 장치에서는 8비트 버퍼로 그린다 (그러지 않으면 거리가 검게 나온다).
+  const floatTarget = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 4 });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const gtao = new GTAOPass(scene, camera, 1, 1);
@@ -735,11 +753,34 @@ function run(renderer: THREE.WebGLRenderer) {
           warnings: inside?.plan.warnings ?? [],
           calls: renderer.info.render.calls,
           triangles: renderer.info.render.triangles,
+          effects: !effectsBroken,
         }),
       },
     });
   }
   const showFps = params.has('fps');
+
+  // 후처리(블룸·AO)를 거친 그림이 실제로 화면에 찍혔는지 가끔 확인한다.
+  // 일부 그래픽 장치에서는 후처리 결과가 통째로 비어(투명하게) 나와 거리가 보이지 않는다. 그러면 후처리 없이 그린다.
+  const gl = renderer.getContext();
+  const probe = new Uint8Array(4);
+  const PROBE_AT: [number, number][] = [[0.5, 0.5], [0.2, 0.25], [0.8, 0.25], [0.2, 0.75], [0.8, 0.75]];
+  /** 방금 그린 화면이 비어 있는지: 배경이 늘 불투명하므로, 제대로 그렸다면 완전히 빈 점이 없다 */
+  const drewNothing = () => {
+    if (gl.isContextLost()) return false;
+    const width = gl.drawingBufferWidth;
+    const height = gl.drawingBufferHeight;
+    for (const [u, v] of PROBE_AT) {
+      gl.readPixels(Math.floor(width * u), Math.floor(height * v), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe);
+      if (probe[0] || probe[1] || probe[2] || probe[3]) return false;
+    }
+    return true;
+  };
+  let effectsBroken = false;
+  let blankChecks = 0;
+  let checks = 0;
+  let nextCheck = 0;
+  let warned = false;
 
   const lastFeet = new THREE.Vector3().copy(controls.position);
   let walked = 0;
@@ -830,7 +871,24 @@ function run(renderer: THREE.WebGLRenderer) {
     gtao.enabled = lighting.ao;
     bloom.enabled = glow > 0;
     bloom.strength = glow;
-    if (gtao.enabled || bloom.enabled) composer.render();
+    const effects = !effectsBroken && (gtao.enabled || bloom.enabled);
+    if (effects) composer.render();
     else renderer.render(scene, camera);
+    if (now >= nextCheck) {
+      // 처음 몇 번은 자주 보고, 그 뒤로는 드물게 본다.
+      nextCheck = now + (checks++ < 8 ? 200 : 1500);
+      blankChecks = drewNothing() ? blankChecks + 1 : 0;
+      if (blankChecks >= 2) {
+        blankChecks = 0;
+        if (effects) {
+          effectsBroken = true;
+          console.warn('후처리 결과가 비어 있어 후처리 없이 그립니다.');
+        } else if (!warned) {
+          warned = true;
+          console.warn('화면에 아무것도 그려지지 않습니다.');
+          hud.showRoom('3D 화면을 그리지 못하고 있습니다', '브라우저를 다시 시작하거나 다른 브라우저에서 열어 주세요');
+        }
+      }
+    }
   });
 }

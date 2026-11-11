@@ -43,11 +43,13 @@ export function pickDestination(map: MapData, x: number, z: number): Destination
 
 /** 지금 자리를 걸어온 길에 보탠다. 길이 바뀌었으면 true */
 export function extendTrail(trail: Trail, x: number, z: number): boolean {
-  const last = trail.at(-1)?.at(-1);
+  // Array.prototype.at 은 Safari 15.4 부터라 쓰지 않는다.
+  const part = trail[trail.length - 1];
+  const last = part?.[part.length - 1];
   const moved = last ? Math.hypot(x - last[0], z - last[1]) : Infinity;
   if (moved < TRAIL_STEP) return false;
   if (moved > TRAIL_JUMP) trail.push([[x, z]]);
-  else trail.at(-1)!.push([x, z]);
+  else part!.push([x, z]);
   let extra = trail.reduce((sum, part) => sum + part.length, 0) - TRAIL_MAX;
   while (extra > 0) {
     trail[0].shift();
