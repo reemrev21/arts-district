@@ -115,6 +115,12 @@ describe('renderInfoPanel', () => {
     expect(lines).toEqual(['📌 개요입니다.', '🏛️ 역사 이야기', '✨🌙 밤의 모습', '👨‍👩‍👧 가족', '🎨 이미 새 줄']);
   });
 
+  it('글자 모양이 기본인 그림 이모지(🛠·🏛) 앞에서도 줄을 바꾼다', () => {
+    expect(breakBeforeEmoji('반영합니다.\u{1F4CC} 기본 정보\u{1F6E0} 모델링 구성\u{1F3DB} 건축\u{1F3AF} 활용')).toBe(
+      '반영합니다.\n\u{1F4CC} 기본 정보\n\u{1F6E0} 모델링 구성\n\u{1F3DB} 건축\n\u{1F3AF} 활용',
+    );
+  });
+
   it('이모지가 없는 설명과 ©·숫자 같은 글자는 그대로 둔다', () => {
     expect(breakBeforeEmoji('높이 41cm © 2024 박물관 ™')).toBe('높이 41cm © 2024 박물관 ™');
   });

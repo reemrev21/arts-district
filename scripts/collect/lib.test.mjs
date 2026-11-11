@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cleanText, curateNatural, floorFor, glbGenerator, khsResultUsable, pickCc0Glb, rightsProblem, toArtifact, verifiedDate } from './lib.mjs';
+import { cleanText, trimCutOff, curateNatural, floorFor, glbGenerator, khsResultUsable, pickCc0Glb, rightsProblem, toArtifact, verifiedDate } from './lib.mjs';
 
 const load = () => JSON.parse(readFileSync(new URL('./fixtures/record.json', import.meta.url), 'utf8'));
 const media = (record) => record.content.descriptiveNonRepeating.online_media.media;
@@ -155,6 +155,27 @@ describe('cleanText', () => {
 
   it('부등호가 든 보통 글은 그대로 둔다', () => {
     expect(cleanText('길이 < 3 m, 무게 > 2 kg')).toBe('길이 < 3 m, 무게 > 2 kg');
+  });
+});
+
+describe('trimCutOff', () => {
+  const filler = '가나다라 '.repeat(200); // 1,000자
+
+  it('한도에 닿아 문장 중간에서 끊긴 설명은 가까운 문장 끝까지만 남기고 생략 표시를 붙인다', () => {
+    const text = `${filler}디지털 문화유산입니다. 문화재 보존뿐 아니라`;
+    expect(trimCutOff(text)).toBe(`${filler}디지털 문화유산입니다. (원문 이하 생략)`);
+  });
+
+  it('가까이에 문장 끝이 없으면 끊긴 마지막 낱말만 빼고 말줄임표를 붙인다', () => {
+    const text = `첫 문장입니다. ${filler}디지털 복제, VR/AR 체`;
+    expect(trimCutOff(text)).toBe(`첫 문장입니다. ${filler}디지털 복제, VR/AR… (원문 이하 생략)`);
+  });
+
+  it('짧은 설명, 문장으로 끝난 설명, 이미 표시한 설명은 그대로 둔다', () => {
+    expect(trimCutOff('다양하게 활용될 수 있습니다')).toBe('다양하게 활용될 수 있습니다');
+    expect(trimCutOff(`${filler}${filler}끝났습니다.`)).toBe(`${filler}${filler}끝났습니다.`);
+    const once = trimCutOff(`${filler}디지털 문화유산입니다. 문화재 보존뿐 아니라`);
+    expect(trimCutOff(once)).toBe(once);
   });
 });
 

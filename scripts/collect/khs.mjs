@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AdmZip from 'adm-zip';
-import { cleanText, khsResultUsable, verifiedDate } from './lib.mjs';
+import { cleanText, khsResultUsable, trimCutOff, verifiedDate } from './lib.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const RAW_DIR = join(ROOT, 'data/raw/khs');
@@ -195,7 +195,7 @@ try {
       source: 'khs',
       title: displayTitle(dataset.name),
       holder: '국가유산청',
-      description: cleanText(dataset.description),
+      description: trimCutOff(cleanText(dataset.description)),
       facts: [],
       floor: 1,
       room: siteOf(dataset.name),

@@ -65,6 +65,23 @@ export function cleanText(value) {
     .trim();
 }
 
+export const CUT_NOTE = '(원문 이하 생략)';
+const SENTENCE_END = /[.!?。][”’"')\]]?(?=\s|$)/g;
+
+/**
+ * 공공데이터포털은 설명을 1,000자 안팎에서 잘라서 준다. 길이가 그 한도에 닿았고 문장 중간에서 끊긴 설명은
+ * 끝을 다듬고 생략 표시를 붙인다. 가까이(120자 안)에 문장 끝이 있으면 거기까지, 없으면 끊긴 마지막 낱말만 뺀다.
+ */
+export function trimCutOff(text, limit = 1000) {
+  if (text.length < limit - 15 || text.endsWith(CUT_NOTE) || /[.!?。][”’"')\]]?$/.test(text)) return text;
+  let end = -1;
+  for (const match of text.matchAll(SENTENCE_END)) end = match.index + match[0].length;
+  if (end >= text.length - 120) return `${text.slice(0, end)} ${CUT_NOTE}`;
+  const word = text.search(/\s+\S*$/);
+  const kept = (word > 0 ? text.slice(0, word) : text).replace(/[\s,·:;]+$/, '');
+  return `${kept}… ${CUT_NOTE}`;
+}
+
 /** 이용조건을 실제로 확인한 날짜: 받아 둔 응답들 가운데 가장 오래된 것의 날짜(UTC). */
 export function verifiedDate(timestamps) {
   return new Date(Math.min(...timestamps)).toISOString().slice(0, 10);

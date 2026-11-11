@@ -29,7 +29,9 @@ export function normalizeBreaks(text: string): string {
     .trim();
 }
 
-const EMOJI = String.raw`(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)`;
+// 그림 이모지: 색 이모지로 그려지는 글자, U+1F000 이후의 그림 글자(🛠·🏛 처럼 글자 모양이 기본인 것 포함), 이모지 선택자가 붙은 기호.
+// ©·™·↔ 같은 낮은 영역의 기호는 선택자가 없으면 글자로 본다.
+const EMOJI = String.raw`(?:\p{Emoji_Presentation}|(?=\p{Extended_Pictographic})[\u{1F000}-\u{1FAFF}]|\p{Extended_Pictographic}\uFE0F)`;
 const BEFORE_EMOJI = new RegExp(String.raw`([^\n])[ \t]*(?=${EMOJI})`, 'gu');
 const EMOJI_PART = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u200d\uFE0F]/u;
 
