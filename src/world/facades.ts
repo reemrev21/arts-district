@@ -32,8 +32,8 @@ interface Ctx {
 
 /** 기단, 계단, 낮은 담 */
 function base(c: Ctx, stone: Material, cap: Material) {
-  const { half, depth, height, stairHalf, stairDepth } = c.site.podium;
-  c.b.box(stone, -half, 0, -0.2, half, c.top, depth);
+  const { half, depth, height, stairHalf, stairDepth, back = 0 } = c.site.podium;
+  c.b.box(stone, -half, 0, back - 0.2, half, c.top, depth);
   const steps = Math.max(2, Math.round(height / 0.16));
   for (let i = 0; i < steps; i++) {
     const z0 = depth + (stairDepth * i) / steps;

@@ -36,6 +36,8 @@ export interface Podium {
   height: number;
   stairHalf: number;
   stairDepth: number;
+  /** 건물 앞면이 문보다 물러나 있을 때 기단이 뒤로 이어지는 z (기본 0). 건물과 기단 사이에 틈이 생기지 않게 한다 */
+  back?: number;
 }
 export interface Site {
   id: MuseumId;
@@ -47,13 +49,18 @@ export interface Site {
   pillars: [number, number, number][];
 }
 
-const disc = (cx: number, cz: number, r: number, slices = 8): Rect[] => {
+/**
+ * 원을 덮는 사각형들. 꼭짓점이 원 위에 놓이는 사각형을 각도마다 겹친다.
+ * 이웃한 꼭짓점 사이는 계단처럼 패여서 원보다 r × (각도 간격) / 2 쯤 얕다 (반지름 21, 45장이면 0.37m).
+ * 그래서 막으려는 벽보다 그만큼 큰 반지름으로 만들어야 벽 안으로 걸어 들어가지 못한다.
+ */
+const disc = (cx: number, cz: number, r: number, count = 45): Rect[] => {
   const out: Rect[] = [];
-  for (let i = 0; i < slices; i++) {
-    const a = -r + (2 * r * i) / slices;
-    const b = a + (2 * r) / slices;
-    const d = Math.sqrt(Math.max(0, r * r - ((a + b) / 2) ** 2));
-    out.push([cx + a, cz - d, cx + b, cz + d]);
+  for (let i = 0; i < count; i++) {
+    const a = ((i + 0.5) / count) * (Math.PI / 2);
+    const hx = r * Math.cos(a);
+    const hz = r * Math.sin(a);
+    out.push([cx - hx, cz - hz, cx + hx, cz + hz]);
   }
   return out;
 };
@@ -64,21 +71,35 @@ export const SITES: Record<MuseumId, Site> = {
     id: 'cosmos',
     placement: { x: -62, z: -28, flip: false },
     podium: { half: 7, depth: 3.6, height: 0.45, stairHalf: 7, stairDepth: 1.5 },
-    footprint: [...disc(COSMOS_DRUM.x, COSMOS_DRUM.z, COSMOS_DRUM.r), [-6.5, -4, 6.5, 0]],
+    // 원통 벽을 빈틈없이 덮도록 0.4m 크게 잡는다. 둘레의 금속 날개(반지름 +0.65) 안쪽이다.
+    footprint: [...disc(COSMOS_DRUM.x, COSMOS_DRUM.z, COSMOS_DRUM.r + 0.4), [-6.5, -4, 6.5, 0.3]],
     pillars: [],
   },
   atelier: {
     id: 'atelier',
     placement: { x: 0, z: -28, flip: false },
     podium: { half: 11, depth: 4.6, height: 0.3, stairHalf: 11, stairDepth: 1 },
-    footprint: [[-22, -38, 22, 0]],
+    // 오른쪽 탑은 앞으로 1.2m 나와 있다.
+    footprint: [
+      [-22, -38, 22, 0],
+      [12, -14, 22, 1.2],
+    ],
     pillars: [],
   },
   natura: {
     id: 'natura',
     placement: { x: 62, z: -28, flip: false },
-    podium: { half: 8, depth: 4.4, height: 0.6, stairHalf: 5, stairDepth: 1.9 },
-    footprint: [[-24, -40, 24, -1]],
+    podium: { half: 8, depth: 4.4, height: 0.6, stairHalf: 5, stairDepth: 1.9, back: -1 },
+    // 1층 단은 모서리가 반지름 6으로 둥글다. 네모로 막으면 모서리 바깥에 보이지 않는 벽이 생기므로
+    // 십자 모양 두 장에 모서리마다 원을 더한다 (원은 벽을 빈틈없이 덮도록 0.25m 크게 잡는다).
+    // 마지막 두 장은 정면의 나무 살이다.
+    footprint: [
+      [-24, -34, 24, -7],
+      [-18, -40, 18, -1],
+      ...[-18, 18].flatMap((x) => [-7, -34].flatMap((z) => disc(x, z, 6.25, 20))),
+      [-17.5, -1, -5.4, -0.55],
+      [5.4, -1, 17.5, -0.55],
+    ],
     pillars: [
       [-5.6, 3.2, 0.22],
       [5.6, 3.2, 0.22],
@@ -88,7 +109,8 @@ export const SITES: Record<MuseumId, Site> = {
     id: 'archive',
     placement: { x: -34, z: 56, flip: true },
     podium: { half: 18, depth: 6, height: 1.5, stairHalf: 8, stairDepth: 4.2 },
-    footprint: [[-24, -40, 24, 0]],
+    // 벽 아래 띠(0.3m)까지 막는다.
+    footprint: [[-24.3, -40.3, 24.3, 0.3]],
     pillars: [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5].map((x): [number, number, number] => [x, 4.4, 0.8]),
   },
   heritage: {
@@ -102,11 +124,11 @@ export const SITES: Record<MuseumId, Site> = {
 
 /** 기단 가장자리의 낮은 담 (건물 기준 좌표) */
 export function parapets(podium: Podium): Rect[] {
-  const { half, depth, stairHalf, stairDepth } = podium;
+  const { half, depth, stairHalf, stairDepth, back = 0 } = podium;
   const t = 0.5;
   const out: Rect[] = [
-    [-half - t, 0, -half, depth],
-    [half, 0, half + t, depth],
+    [-half - t, back, -half, depth],
+    [half, back, half + t, depth],
     [-stairHalf - t, depth, -stairHalf, depth + stairDepth],
     [stairHalf, depth, stairHalf + t, depth + stairDepth],
   ];
@@ -215,7 +237,7 @@ export function buildDistrictPlan(): DistrictPlan {
     for (const rect of site.footprint) colliders.push(placeBox(placement, box(rect[0], 0, rect[1], rect[2], 40, rect[3])));
     for (const [x, z, r] of site.pillars) colliders.push(placeBox(placement, box(x - r, 0, z - r, x + r, 14, z + r)));
     const top = PAVE + podium.height;
-    flats.push({ rect: placeRect(placement, [-podium.half, 0, podium.half, podium.depth]), y: top });
+    flats.push({ rect: placeRect(placement, [-podium.half, podium.back ?? 0, podium.half, podium.depth]), y: top });
     ramps.push(placeRamp(placement, { rect: [-podium.stairHalf, podium.depth, podium.stairHalf, podium.depth + podium.stairDepth], axis: 'z', dir: -1, y0: PAVE, y1: top }));
     for (const rect of parapets(podium)) colliders.push(placeBox(placement, box(rect[0], 0, rect[1], rect[2], top + 0.5, rect[3])));
     const [dx, dz] = placePoint(placement, 0, 0.8);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MUSEUMS } from '../data/museums';
-import { PAVE, SITES, arrival, buildDistrictPlan } from './districtPlan';
+import { standAt } from '../player/stepPlayer';
+import { COSMOS_DRUM, PAVE, SITES, arrival, buildDistrictPlan } from './districtPlan';
 import { placePoint, rectsOverlap, placeRect } from './types';
 
 const plan = buildDistrictPlan();
@@ -39,6 +40,56 @@ describe('박물관 거리', () => {
       const [x, y, z] = one.seat.position;
       const ahead = [x - Math.sin(one.seat.yaw) * 1.2, z - Math.cos(one.seat.yaw) * 1.2];
       expect(blocked(ahead[0], y, ahead[1]), one.id).toBe(false);
+    }
+  });
+
+  // 눈에 보이는 건물 벽 안쪽에는 설 수 없어야 한다 (충돌 상자가 외관보다 작으면 벽을 뚫고 들어간다).
+  const solid = (id: keyof typeof SITES, x: number, z: number) => standAt(plan.walkable, ...placePoint(SITES[id].placement, x, z)) === null;
+
+  it('코스모스: 원통 벽 안으로 걸어 들어갈 수 없다', () => {
+    const { x, z, r } = COSMOS_DRUM;
+    for (let a = 0; a < 360; a += 0.5) {
+      for (const inset of [0.02, 0.5, 1.5, 4]) {
+        const rad = (a * Math.PI) / 180;
+        expect(solid('cosmos', x + Math.sin(rad) * (r - inset), z + Math.cos(rad) * (r - inset)), `${a}° 안쪽 ${inset}m`).toBe(true);
+      }
+    }
+  });
+
+  it('아틀리에의 탑과 아카이브의 벽 아래 띠 안으로 걸어 들어갈 수 없다', () => {
+    for (let x = 12.1; x < 22; x += 0.5) expect(solid('atelier', x, 1.1), `atelier ${x}`).toBe(true);
+    for (let x = -24.2; x < 24.3; x += 0.5) expect(solid('archive', x, 0.25), `archive ${x}`).toBe(true);
+  });
+
+  it.each(MUSEUMS.map((museum) => museum.id))('%s: 기단 위에서 문 쪽으로 가도 바닥이 꺼지지 않는다', (id) => {
+    const { podium, placement } = SITES[id];
+    const top = PAVE + podium.height;
+    for (let x = -podium.half + 0.5; x <= podium.half - 0.5; x += 0.5) {
+      for (let d = podium.depth - 0.5; d >= -3; d -= 0.1) {
+        const [px, pz] = placePoint(placement, x, d);
+        if (!standAt(plan.walkable, px, pz, top)) continue;
+        expect(plan.walkable.groundHeightAt(px, pz, top), `${id} x${x} z${d.toFixed(1)}`).toBe(top);
+      }
+    }
+  });
+
+  it('나투라: 둥근 모서리 벽 안으로는 못 들어가고, 모서리 바깥에는 보이지 않는 벽이 없다', () => {
+    // 1층 단은 폭 48, 깊이 39(z -1 ~ -40), 모서리 반지름 6 이다.
+    for (const [cx, cz, from] of [
+      [18, -7, 0],
+      [18, -34, 90],
+      [-18, -34, 180],
+      [-18, -7, 270],
+    ]) {
+      for (let a = from + 10; a <= from + 80; a += 2.5) {
+        const rad = (a * Math.PI) / 180;
+        const at = (r: number): [number, number] => [cx + Math.sin(rad) * r, cz + Math.cos(rad) * r];
+        expect(solid('natura', ...at(5.98)), `${a}° 벽 안쪽`).toBe(true);
+        // 바깥쪽은 건물 자리만 놓고 잰다 (골목의 화단이 모서리 가까이에 있다).
+        const [x, z] = at(6.75);
+        const gap = Math.min(...SITES.natura.footprint.map((r) => Math.hypot(x - Math.min(r[2], Math.max(r[0], x)), z - Math.min(r[3], Math.max(r[1], z)))));
+        expect(gap, `${a}° 벽 바깥`).toBeGreaterThanOrEqual(0.4);
+      }
     }
   });
 });
