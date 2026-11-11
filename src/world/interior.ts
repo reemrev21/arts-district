@@ -235,33 +235,40 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
     line === 'z' ? b.box(material, a, y0, at - half, c, y1, at + half) : b.box(material, at - half, y0, a, at + half, y1, c);
 
   // ── 벽 ──
+  // 재질이 다른 두 면이 같은 평면에 놓이면 번갈아 그려져 떨린다(z-fighting). 그래서 벽에 덧대는 것
+  // (걸레받이·징두리·기둥)은 벽 끝보다 조금 더 나오게 하고, 두꺼운 것일수록 더 나오게 해 서로도 어긋나게 한다.
+  const LIP = 0.004;
+  const clad = (material: Parameters<Batcher['box']>[0], line: 'x' | 'z', at: number, a: number, c: number, y0: number, y1: number, half: number) => {
+    const lip = (half - WALL_T / 2) * 0.2;
+    return along(shell, material, line, at, a - lip, c + lip, y0, y1, half);
+  };
   for (const seg of plan.walls) {
     const { line, at, from, to, y0, y1 } = seg;
     const full = y1 - y0 > FLOOR_H - 0.01;
     if (seg.kind === 'wall') {
       along(shell, wall, line, at, from, to, y0, y1, WALL_T / 2);
       if (!full) continue;
-      along(shell, trim, line, at, from, to, y0, y0 + 0.14, WALL_T / 2 + 0.025);
+      clad(trim, line, at, from, to, y0, y0 + 0.14, WALL_T / 2 + 0.025);
       if (style.cove !== undefined) {
-        along(shell, glow(style.cove), line, at, from, to, y0 + 0.16, y0 + 0.2, WALL_T / 2 + 0.03);
-        along(shell, glow(style.cove, 0.85), line, at, from, to, y0 + CEILING - 0.1, y0 + CEILING - 0.06, WALL_T / 2 + 0.03);
+        clad(glow(style.cove), line, at, from, to, y0 + 0.16, y0 + 0.2, WALL_T / 2 + 0.03);
+        clad(glow(style.cove, 0.85), line, at, from, to, y0 + CEILING - 0.1, y0 + CEILING - 0.06, WALL_T / 2 + 0.03);
       }
       if (style.wainscot) {
-        along(shell, m(style.wainscot), line, at, from, to, y0 + 0.14, y0 + 1.1, WALL_T / 2 + 0.02);
-        along(shell, m(style.wainscot), line, at, from, to, y0 + 1.1, y0 + 1.16, WALL_T / 2 + 0.045);
+        clad(m(style.wainscot), line, at, from, to, y0 + 0.14, y0 + 1.1, WALL_T / 2 + 0.02);
+        clad(m(style.wainscot), line, at, from, to, y0 + 1.1, y0 + 1.16, WALL_T / 2 + 0.045);
       }
       if (style.posts) {
         const post = m(style.posts.surface);
-        along(shell, post, line, at, from, to, y0 + CEILING - 0.62, y0 + CEILING - 0.34, WALL_T / 2 + 0.035);
+        clad(post, line, at, from, to, y0 + CEILING - 0.62, y0 + CEILING - 0.34, WALL_T / 2 + 0.035);
         const count = Math.max(1, Math.round((to - from) / style.posts.spacing));
         for (let i = 0; i <= count; i++) {
           const c = from + ((to - from) * i) / count;
-          along(shell, post, line, at, Math.max(from, c - 0.11), Math.min(to, c + 0.11), y0, y0 + CEILING, WALL_T / 2 + 0.045);
+          clad(post, line, at, Math.max(from, c - 0.11), Math.min(to, c + 0.11), y0, y0 + CEILING, WALL_T / 2 + 0.045);
         }
       }
     } else if (seg.kind === 'glass') {
       const y2 = full ? y0 + CEILING : y1;
-      along(shell, glass, line, at, from, to, y0, y2, 0.02);
+      along(shell, glass, line, at, from + LIP, to - LIP, y0, y2 - LIP, 0.02);
       along(shell, trim, line, at, from, to, y2 - 0.12, y2, 0.06);
       if (full) along(shell, trim, line, at, from, to, y0, y0 + 0.12, 0.06);
       const count = Math.max(1, Math.round((to - from) / style.lattice.spacing));
@@ -291,9 +298,9 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
     const half = WALL_T / 2 + 0.05;
     const frame = door.kind === 'glass' ? trim : door.kind === 'portal' ? wall : trim;
     if (door.kind !== 'portal') {
-      along(shell, frame, door.line, door.at, a - 0.1, a, door.y, door.y + door.height + 0.1, half);
-      along(shell, frame, door.line, door.at, b, b + 0.1, door.y, door.y + door.height + 0.1, half);
-      along(shell, frame, door.line, door.at, a, b, door.y + door.height, door.y + door.height + 0.1, half);
+      along(shell, frame, door.line, door.at, a - 0.1, a + 0.01, door.y, door.y + door.height + 0.1, half);
+      along(shell, frame, door.line, door.at, b - 0.01, b + 0.1, door.y, door.y + door.height + 0.1, half);
+      along(shell, frame, door.line, door.at, a, b, door.y + door.height - 0.01, door.y + door.height + 0.1, half);
     }
     along(shell, m({ ...style.trim, bump: 0 }), door.line, door.at, a, b, door.y - 0.02, door.y + 0.006, WALL_T / 2 + 0.02);
   }
@@ -421,7 +428,7 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
       const a = run.dir < 0 ? z1 - (i + 1) * going : z0 + i * going;
       const stepTop = run.y0 + (i + 1) * rise;
       solid.box(stepSurface, x0, Math.max(run.y0, stepTop - 0.6), a, x1, stepTop, a + going);
-      solid.box(trim, x0, stepTop - 0.03, run.dir < 0 ? a + going - 0.05 : a, x1, stepTop + 0.004, run.dir < 0 ? a + going : a + 0.05);
+      solid.box(trim, x0, stepTop - 0.03, run.dir < 0 ? a + going - 0.05 : a - LIP, x1, stepTop + 0.004, run.dir < 0 ? a + going + LIP : a + 0.05);
     }
     const length = Math.hypot(z1 - z0, run.y1 - run.y0);
     const angle = Math.atan2(run.y1 - run.y0, z1 - z0) * (run.dir < 0 ? 1 : -1);
