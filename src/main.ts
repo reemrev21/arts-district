@@ -718,7 +718,7 @@ function run(renderer: THREE.WebGLRenderer) {
   lighting.setQuality(settings.quality);
   setAssetQuality(settings.quality);
   district.setQuality(settings.quality);
-  loadSky(renderer).then(
+  loadSky(renderer, settings.quality).then(
     (loaded) => {
       sky = loaded;
       district.setSky(loaded.dome);
