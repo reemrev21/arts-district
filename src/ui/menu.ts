@@ -5,6 +5,7 @@ import { MUSEUM_TINT } from '../world/emblem';
 import { QUALITIES, QUALITY_LABELS, type Quality } from '../world/lighting';
 import type { Rect } from '../world/types';
 import { DISTRICT_NAME } from './hud';
+import { mapView } from './minimap';
 import type { Settings } from './settings';
 
 export type MenuTab = 'map' | 'guide' | 'settings' | 'help';
@@ -131,7 +132,7 @@ export function createMenu(options: {
   };
 
   // ── 지도 ──────────────────────────────────────────────────────────────────
-  const { bounds } = options.map;
+  const bounds = mapView(options.map);
   const chart = svg('svg', { viewBox: `${bounds[0]} ${bounds[1]} ${bounds[2] - bounds[0]} ${bounds[3] - bounds[1]}`, class: 'menu-chart', role: 'img', 'aria-label': '박물관 지구 지도' });
   chart.append(
     svg('rect', { ...rectAttrs(bounds), class: 'chart-ground' }),

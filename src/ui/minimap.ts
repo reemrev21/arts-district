@@ -21,6 +21,19 @@ export function pointOnMap(bounds: Rect, box: { left: number; top: number; width
   ];
 }
 
+/** 지도 둘레에 두는 여백 (테두리 선이 잘리지 않게) */
+export const MAP_PAD = 1.5;
+/** 지도에 보이는 범위: 걸어 다닐 수 있는 범위에 건물 자리를 모두 넣고 여백을 둔다. 건물은 그 범위 밖으로 조금 나가기도 한다 */
+export function mapView(map: Pick<MapData, 'bounds' | 'sites'>): Rect {
+  const rects = [map.bounds, ...map.sites.map((site) => site.rect)];
+  return [
+    Math.min(...rects.map((rect) => rect[0])) - MAP_PAD,
+    Math.min(...rects.map((rect) => rect[1])) - MAP_PAD,
+    Math.max(...rects.map((rect) => rect[2])) + MAP_PAD,
+    Math.max(...rects.map((rect) => rect[3])) + MAP_PAD,
+  ];
+}
+
 export type Destination = { kind: 'museum'; id: MuseumId } | { kind: 'spot'; x: number; z: number };
 /** 지도에서 고른 곳: 박물관 자리면 그 박물관, 아니면 그 자리 */
 export function pickDestination(map: MapData, x: number, z: number): Destination {
@@ -69,7 +82,7 @@ export function createMinimap(options: {
   onSpot: (x: number, z: number) => void;
 }): Minimap {
   const { map } = options;
-  const { bounds } = map;
+  const bounds = mapView(map);
   const element = document.createElement('div');
   element.className = 'hud-minimap';
   element.title = '누른 곳으로 이동';

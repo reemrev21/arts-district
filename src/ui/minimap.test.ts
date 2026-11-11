@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapData } from './menu';
-import { TRAIL_MAX, createMinimap, extendTrail, pickDestination, pointOnMap, type Trail } from './minimap';
+import { MAP_PAD, TRAIL_MAX, createMinimap, mapView, extendTrail, pickDestination, pointOnMap, type Trail } from './minimap';
 
 const map: MapData = {
   bounds: [-92, -70, 92, 98],
@@ -24,6 +24,17 @@ describe('pointOnMap', () => {
   it('지도 상자의 크기에 맞춰 거리 좌표로 늘린다', () => {
     const half = { left: 0, top: 0, width: 92, height: 84 };
     expect(pointOnMap(map.bounds, half, 46, 42)).toEqual([0, 14]);
+  });
+});
+
+describe('mapView', () => {
+  it('걸어 다닐 수 있는 범위 둘레에 여백을 둔다', () => {
+    expect(mapView(map)).toEqual([-92 - MAP_PAD, -70 - MAP_PAD, 92 + MAP_PAD, 98 + MAP_PAD]);
+  });
+
+  it('범위 밖으로 나간 건물 자리도 잘리지 않게 넣는다', () => {
+    const drum: MapData = { ...map, sites: [{ id: 'cosmos', rect: [-83, -70.5, -41, -28], round: true }] };
+    expect(mapView(drum)[1]).toBe(-70.5 - MAP_PAD);
   });
 });
 
@@ -83,8 +94,9 @@ describe('createMinimap', () => {
     document.body.append(minimap.element);
     const chart = minimap.element.querySelector('svg')!;
     // jsdom 은 배치를 하지 않으므로 지도가 화면에 놓인 자리를 정해 준다 (1 px = 1 m).
-    chart.getBoundingClientRect = () => ({ left: 0, top: 0, width: 184, height: 168 }) as DOMRect;
-    const clickAt = (x: number, z: number) => chart.dispatchEvent(new MouseEvent('click', { clientX: x + 92, clientY: z + 70, bubbles: true }));
+    const view = mapView(map);
+    chart.getBoundingClientRect = () => ({ left: 0, top: 0, width: view[2] - view[0], height: view[3] - view[1] }) as DOMRect;
+    const clickAt = (x: number, z: number) => chart.dispatchEvent(new MouseEvent('click', { clientX: x - view[0], clientY: z - view[1], bubbles: true }));
     return { minimap, onMuseum, onSpot, clickAt };
   };
 
