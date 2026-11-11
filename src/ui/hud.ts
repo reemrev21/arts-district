@@ -53,6 +53,8 @@ export function createHud(options: {
   onEnter: (id: MuseumId) => void;
   /** 그 박물관 문 앞(거리)으로 간다 */
   onTravel: (id: MuseumId) => void;
+  /** 박물관 안에서 거리(그 박물관 문 앞)로 나간다 */
+  onExit: () => void;
   /** 층 선택에서 고른 층 (0부터) */
   onFloor: (floor: number) => void;
   /** 안내에 적힌 일을 한다 (E 키와 같다) */
@@ -71,7 +73,11 @@ export function createHud(options: {
   // 좁은 화면에서는 안내 바에 글자를 둘 자리가 없어, 전시 안내 버튼을 여기에 둔다.
   const placeGuide = el('button', 'hud-place-guide', '전시 안내');
   placeGuide.addEventListener('click', options.onGuide);
-  place.append(placeName, placeFloor, placeGuide);
+  // 좁은 화면에서는 안내 바의 거리 버튼 대신 여기에서 거리로 나간다 (박물관 안에서만 보인다).
+  const placeStreet = el('button', 'hud-place-street', '거리로 나가기');
+  placeStreet.addEventListener('click', options.onExit);
+  placeStreet.hidden = true;
+  place.append(placeName, placeFloor, placeGuide, placeStreet);
 
   // 왼쪽 아래: 층 이동 (누르거나 숫자 키)
   const floors = el('nav', 'hud-floors');
@@ -113,6 +119,15 @@ export function createHud(options: {
     item.append(button, card);
     navList.append(item);
     return { museum: one, item, button, enter, here };
+  });
+
+  // 안내 바 맨 앞: 거리. 박물관 안에서 누르면 바로 거리로 나가고, 거리에 있을 때는 지금 있는 곳으로 표시된다.
+  const street = el('button', 'hud-street');
+  street.innerHTML =
+    '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.6 3.5 3.5 16.5M12.4 3.5l4.1 13M10 4.5v2M10 9v2.2M10 13.8v2.2"/></svg>'; // 이 파일에 적어 둔 그림뿐이다.
+  street.append(el('span', 'hud-street-label', '거리'), el('span', 'hud-tip', '거리로 나가기'));
+  street.addEventListener('click', () => {
+    if (museum) options.onExit();
   });
 
   const tools = el('div', 'hud-tools');
@@ -157,7 +172,7 @@ export function createHud(options: {
   const menu = tool('hud-menu', ICONS.menu, '메뉴', 'Esc');
   menu.button.addEventListener('click', options.onMenu);
   tools.append(guide, map.button, themeTool.button, menu.button);
-  bar.append(nav, tools);
+  bar.append(street, nav, tools);
 
   const hint = el('p', 'hud-hint', '끌어서 둘러보고, 바닥을 눌러 걸어갑니다');
   hint.hidden = true;
@@ -211,6 +226,11 @@ export function createHud(options: {
       }
       placeName.textContent = next ? `${next.no} ${next.name}` : DISTRICT_NAME;
       placeFloor.textContent = next ? `${floorLabel(floor)} · ${next.floors[floor]?.title ?? ''}` : '박물관 지구 · 거리';
+      street.classList.toggle('is-current', !next);
+      if (next) street.removeAttribute('aria-current');
+      else street.setAttribute('aria-current', 'true');
+      street.setAttribute('aria-label', next ? '거리로 나가기' : '거리 · 지금 있는 곳');
+      placeStreet.hidden = !next;
       for (const one of navItems) {
         const current = one.museum === next;
         one.item.classList.toggle('is-current', current);

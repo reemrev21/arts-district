@@ -221,6 +221,7 @@ function run(renderer: THREE.WebGLRenderer) {
     counts,
     onEnter: (id) => void enterMuseum(id, false),
     onTravel: (id) => void travel(id),
+    onExit: () => void exitMuseum(),
     onFloor: (index) => void goToFloor(index),
     onInteract: () => interact(),
   });

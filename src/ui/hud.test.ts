@@ -12,9 +12,10 @@ const make = (onFloor = vi.fn()) => {
   const onInteract = vi.fn();
   const onEnter = vi.fn();
   const onTravel = vi.fn();
+  const onExit = vi.fn();
   const counts = Object.fromEntries(MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
-  const hud = createHud({ theme: 'dark', onTheme, onMenu, onMap, onGuide, onFloor, onInteract, counts, onEnter, onTravel });
-  return { hud, onFloor, onMenu, onMap, onGuide, onTheme, onInteract, onEnter, onTravel };
+  const hud = createHud({ theme: 'dark', onTheme, onMenu, onMap, onGuide, onFloor, onInteract, counts, onEnter, onTravel, onExit });
+  return { hud, onFloor, onMenu, onMap, onGuide, onTheme, onInteract, onEnter, onTravel, onExit };
 };
 const railItems = () => [...document.querySelectorAll<HTMLElement>('.hud-floors li')];
 const text = (selector: string) => document.querySelector(selector)!.textContent;
@@ -124,6 +125,25 @@ describe('걷는 화면', () => {
     document.querySelector<HTMLButtonElement>('.hud-place-guide')!.click();
     expect(onGuide).toHaveBeenCalledTimes(2);
     expect(onMenu).not.toHaveBeenCalled();
+  });
+
+  it('박물관 안에서는 거리 버튼으로 바로 나가고, 거리에서는 지금 있는 곳으로만 표시한다', () => {
+    const { hud, onExit } = make();
+    const street = document.querySelector<HTMLButtonElement>('.hud-street')!;
+    const placeStreet = document.querySelector<HTMLButtonElement>('.hud-place-street')!;
+    hud.setPlace(null);
+    expect(street.getAttribute('aria-current')).toBe('true');
+    expect(placeStreet.hidden).toBe(true);
+    street.click();
+    expect(onExit).not.toHaveBeenCalled();
+
+    hud.setPlace(natura, 0);
+    expect(street.hasAttribute('aria-current')).toBe(false);
+    expect(street.getAttribute('aria-label')).toBe('거리로 나가기');
+    expect(placeStreet.hidden).toBe(false);
+    street.click();
+    placeStreet.click();
+    expect(onExit).toHaveBeenCalledTimes(2);
   });
 
   it('조작 안내를 보였다가 숨길 수 있다', () => {
