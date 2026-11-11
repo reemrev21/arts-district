@@ -45,6 +45,8 @@ export function createHud(options: {
   onTheme: (theme: Theme) => void;
   onMenu: () => void;
   onMap: () => void;
+  /** 전시 안내(층과 전시실 목록)를 바로 연다 */
+  onGuide: () => void;
   /** 박물관별 유물 수 */
   counts: Record<MuseumId, number>;
   /** 안내 바에서 고른 박물관으로 바로 들어간다 */
@@ -66,7 +68,10 @@ export function createHud(options: {
   place.setAttribute('aria-live', 'polite');
   const placeName = el('p', 'hud-place-name');
   const placeFloor = el('p', 'hud-place-floor');
-  place.append(placeName, placeFloor);
+  // 좁은 화면에서는 안내 바에 글자를 둘 자리가 없어, 전시 안내 버튼을 여기에 둔다.
+  const placeGuide = el('button', 'hud-place-guide', '전시 안내');
+  placeGuide.addEventListener('click', options.onGuide);
+  place.append(placeName, placeFloor, placeGuide);
 
   // 왼쪽 아래: 층 이동 (누르거나 숫자 키)
   const floors = el('nav', 'hud-floors');
@@ -87,7 +92,7 @@ export function createHud(options: {
     const item = el('li');
     const button = el('button', 'hud-nav-button');
     button.append(el('span', 'hud-nav-no', one.no), el('span', 'hud-nav-name', one.name));
-    button.addEventListener('click', () => (one === museum ? options.onMenu() : options.onEnter(one.id)));
+    button.addEventListener('click', () => (one === museum ? options.onGuide() : options.onEnter(one.id)));
     // 올리면 펼쳐지는 안내: 주제, 유물 수, 층 구성
     const card = el('div', 'hud-nav-card');
     card.append(
@@ -99,7 +104,7 @@ export function createHud(options: {
     const enter = el('button', 'hud-nav-enter', '입장');
     enter.addEventListener('click', () => options.onEnter(one.id));
     const here = el('button', 'hud-nav-guide', '전시 안내');
-    here.addEventListener('click', options.onMenu);
+    here.addEventListener('click', options.onGuide);
     here.hidden = true;
     const door = el('button', 'hud-nav-door', '문 앞으로');
     door.addEventListener('click', () => options.onTravel(one.id));
@@ -126,7 +131,17 @@ export function createHud(options: {
     light: svg('<circle cx="10" cy="10" r="3.4"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/>'),
     dark: svg('<path d="M16.4 12.1A7 7 0 0 1 7.9 3.6a7 7 0 1 0 8.5 8.5z"/>'),
     menu: svg('<path d="M3.5 6h13M3.5 10h13M3.5 14h13"/>'),
+    guide: svg('<path d="M10 5.2C8.2 4 5.8 3.6 3 3.8v11.4c2.8-.2 5.2.2 7 1.4 1.8-1.2 4.2-1.6 7-1.4V3.8c-2.8-.2-5.2.2-7 1.4zM10 5.2v11.4"/>'),
   };
+  // 전시 안내는 아이콘만으로는 알아보기 어려워 이름을 늘 적어 둔다.
+  const guide = el('button', 'hud-guide');
+  guide.innerHTML = ICONS.guide; // 이 파일에 적어 둔 그림뿐이다.
+  guide.append(el('span', 'hud-guide-label', '전시 안내'));
+  const guideTip = el('span', 'hud-tip', '층과 전시실 보기');
+  guideTip.dataset.key = 'G';
+  guide.append(guideTip);
+  guide.setAttribute('aria-label', '전시 안내 열기');
+  guide.addEventListener('click', options.onGuide);
   const map = tool('hud-map', ICONS.map, '지도', 'M');
   map.button.addEventListener('click', options.onMap);
   let theme = options.theme;
@@ -141,7 +156,7 @@ export function createHud(options: {
   showTheme();
   const menu = tool('hud-menu', ICONS.menu, '메뉴', 'Esc');
   menu.button.addEventListener('click', options.onMenu);
-  tools.append(map.button, themeTool.button, menu.button);
+  tools.append(guide, map.button, themeTool.button, menu.button);
   bar.append(nav, tools);
 
   const hint = el('p', 'hud-hint', '끌어서 둘러보고, 바닥을 눌러 걸어갑니다');

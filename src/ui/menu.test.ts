@@ -89,6 +89,17 @@ describe('지도', () => {
 });
 
 describe('전시 안내', () => {
+  it('메뉴 탭에는 없고, 따로 열면 탭 없이 전시 안내만 보인다', () => {
+    const { menu } = make();
+    expect(buttons('.menu-tabs button').map((button) => button.textContent)).toEqual(['지도', '설정', '조작법']);
+    menu.open('guide');
+    expect(page('guide').hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>('.menu-tabs')!.hidden).toBe(true);
+    menu.close();
+    menu.open('map');
+    expect(document.querySelector<HTMLElement>('.menu-tabs')!.hidden).toBe(false);
+  });
+
   it('거리에서는 다섯 박물관의 층 구성을 보여 주고 나가기 버튼을 숨긴다', () => {
     const { menu } = make();
     menu.setPlace(null, 0, []);
@@ -122,6 +133,24 @@ describe('전시 안내', () => {
     const { menu } = make();
     menu.setPlace(natura, 0, rooms);
     expect(buttons('.menu-rooms button').find((button) => button.textContent!.includes('무척추동물 Ⅰ'))!.textContent).toContain('준비 중');
+  });
+
+  it('거리에서는 전시 안내에서 바로 입장하거나 문 앞으로 갈 수 있다', () => {
+    const { menu, onEnter, onTravel } = make();
+    menu.setPlace(null, 0, []);
+    buttons('.menu-guide-enter')[1].click();
+    expect(onEnter).toHaveBeenCalledExactlyOnceWith(MUSEUMS[1].id);
+    buttons('.menu-guide-door')[2].click();
+    expect(onTravel).toHaveBeenCalledExactlyOnceWith(MUSEUMS[2].id);
+  });
+
+  it('지금 있는 전시실을 짚어 주고 부제를 함께 보여 준다', () => {
+    const { menu } = make();
+    menu.setPlace(natura, 0, rooms, '0:bW1');
+    const current = buttons('.menu-rooms button').filter((button) => button.getAttribute('aria-current') === 'true');
+    expect(current).toHaveLength(1);
+    expect(current[0].textContent).toBe('고생물 Ⅰ화석 표본지금 여기6점');
+    expect(document.querySelectorAll('.menu-floor.is-current')).toHaveLength(1);
   });
 
   it('박물관 안에서는 거리로 나가기 버튼이 보이고 onExit 을 부른다', () => {

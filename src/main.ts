@@ -148,7 +148,7 @@ function run(renderer: THREE.WebGLRenderer) {
     // 미니맵은 거리의 지도라서 박물관 안에서는 숨긴다.
     minimap.setVisible(!inside);
     hud.setPlace(inside?.museum ?? null, floor);
-    menu.setPlace(inside?.museum ?? null, floor, inside?.rooms ?? []);
+    menu.setPlace(inside?.museum ?? null, floor, inside?.rooms ?? [], room?.id ?? null);
   };
 
   const applySettings = (next: Settings) => {
@@ -174,6 +174,8 @@ function run(renderer: THREE.WebGLRenderer) {
     audio.setMuted(true);
     hud.setPrompt(null);
     menu.setPosition(...streetPosition());
+    // 방은 걸어 다니는 동안 바뀌므로, 열 때 지금 있는 전시실을 다시 알려 준다.
+    menu.setPlace(inside?.museum ?? null, floor, inside?.rooms ?? [], room?.id ?? null);
     menu.open(tab);
   };
 
@@ -213,8 +215,9 @@ function run(renderer: THREE.WebGLRenderer) {
       saveTheme(next);
       applyTheme(next);
     },
-    onMenu: () => openMenu(inside ? 'guide' : 'map'),
+    onMenu: () => openMenu('map'),
     onMap: () => openMenu('map'),
+    onGuide: () => openMenu('guide'),
     counts,
     onEnter: (id) => void enterMuseum(id, false),
     onTravel: (id) => void travel(id),
@@ -601,13 +604,19 @@ function run(renderer: THREE.WebGLRenderer) {
     if (event.code === 'Escape') {
       event.preventDefault();
       if (menu.isOpen) menu.close();
-      else openMenu(inside ? 'guide' : 'map');
+      else openMenu('map');
       return;
     }
     if (event.code === 'KeyM') {
       event.preventDefault();
       if (menu.isOpen) menu.close();
       else openMenu('map');
+      return;
+    }
+    if (event.code === 'KeyG' && !(event.target as HTMLElement | null)?.closest?.('input, select, textarea')) {
+      event.preventDefault();
+      if (menu.isOpen) menu.close();
+      else openMenu('guide');
       return;
     }
     if (menu.isOpen || busy || !controls.enabled) return;

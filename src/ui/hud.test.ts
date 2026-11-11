@@ -7,13 +7,14 @@ const natura = MUSEUMS.find((museum) => museum.id === 'natura')!;
 const make = (onFloor = vi.fn()) => {
   const onMenu = vi.fn();
   const onMap = vi.fn();
+  const onGuide = vi.fn();
   const onTheme = vi.fn();
   const onInteract = vi.fn();
   const onEnter = vi.fn();
   const onTravel = vi.fn();
   const counts = Object.fromEntries(MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
-  const hud = createHud({ theme: 'dark', onTheme, onMenu, onMap, onFloor, onInteract, counts, onEnter, onTravel });
-  return { hud, onFloor, onMenu, onMap, onTheme, onInteract, onEnter, onTravel };
+  const hud = createHud({ theme: 'dark', onTheme, onMenu, onMap, onGuide, onFloor, onInteract, counts, onEnter, onTravel });
+  return { hud, onFloor, onMenu, onMap, onGuide, onTheme, onInteract, onEnter, onTravel };
 };
 const railItems = () => [...document.querySelectorAll<HTMLElement>('.hud-floors li')];
 const text = (selector: string) => document.querySelector(selector)!.textContent;
@@ -94,13 +95,13 @@ describe('박물관 바로가기', () => {
   });
 
   it('지금 있는 박물관 하나만 강조하고, 누르면 다시 들어가는 대신 전시 안내를 연다', () => {
-    const { hud, onEnter, onMenu } = make();
+    const { hud, onEnter, onGuide } = make();
     hud.setPlace(natura, 0);
     expect(cells().filter((cell) => cell.classList.contains('is-current'))).toEqual([cells()[3]]);
     expect(cells()[3].querySelector<HTMLElement>('.hud-nav-enter')!.hidden).toBe(true);
     cells()[3].querySelector<HTMLButtonElement>('.hud-nav-button')!.click();
     expect(onEnter).not.toHaveBeenCalled();
-    expect(onMenu).toHaveBeenCalledOnce();
+    expect(onGuide).toHaveBeenCalledOnce();
     hud.setPlace(null);
     expect(cells().some((cell) => cell.classList.contains('is-current'))).toBe(false);
   });
@@ -113,6 +114,16 @@ describe('걷는 화면', () => {
     document.querySelector<HTMLButtonElement>('.hud-map')!.click();
     expect(onMenu).toHaveBeenCalledOnce();
     expect(onMap).toHaveBeenCalledOnce();
+  });
+
+  it('전시 안내 버튼은 이름이 적혀 있고 전시 안내를 바로 연다', () => {
+    const { onGuide, onMenu } = make();
+    const guide = document.querySelector<HTMLButtonElement>('.hud-guide')!;
+    expect(guide.querySelector('.hud-guide-label')!.textContent).toBe('전시 안내');
+    guide.click();
+    document.querySelector<HTMLButtonElement>('.hud-place-guide')!.click();
+    expect(onGuide).toHaveBeenCalledTimes(2);
+    expect(onMenu).not.toHaveBeenCalled();
   });
 
   it('조작 안내를 보였다가 숨길 수 있다', () => {
