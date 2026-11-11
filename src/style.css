@@ -120,9 +120,15 @@ select option { background: var(--ink-2); color: var(--paper); }
 /* 글자 색은 화면 모드가 아니라 지금 보이는 장면의 밝기를 따른다. */
 .hud[data-tone='dark'] { --ink: #111110; --ink-rgb: 17, 17, 16; --paper: #eceae5; --paper-strong: #ffffff; --paper-dim: #9a968f; --paper-faint: #6f6c66; --line: rgba(236, 234, 229, 0.14); }
 .hud[data-tone='light'] { --ink: #e4e0d8; --ink-rgb: 228, 224, 216; --paper: #1a1917; --paper-strong: #000000; --paper-dim: #5a5751; --paper-faint: #817d76; --line: rgba(26, 25, 23, 0.18); }
-.hud-place { position: absolute; left: 20px; top: 16px; pointer-events: none; }
-.hud-place-name { font-size: 0.86rem; letter-spacing: 0.22em; color: var(--paper); }
+/* 장면 위에 바로 놓이는 글자는 번지는 그림자 대신 안내 바와 같은 반투명 판 위에 올린다. */
+.hud-place {
+  position: absolute; left: 16px; top: 12px; pointer-events: none; padding: 0.45rem 0.9rem; line-height: 1.5;
+  text-shadow: none; background: rgba(var(--ink-rgb), 0.62); border: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
+}
+.hud-place-name { font-size: 0.86rem; font-weight: 400; letter-spacing: 0.22em; color: var(--paper); }
 .hud-place-floor { font-size: 0.76rem; color: var(--paper-dim); letter-spacing: 0.04em; }
+.hud-place-floor:empty { display: none; }
 .hud-floors { position: absolute; left: 20px; bottom: 20px; }
 .hud-floors ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 /* 층 버튼: 층 번호와 이름을 늘 보여 주고, 누를 수 있는 것으로 보이게 판을 깐다 */
@@ -139,7 +145,7 @@ select option { background: var(--ink-2); color: var(--paper); }
 .hud-floors li.is-current button { background: var(--paper); border-color: var(--paper); color: var(--ink); font-weight: 400; }
 /* 안내 바: 박물관 바로가기와 도구를 한 띠에 묶는다 */
 .hud-bar {
-  position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: stretch;
+  position: absolute; left: 50%; top: 12px; z-index: 2; transform: translateX(-50%); display: flex; align-items: stretch;
   text-shadow: none; background: rgba(var(--ink-rgb), 0.58); border: 1px solid var(--line);
   backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14); transition: background 200ms;
@@ -203,10 +209,13 @@ select option { background: var(--ink-2); color: var(--paper); }
 .hud-room {
   position: absolute; left: 50%; top: 11vh; transform: translate(-50%, 8px); width: max-content; max-width: 86vw;
   pointer-events: none; text-align: center; opacity: 0; transition: opacity 700ms, transform 700ms;
+  padding: 0.7rem 1.8rem 0.75rem; text-shadow: none; background: rgba(var(--ink-rgb), 0.62); border: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
 }
 .hud-room.is-shown { opacity: 1; transform: translate(-50%, 0); }
-.hud-room-title { font-size: clamp(1.3rem, 2.6vw, 1.9rem); font-weight: 200; letter-spacing: 0.16em; }
-.hud-room-subtitle { font-size: 0.82rem; color: var(--paper-dim); letter-spacing: 0.06em; }
+.hud-room-title { font-size: clamp(1.3rem, 2.6vw, 1.9rem); font-weight: 300; letter-spacing: 0.16em; color: var(--paper-strong); }
+.hud-room-subtitle { font-size: 0.82rem; color: var(--paper); letter-spacing: 0.06em; }
+.hud-room-subtitle:empty { display: none; }
 .hud-target {
   position: absolute; left: 50%; bottom: 16vh; transform: translateX(-50%);
   max-width: min(80vw, 560px); text-align: center; pointer-events: none;
@@ -405,7 +414,7 @@ select option { background: var(--ink-2); color: var(--paper); }
 @media (max-width: 760px) {
   .start { grid-template-columns: 1fr; }
   .directory { grid-column: 1; grid-row: auto; margin-top: 2rem; }
-  .hud-place { top: 70px; }
+  .hud-place { top: 70px; left: 8px; }
   .hud-floors { left: 8px; bottom: 12px; }
   .hud-floors-name { max-width: 9rem; }
   .hud-minimap { top: 70px; right: 8px; width: 132px; padding: 4px; }
