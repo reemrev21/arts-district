@@ -1,6 +1,6 @@
 // 걷는 동안의 화면 표시: 지금 있는 박물관과 층, 층 이동, 가리킨 유물 이름, 할 수 있는 일 안내.
 import { MUSEUMS, floorLabel, type MuseumDef, type MuseumId } from '../data/museums';
-import { THEME_LABELS, type Theme } from './theme';
+import { THEME_ICONS, THEME_LABELS, type Theme } from './theme';
 
 export const DISTRICT_NAME = 'MUSEUM DISTRICT';
 
@@ -136,8 +136,6 @@ export function createHud(options: {
     `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const ICONS = {
     map: svg('<path d="M2.5 5.2 7.5 3l5 2.2 5-2.2v11.8l-5 2.2-5-2.2-5 2.2z"/><path d="M7.5 3v11.8M12.5 5.2V17"/>'),
-    light: svg('<circle cx="10" cy="10" r="3.4"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/>'),
-    dark: svg('<path d="M16.4 12.1A7 7 0 0 1 7.9 3.6a7 7 0 1 0 8.5 8.5z"/>'),
     menu: svg('<path d="M3.5 6h13M3.5 10h13M3.5 14h13"/>'),
     guide: svg('<path d="M10 5.2C8.2 4 5.8 3.6 3 3.8v11.4c2.8-.2 5.2.2 7 1.4 1.8-1.2 4.2-1.6 7-1.4V3.8c-2.8-.2-5.2.2-7 1.4zM10 5.2v11.4"/>'),
   };
@@ -154,10 +152,10 @@ export function createHud(options: {
   map.button.addEventListener('click', options.onMap);
   let theme = options.theme;
   const other = (): Theme => (theme === 'light' ? 'dark' : 'light');
-  const themeTool = tool('hud-theme', ICONS[other()], THEME_LABELS[other()]);
+  const themeTool = tool('hud-theme', THEME_ICONS[other()], THEME_LABELS[other()]);
   themeTool.button.addEventListener('click', () => options.onTheme(other()));
   const showTheme = () => {
-    themeTool.button.querySelector('svg')!.outerHTML = ICONS[other()];
+    themeTool.button.querySelector('svg')!.outerHTML = THEME_ICONS[other()];
     themeTool.tip.textContent = THEME_LABELS[other()];
     themeTool.button.setAttribute('aria-label', `화면을 ${THEME_LABELS[other()]}`);
   };

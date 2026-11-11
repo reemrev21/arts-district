@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { ExhibitInfo } from '../data/catalog';
 import { renderInfoPanel } from '../ui/infoPanel';
-import { PALETTES, type Theme } from '../ui/theme';
+import { PALETTES, THEME_ICONS, THEME_LABELS, type Theme } from '../ui/theme';
 
 export interface Inspect {
   /** source 가 null 이면(모델을 아직 못 불러옴) 정보만 보여 준다 */
@@ -17,7 +17,12 @@ export interface Inspect {
 
 const NARROW = 760;
 
-export function createInspect(renderer: THREE.WebGLRenderer, onClose: () => void): Inspect {
+export function createInspect(
+  renderer: THREE.WebGLRenderer,
+  onClose: () => void,
+  /** 살펴보는 중에 화면 모드를 바꾼다. 바뀐 모드는 setTheme 으로 돌아온다 */
+  onTheme: (theme: Theme) => void,
+): Inspect {
   const scene = new THREE.Scene();
   const background = new THREE.Color();
   scene.background = background;
@@ -60,17 +65,27 @@ export function createInspect(renderer: THREE.WebGLRenderer, onClose: () => void
   closeButton.textContent = '닫기';
   const resetButton = document.createElement('button');
   resetButton.type = 'button';
-  resetButton.className = 'inspect-reset';
+  resetButton.className = 'inspect-tool';
   resetButton.textContent = '처음 위치로';
+  // 걷는 화면의 안내 바가 가려지므로 화면 모드 버튼을 여기에도 둔다. 버튼에는 바꿀 모드의 그림과 이름이 보인다.
+  const themeButton = document.createElement('button');
+  themeButton.type = 'button';
+  themeButton.className = 'inspect-tool';
+  let theme: Theme = 'dark';
+  const otherTheme = (): Theme => (theme === 'light' ? 'dark' : 'light');
+  themeButton.addEventListener('click', () => onTheme(otherTheme()));
   bar.append(closeButton);
   const body = document.createElement('div');
   body.className = 'inspect-body';
   const hint = document.createElement('p');
   hint.className = 'inspect-hint';
-  // 모델 아래쪽 가운데: 처음 위치로 버튼과 조작 안내
+  // 모델 아래쪽 가운데: 처음 위치로·화면 모드 버튼과 조작 안내
   const stage = document.createElement('div');
   stage.className = 'inspect-stage';
-  stage.append(resetButton, hint);
+  const actions = document.createElement('div');
+  actions.className = 'inspect-actions';
+  actions.append(resetButton, themeButton);
+  stage.append(actions, hint);
   side.append(bar, body);
   overlay.append(stage, side);
   document.body.append(overlay);
@@ -122,7 +137,11 @@ export function createInspect(renderer: THREE.WebGLRenderer, onClose: () => void
     get isOpen() {
       return open;
     },
-    setTheme(theme) {
+    setTheme(next) {
+      theme = next;
+      themeButton.innerHTML = THEME_ICONS[otherTheme()]; // theme.ts 에 적어 둔 그림뿐이다.
+      themeButton.append(THEME_LABELS[otherTheme()]);
+      themeButton.setAttribute('aria-label', `화면을 ${THEME_LABELS[otherTheme()]}`);
       const palette = PALETTES[theme];
       background.set(palette.inspectBackground);
       (stand.material as THREE.MeshStandardMaterial).color.set(palette.inspectStand);

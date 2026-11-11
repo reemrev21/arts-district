@@ -140,10 +140,18 @@ function run(renderer: THREE.WebGLRenderer) {
   const ease = (k: number) => k * k * (3 - 2 * k);
 
   // ── 화면 ────────────────────────────────────────────────────────────────────
-  const inspect = createInspect(renderer, () => {
-    controls.enabled = !busy && !menu.isOpen;
-    hud.setVisible(true);
-  });
+  const changeTheme = (next: Theme) => {
+    saveTheme(next);
+    applyTheme(next);
+  };
+  const inspect = createInspect(
+    renderer,
+    () => {
+      controls.enabled = !busy && !menu.isOpen;
+      hud.setVisible(true);
+    },
+    changeTheme,
+  );
 
   const showPlace = () => {
     // 같은 자리에서 거리에서는 지구 지도를, 박물관 안에서는 지금 층의 평면도를 보여 준다.
@@ -220,10 +228,7 @@ function run(renderer: THREE.WebGLRenderer) {
     minimap: minimap.element,
     floorMap: floorMap.element,
     theme,
-    onTheme: (next) => {
-      saveTheme(next);
-      applyTheme(next);
-    },
+    onTheme: changeTheme,
     onMenu: () => openMenu('map'),
     onMap: () => openMenu('map'),
     onGuide: () => openMenu('guide'),

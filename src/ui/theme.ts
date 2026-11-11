@@ -4,6 +4,14 @@ import type { FloorNo } from '../data/types';
 export type Theme = 'light' | 'dark';
 export const THEME_LABELS: Record<Theme, string> = { light: '밝게', dark: '어둡게' };
 
+const icon = (body: string) =>
+  `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+/** 화면 모드 버튼의 그림: 해(밝게)와 달(어둡게) */
+export const THEME_ICONS: Record<Theme, string> = {
+  light: icon('<circle cx="10" cy="10" r="3.4"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/>'),
+  dark: icon('<path d="M16.4 12.1A7 7 0 0 1 7.9 3.6a7 7 0 1 0 8.5 8.5z"/>'),
+};
+
 const STORAGE_KEY = 'museum.theme';
 
 export function loadTheme(): Theme {
