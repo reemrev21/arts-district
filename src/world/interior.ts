@@ -4,6 +4,9 @@ import { BoxGeometry, CircleGeometry, Group, IcosahedronGeometry, Mesh, MeshBasi
 import type { MuseumId } from '../data/museums';
 import type { Theme } from '../ui/theme';
 import { drawEmblem } from './emblem';
+import { detailMatrix } from './facadeDetails';
+import type { FacadeKit } from './facadeKit';
+import { interiorFinish } from './interiorFinish';
 import { Batcher, disposeGroup, faceAlong, glow, mat, textPlane, type TexName, type TextLine } from './kit';
 import { CEILING, FLOOR_H, RAIL_H, STAIR_Z, WALL_T, type Furniture, type InteriorPlan, type PlanRoom } from './plan';
 import { seeded, type Environment } from './types';
@@ -111,8 +114,8 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
   atelier: {
     wall: { tex: 'plaster', color: 0xf0eadf, roughness: 0.95, bump: 0.25 },
     floor: { tex: 'wood', color: 0xc8a676, roughness: 0.5 },
-    hallFloor: { tex: 'concrete', color: 0xd4d0c8, roughness: 0.45, bump: 0.15 },
-    lobbyFloor: { tex: 'concrete', color: 0xcfcbc3, roughness: 0.45, bump: 0.15 },
+    hallFloor: { tex: 'tile', color: 0xd4d0c8, roughness: 0.45, bump: 0.3 },
+    lobbyFloor: { tex: 'tile', color: 0xcfcbc3, roughness: 0.45, bump: 0.3 },
     ceiling: { tex: 'plaster', color: 0xf4f1ea, roughness: 1, bump: 0.2 },
     trim: { tex: null, color: 0xd8d2c6, roughness: 0.8 },
     metal: { tex: 'metal', color: 0xb9bcc0, roughness: 0.4, metalness: 0.7, bump: 0.2 },
@@ -210,7 +213,11 @@ function emblemPlane(id: MuseumId, size: number, color: string): Mesh {
   return mesh;
 }
 
-export function buildInterior(plan: InteriorPlan): InteriorView {
+/**
+ * kit 을 주면 받아지는 대로 Blender 부품(문틀, 조명 기구, 전시대 밑 띠)을 얹고, 그 자리의 민 상자를 감춘다.
+ * 받지 못하면 민 상자 그대로 보인다.
+ */
+export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): InteriorView {
   const { museum } = plan;
   const style = STYLES[museum.id];
   const group = new Group();
@@ -218,6 +225,8 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
   // 빛을 가리는 것(가구·기둥)과 가리지 않는 것(벽·바닥·천장)을 따로 모은다.
   const shell = new Batcher();
   const solid = new Batcher();
+  // 부품이 얹히면 감출 민 상자 (문틀, 조명 몸통)
+  const plain = new Batcher();
   const labels = new Group();
   const top = plan.floors * FLOOR_H;
 
@@ -228,6 +237,8 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
   const glass = mat(null, 0xcfe0ea, { roughness: 0.08, metalness: 0.1, opacity: 0.16 });
   const strip = glow(style.strip);
   const track = mat(null, 0x15171a, { roughness: 0.6 });
+  // 벽과 천장이 만나는 자리의 그림자 홈
+  const gap = mat(null, 0x0b0c0e, { roughness: 1 });
   const seat = m(style.seat);
   const beamDepth = style.beams?.depth ?? 0;
 
@@ -250,6 +261,7 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
       along(shell, wall, line, at, from, to, y0, y1, WALL_T / 2);
       if (!full) continue;
       clad(trim, line, at, from, to, y0, y0 + 0.14, WALL_T / 2 + 0.025);
+      clad(gap, line, at, from, to, y0 + CEILING - 0.03, y0 + CEILING, WALL_T / 2 + 0.006);
       if (style.cove !== undefined) {
         clad(glow(style.cove), line, at, from, to, y0 + 0.16, y0 + 0.2, WALL_T / 2 + 0.03);
         clad(glow(style.cove, 0.85), line, at, from, to, y0 + CEILING - 0.1, y0 + CEILING - 0.06, WALL_T / 2 + 0.03);
@@ -299,9 +311,9 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
     const half = WALL_T / 2 + 0.05;
     const frame = door.kind === 'glass' ? trim : door.kind === 'portal' ? wall : trim;
     if (door.kind !== 'portal') {
-      along(shell, frame, door.line, door.at, a - 0.1, a + 0.01, door.y, door.y + door.height + 0.1, half);
-      along(shell, frame, door.line, door.at, b - 0.01, b + 0.1, door.y, door.y + door.height + 0.1, half);
-      along(shell, frame, door.line, door.at, a, b, door.y + door.height - 0.01, door.y + door.height + 0.1, half);
+      along(plain, frame, door.line, door.at, a - 0.1, a + 0.01, door.y, door.y + door.height + 0.1, half);
+      along(plain, frame, door.line, door.at, b - 0.01, b + 0.1, door.y, door.y + door.height + 0.1, half);
+      along(plain, frame, door.line, door.at, a, b, door.y + door.height - 0.01, door.y + door.height + 0.1, half);
     }
     along(shell, m({ ...style.trim, bump: 0 }), door.line, door.at, a, b, door.y - 0.02, door.y + 0.006, WALL_T / 2 + 0.02);
   }
@@ -379,7 +391,7 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
     const lx = x + fx * 1.1;
     const lz = z + fz * 1.1;
     if (room.open) shell.box(track, lx - 0.02, y, lz - 0.02, lx + 0.02, plan.skylights[0]?.y ?? y + 1, lz + 0.02);
-    shell.cylinder(track, lx, y - 0.24, lz, 0.075, 0.24, 10);
+    plain.cylinder(track, lx, y - 0.24, lz, 0.075, 0.24, 10);
     shell.add(glow(style.strip), new CircleGeometry(0.06, 10).rotateX(Math.PI / 2).translate(lx, y - 0.245, lz), false);
   }
 
@@ -658,7 +670,40 @@ export function buildInterior(plan: InteriorPlan): InteriorView {
 
   const shellGroup = shell.build({ cast: false, name: 'shell' });
   const solidGroup = solid.build({ cast: true, name: 'solid' });
-  group.add(shellGroup, solidGroup, labels);
+  const plainGroup = plain.build({ cast: false, name: 'finish-plain' });
+  group.add(shellGroup, solidGroup, plainGroup, labels);
   group.updateMatrixWorld(true);
-  return { group, style, dispose: () => disposeGroup(group) };
+
+  let disposed = false;
+  kit?.then(
+    (parts) => {
+      if (disposed) return;
+      const tones = { frame: trim, lamp: track, metal };
+      const finish = new Batcher();
+      try {
+        for (const piece of interiorFinish(plan, { beamDepth, beams: style.beams, panels: style.panels !== undefined })) {
+          finish.add(tones[piece.tone], parts.part(piece.model, 'body').clone().applyMatrix4(detailMatrix(piece)));
+          // 천장 조명의 빛나는 가운데
+          if (piece.model === 'downlight') finish.add(strip, new CircleGeometry(0.066, 20).rotateX(Math.PI / 2).translate(piece.at[0], piece.at[1] - 0.005, piece.at[2]), false);
+        }
+      } catch (error) {
+        console.warn(`${museum.id} 실내의 마감 부품을 얹지 못해 기본 모습으로 보입니다.`, error);
+        disposeGroup(finish.build());
+        return;
+      }
+      const built = finish.build({ cast: false, name: 'finish' });
+      built.updateMatrixWorld(true);
+      group.add(built);
+      plainGroup.visible = false;
+    },
+    (error) => console.warn('실내 마감 부품을 받지 못해 기본 모습으로 보입니다.', error),
+  );
+  return {
+    group,
+    style,
+    dispose: () => {
+      disposed = true;
+      disposeGroup(group);
+    },
+  };
 }

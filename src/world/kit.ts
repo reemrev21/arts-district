@@ -1,5 +1,6 @@
 // 거리와 박물관 내부가 함께 쓰는 만들기 도구: 절차 텍스처, 재질, 도형 모으기(Batcher), 글씨 판.
-// 텍스처는 모두 이 파일에서 캔버스로 직접 그린다 (외부 이미지 없음).
+// 텍스처는 이 파일에서 캔버스로 직접 그린다. 바닥·벽에 많이 쓰는 재질은 Blender 로 만든
+// 색·노멀·AO/거칠기 세트(public/street/tex, scripts/blender/textures.py)가 받아지면 그것으로 바뀐다.
 import {
   BoxGeometry,
   BufferAttribute,
@@ -17,14 +18,17 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
   Texture,
+  TextureLoader,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { assetUrl, pbrMaps, type PbrMap } from './assets';
+import type { Quality } from './lighting';
 import { seeded } from './types';
 
-export type TexName = 'plaster' | 'concrete' | 'stone' | 'wood' | 'pavers' | 'asphalt' | 'grass' | 'tile' | 'metal' | 'gravel';
+export type TexName = 'plaster' | 'concrete' | 'stone' | 'ashlar' | 'panel' | 'roof' | 'wood' | 'pavers' | 'asphalt' | 'grass' | 'tile' | 'metal' | 'gravel';
 
 /** 텍스처 한 장이 덮는 길이 (m). UV 는 m 단위로 만들고 repeat 로 맞춘다. */
-const TEX_METRES: Record<TexName, number> = { plaster: 4, concrete: 4.8, stone: 3.2, wood: 3, pavers: 2.4, asphalt: 6, grass: 5, tile: 1.6, metal: 2, gravel: 3 };
+const TEX_METRES: Record<TexName, number> = { plaster: 4, concrete: 4.8, stone: 3.2, ashlar: 4.8, panel: 4.8, roof: 1.6, wood: 3, pavers: 2.4, asphalt: 6, grass: 5, tile: 3.2, metal: 2, gravel: 3 };
 const PX = 512;
 
 function speckle(ctx: CanvasRenderingContext2D, amount: number, seed: number) {
@@ -91,6 +95,56 @@ const DRAW: Record<TexName, (ctx: CanvasRenderingContext2D) => void> = {
       }
     }
     speckle(ctx, 9, 22);
+  },
+  // 세트를 받기 전에는 가장 닮은 그림으로 보인다.
+  panel(ctx) {
+    DRAW.concrete(ctx);
+  },
+  roof(ctx) {
+    // 기와: 세로로 둥근 골이 이어지고 가로로 겹친 줄이 보인다.
+    const cols = 4;
+    const w = PX / cols;
+    for (let col = 0; col < cols; col++) {
+      const g = ctx.createLinearGradient(col * w, 0, (col + 1) * w, 0);
+      g.addColorStop(0, gray(96));
+      g.addColorStop(0.2, gray(150));
+      g.addColorStop(0.42, gray(236));
+      g.addColorStop(0.64, gray(160));
+      g.addColorStop(0.8, gray(100));
+      g.addColorStop(1, gray(84));
+      ctx.fillStyle = g;
+      ctx.fillRect(col * w, 0, w, PX);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    for (let row = 0; row < 4; row++) ctx.fillRect(0, (row * PX) / 4, PX, 4);
+    speckle(ctx, 8, 81);
+  },
+  ashlar(ctx) {
+    // 큰 마름돌: 한 장(4.8 m)에 8단, 한 단에 4장
+    const rand = seeded(35);
+    const h = PX / 8;
+    const w = PX / 4;
+    for (let row = 0; row < 8; row++) {
+      const shift = (row % 2) * (w / 2);
+      for (let col = -1; col <= 4; col++) {
+        ctx.fillStyle = gray(Math.round(214 + rand() * 16));
+        ctx.fillRect(col * w + shift, row * h, w, h);
+      }
+    }
+    blotches(ctx, 24, 0.035, 36);
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 3;
+    for (let row = 0; row < 8; row++) {
+      const shift = (row % 2) * (w / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, row * h + 1.5);
+      ctx.lineTo(PX, row * h + 1.5);
+      for (let col = 0; col <= 4; col++) {
+        ctx.moveTo(col * w + shift, row * h);
+        ctx.lineTo(col * w + shift, (row + 1) * h);
+      }
+      ctx.stroke();
+    }
   },
   stone(ctx) {
     const rand = seeded(31);
@@ -195,23 +249,21 @@ const DRAW: Record<TexName, (ctx: CanvasRenderingContext2D) => void> = {
     speckle(ctx, 12, 73);
   },
   tile(ctx) {
-    // 기와: 세로로 둥근 골이 이어지고 가로로 겹친 줄이 보인다.
-    const cols = 4;
-    const w = PX / cols;
-    for (let col = 0; col < cols; col++) {
-      const g = ctx.createLinearGradient(col * w, 0, (col + 1) * w, 0);
-      g.addColorStop(0, gray(96));
-      g.addColorStop(0.2, gray(150));
-      g.addColorStop(0.42, gray(236));
-      g.addColorStop(0.64, gray(160));
-      g.addColorStop(0.8, gray(100));
-      g.addColorStop(1, gray(84));
-      ctx.fillStyle = g;
-      ctx.fillRect(col * w, 0, w, PX);
+    // 바닥 타일: 한 장(1.6 m)에 4×4 장과 줄눈
+    const rand = seeded(81);
+    const cell = PX / 4;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        ctx.fillStyle = gray(Math.round(214 + rand() * 18));
+        ctx.fillRect(col * cell, row * cell, cell, cell);
+      }
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    for (let row = 0; row < 4; row++) ctx.fillRect(0, (row * PX) / 4, PX, 4);
-    speckle(ctx, 8, 81);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(i * cell - 1.5, 0, 3, PX);
+      ctx.fillRect(0, i * cell - 1.5, PX, 3);
+    }
+    speckle(ctx, 6, 82);
   },
   metal(ctx) {
     ctx.fillStyle = gray(204);
@@ -236,7 +288,73 @@ const DRAW: Record<TexName, (ctx: CanvasRenderingContext2D) => void> = {
   },
 };
 
-const textures = new Map<TexName, Texture>();
+/** Blender 로 만든 세트가 있는 재질. 받아지기 전이나 받지 못했을 때는 캔버스 그림으로 보인다. */
+const PBR: ReadonlySet<TexName> = new Set<TexName>(['pavers', 'stone', 'ashlar', 'panel', 'roof', 'plaster', 'tile', 'metal', 'gravel', 'concrete', 'asphalt', 'grass', 'wood']);
+export { assetUrl };
+const pbrLoads = new Map<string, Promise<Texture | null>>();
+/** 세트의 맵 한 장. 한 번만 받고, 받지 못하면 null (기본 그림으로 남는다). */
+function loadPbrMap(name: TexName, suffix: PbrMap): Promise<Texture | null> {
+  const key = `${name}:${suffix}`;
+  let found = pbrLoads.get(key);
+  if (!found) {
+    found = new TextureLoader().loadAsync(assetUrl(`tex/${name}_${suffix}.webp`)).then(
+      (map) => {
+        map.wrapS = map.wrapT = RepeatWrapping;
+        map.repeat.setScalar(1 / TEX_METRES[name]);
+        map.anisotropy = anisotropy;
+        if (suffix !== 'c') textures.set(key, map);
+        return map;
+      },
+      (error) => {
+        console.warn(`재질 텍스처(${name}_${suffix})를 받지 못해 기본 그림으로 보입니다.`, error);
+        return null;
+      },
+    );
+    pbrLoads.set(key, found);
+  }
+  return found;
+}
+
+/** 시작할 때 저장된 품질을 적용(setAssetQuality)하기 전에는 낮음으로 둔다. 낮음으로 시작하는 기기가 법선·ORM 맵을 받지 않게 한다. */
+let assetQuality: Quality = 'low';
+interface PbrUse {
+  material: MeshStandardMaterial;
+  tex: TexName;
+  bump: number | undefined;
+}
+const pbrUses: PbrUse[] = [];
+/** 품질에 맞게 법선·ORM 맵을 붙이거나 뗀다. 떼면 캔버스 요철(bump)로 돌아간다. */
+function applyPbr(use: PbrUse) {
+  const { material, tex, bump } = use;
+  const detail = pbrMaps(assetQuality).includes('n');
+  if (!detail) {
+    if (!material.normalMap && !material.roughnessMap) return;
+    material.normalMap = material.roughnessMap = material.aoMap = null;
+    material.bumpMap = bump !== 0 ? material.map : null;
+    material.needsUpdate = true;
+    return;
+  }
+  void Promise.all([loadPbrMap(tex, 'n'), loadPbrMap(tex, 'orm')]).then(([normal, orm]) => {
+    // 받는 사이에 품질이 낮아졌으면 붙이지 않는다.
+    if (!normal || !orm || !pbrMaps(assetQuality).includes('n')) return;
+    material.bumpMap = null;
+    if (bump !== 0) {
+      material.normalMap = normal;
+      material.normalScale.setScalar((bump ?? 0.6) / 0.6);
+    }
+    material.roughnessMap = orm;
+    material.aoMap = orm;
+    material.needsUpdate = true;
+  });
+}
+/** 품질 단계가 바뀌면 부른다. 이미 만든 재질에도 적용한다. */
+export function setAssetQuality(quality: Quality) {
+  if (quality === assetQuality) return;
+  assetQuality = quality;
+  for (const use of pbrUses) applyPbr(use);
+}
+
+const textures = new Map<string, Texture>();
 let anisotropy = 4;
 export function setAnisotropy(value: number) {
   anisotropy = value;
@@ -257,6 +375,16 @@ export function texture(name: TexName): Texture {
     found.colorSpace = SRGBColorSpace;
     found.anisotropy = anisotropy;
     textures.set(name, found);
+    if (PBR.has(name)) {
+      const canvasMap = found;
+      void loadPbrMap(name, 'c').then((color) => {
+        if (!color) return;
+        // 같은 텍스처 객체에 그림만 바꿔 끼운다 (이미 이 텍스처를 쓰는 재질이 그대로 따라온다).
+        canvasMap.dispose();
+        canvasMap.image = color.image;
+        canvasMap.needsUpdate = true;
+      });
+    }
   }
   return found;
 }
@@ -293,6 +421,11 @@ export function mat(tex: TexName | null, color: number, options: MatOptions = {}
       side: options.doubleSide ? DoubleSide : undefined,
     });
     materials.set(key, found);
+    if (tex && PBR.has(tex)) {
+      const use: PbrUse = { material: found, tex, bump: options.bump };
+      pbrUses.push(use);
+      applyPbr(use);
+    }
   }
   return found;
 }

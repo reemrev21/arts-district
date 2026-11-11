@@ -26,6 +26,9 @@ import { PALETTES, applyPageTheme, loadTheme, saveTheme, type Theme } from './ui
 import { buildDistrict, districtEnvironment } from './world/district';
 import { BOUNDS, PLAZA, POOL, ROAD, SITES, arrival, buildDistrictPlan, doorOf } from './world/districtPlan';
 import { buildInterior, interiorEnvironment, type InteriorView } from './world/interior';
+import { loadInteriorKit } from './world/interiorKit';
+import { setAssetQuality } from './world/kit';
+import { loadSky, pickEnvironment, type Sky } from './world/sky';
 import { createLighting, type Quality } from './world/lighting';
 import { FLOOR_H, buildInteriorPlan, floorAt, roomAt, type InteriorPlan, type PlanRoom } from './world/plan';
 import { placePoint, placeRect, yawToward, type Interactable, type Rect, type Walkable } from './world/types';
@@ -86,8 +89,11 @@ function run(renderer: THREE.WebGLRenderer) {
   const lighting = createLighting(scene, renderer);
   // 유리와 금속에 비칠 주변 (코드로 만든 방 하나를 흐리게 구운 것)
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = roomEnv;
   pmrem.dispose();
+  // 거리에서는 Blender 스크립트로 만든 하늘을 비춘다 (받아지면 바꾼다).
+  let sky: Sky | null = null;
   renderer.info.autoReset = false;
   const controls = createControls(camera, canvas);
   const exhibits = createExhibits(scene, catalog);
@@ -196,6 +202,8 @@ function run(renderer: THREE.WebGLRenderer) {
     exhibits.spots = SPOTS[next.quality];
     if (qualityChanged) {
       lighting.setQuality(next.quality);
+      setAssetQuality(next.quality);
+      district.setQuality(next.quality);
       resize();
     }
   };
@@ -350,7 +358,9 @@ function run(renderer: THREE.WebGLRenderer) {
   const applyEnvironment = () => {
     const env = environment();
     lighting.setEnvironment(env);
-    scene.environmentIntensity = env.indoor ? 0.22 : theme === 'dark' ? 0.14 : 0.4;
+    scene.environment = pickEnvironment(sky, roomEnv, theme, env.indoor);
+    // 하늘 환경은 방 환경보다 밝아 세기를 따로 둔다.
+    scene.environmentIntensity = env.indoor ? 0.22 : sky ? (theme === 'dark' ? 0.55 : 0.5) : theme === 'dark' ? 0.14 : 0.4;
     exhibits.setTheme(theme, env.spot, env.spotLevel, env.poolLevel);
     hud.setTone(theme === 'dark' || inside?.museum.id === 'cosmos');
     lighting.follow(controls.position);
@@ -403,7 +413,7 @@ function run(renderer: THREE.WebGLRenderer) {
     unloadInterior();
     district.group.visible = false;
     const plan = buildInteriorPlan(museum, assignArtifacts(museum, assignItems));
-    const view = buildInterior(plan);
+    const view = buildInterior(plan, loadInteriorKit());
     scene.add(view.group);
     const rooms = plan.rooms
       .filter((one) => one.kind !== 'core' && one.title)
@@ -418,6 +428,7 @@ function run(renderer: THREE.WebGLRenderer) {
     applyEnvironment();
     // 새로 올린 재질이 지금 품질(그림자)에 맞게 만들어지도록 한다.
     lighting.setQuality(settings.quality);
+    setAssetQuality(settings.quality);
   };
   const showStreet = (id: MuseumId, facingDoor: boolean) => {
     unloadInterior();
@@ -704,6 +715,16 @@ function run(renderer: THREE.WebGLRenderer) {
 
   // ── 시작 ────────────────────────────────────────────────────────────────────
   lighting.setQuality(settings.quality);
+  setAssetQuality(settings.quality);
+  district.setQuality(settings.quality);
+  loadSky(renderer).then(
+    (loaded) => {
+      sky = loaded;
+      district.setSky(loaded.dome);
+      applyEnvironment();
+    },
+    (error) => console.warn('하늘을 받지 못해 단순한 하늘로 보입니다.', error),
+  );
   applySettings(settings);
   applyTheme(theme);
   resize();

@@ -13,6 +13,8 @@
     "optimize": "node scripts/optimize-models.mjs",
     "upload": "node scripts/upload-models.mjs",
     "credits": "node scripts/gen-credits.mjs",
+    "assets": "blender -b -P scripts/blender/textures.py -- public/street/tex && blender -b -P scripts/blender/street_kit.py -- public/street && blender -b -P scripts/blender/facade_kit.py -- public/street && blender -b -P scripts/blender/interior_kit.py -- public/street && blender -b -P scripts/blender/sky.py -- public/street",
+    "shots": "node scripts/shoot.mjs",
     "postinstall": "node scripts/copy-draco.mjs"
   },
   "dependencies": {

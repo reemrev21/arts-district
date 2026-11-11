@@ -64,6 +64,17 @@ npm run dev       # 안내되는 주소를 브라우저로 엽니다
 | `npm run upload` | 모델을 Vercel Blob 저장소에 올립니다(`BLOB_READ_WRITE_TOKEN` 필요) |
 | `npm run validate` | 모든 유물에 라이선스와 출처 표기가 있는지 검사합니다 |
 | `npm run credits` | `data/manifest.json` 으로 `CREDITS.md` 를 다시 만듭니다 |
+| `npm run assets` | 거리·건물·조경 에셋(`public/street/`)을 Blender 로 다시 만듭니다(Blender 5.2 필요) |
+| `npm run shots` | 고정된 자리에서 화면을 찍어 `shots/` 에 둡니다(에셋을 바꾸기 전후 비교용, 개발 서버와 Chrome 필요) |
+
+## 거리·건물·조경 에셋
+
+거리의 바닥·벽 재질, 나무와 풀, 하늘, 둘레 건물의 외벽, 박물관 외관의 기둥·처마 같은 부품, 실내의 조명 기구·문틀은 `public/street/` 에 있습니다. 모두 이 저장소의 Blender 스크립트(`scripts/blender/`)가 계산해서 만든 것이고, 외부 사진·텍스처·모델은 쓰지 않았습니다. 유물 모델과 달리 이용조건이 붙지 않습니다.
+
+- 다시 만들기: `npm run assets`. Blender 5.2 가 `blender` 명령으로 실행되어야 합니다. 결과가 바뀌면 `npm test` 가 용량 한도(폴더 25MB, 텍스처 한 장 1.5MB)를 검사합니다.
+- `public/street/` 는 git 에 들어가고 사이트와 함께 배포됩니다(약 13MB). Vercel Blob 에는 올리지 않습니다. Blob 은 유물 모델 전용입니다.
+- 에셋을 받지 못하면 콘솔에 경고를 남기고 코드로 그린 단순한 모습으로 보입니다. 사이트는 그대로 동작합니다.
+- 화면 부담은 거리에서 보통 품질 기준 그리기 호출 180회, 삼각형 120만 개 이하로 맞췄습니다. 부품을 더할 때는 `npm run shots` 가 출력하는 수치로 확인합니다.
 
 ## 유물 데이터 저장과 배포
 
