@@ -155,4 +155,6 @@ export interface Environment {
   bloom: number;
   /** 유물을 비추는 조명의 색 */
   spot: number;
+  /** 유물 조명의 세기 배율 (기본 1). 실내가 이미 밝은 관은 낮춰서 유물이 하얗게 뜨지 않게 한다 */
+  spotLevel?: number;
 }

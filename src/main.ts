@@ -294,7 +294,7 @@ function run(renderer: THREE.WebGLRenderer) {
     const env = environment();
     lighting.setEnvironment(env);
     scene.environmentIntensity = env.indoor ? 0.22 : theme === 'dark' ? 0.14 : 0.4;
-    exhibits.setTheme(theme, env.spot);
+    exhibits.setTheme(theme, env.spot, env.spotLevel);
     hud.setTone(theme === 'dark' || inside?.museum.id === 'cosmos');
     lighting.follow(controls.position);
   };

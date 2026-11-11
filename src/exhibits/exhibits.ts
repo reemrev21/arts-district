@@ -55,7 +55,7 @@ export interface Exhibits {
   /** 유물을 비추는 실제 조명의 수 (0 이면 끔) */
   spots: number;
   /** 화면 모드와 조명 색에 맞춰 유물 밝기를 바꾼다 */
-  setTheme(theme: Theme, spotColor?: number): void;
+  setTheme(theme: Theme, spotColor?: number, spotLevel?: number): void;
   readonly loadedCount: number;
 }
 
@@ -324,6 +324,7 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
   let timer = UPDATE_INTERVAL;
   let modelGlow = PALETTES.dark.glow;
   let spotCount = 0;
+  let spotLevel = 1;
 
   let slots: Slot[] = [];
   let slotById = new Map<string, Slot>();
@@ -529,7 +530,7 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
       const height = Math.min(4.7, slot.stand[2] + slot.size + 2.3);
       light.position.set(slot.position[0] + fx * 1.1, slot.position[1] + height, slot.position[2] + fz * 1.1);
       light.target.position.set(slot.position[0], slot.position[1] + slot.stand[2] + slot.size * 0.45, slot.position[2]);
-      light.intensity = slot.display === 'large' ? 20 : 10;
+      light.intensity = (slot.display === 'large' ? 20 : 10) * spotLevel;
       light.angle = slot.display === 'large' ? 0.85 : 0.52;
     });
   }
@@ -579,8 +580,10 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
       buildFixtures();
       timer = UPDATE_INTERVAL;
     },
-    setTheme(theme, spotColor = 0xfff1dc) {
+    setTheme(theme, spotColor = 0xfff1dc, level = 1) {
       modelGlow = PALETTES[theme].glow;
+      spotLevel = level;
+      timer = UPDATE_INTERVAL;
       poolMaterial.opacity = theme === 'dark' ? 0.5 : 0.22;
       for (const light of spots) light.color.set(spotColor);
       for (const entry of entries.values()) if (entry.object) spotlight(entry.object, modelGlow);

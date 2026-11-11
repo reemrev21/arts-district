@@ -129,8 +129,8 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     lattice: { spacing: 2.2, bars: [] },
     seat: { tex: 'wood', color: 0xb8956a, roughness: 0.5 },
     env: {
-      dark: { background: 0x1b1a18, fog: 0x1d1c1a, fogNear: 40, fogFar: 160, hemiSky: 0xfff6ea, hemiGround: 0x8a8378, hemi: 1.15, sun: 0xfff4e4, sunIntensity: 0.9, exposure: 0.9, bloom: 0.22, spot: 0xfff6e8 },
-      light: { background: 0xefeae0, fog: 0xefeae0, fogNear: 50, fogFar: 190, hemiSky: 0xffffff, hemiGround: 0xcfc6b6, hemi: 2.0, sun: 0xffffff, sunIntensity: 1.35, exposure: 0.88, bloom: 0.12, spot: 0xffffff },
+      dark: { background: 0x1b1a18, fog: 0x1d1c1a, fogNear: 40, fogFar: 160, hemiSky: 0xfff6ea, hemiGround: 0x8a8378, hemi: 1.15, sun: 0xfff4e4, sunIntensity: 0.9, exposure: 0.9, bloom: 0.22, spot: 0xfff6e8, spotLevel: 0 },
+      light: { background: 0xefeae0, fog: 0xefeae0, fogNear: 50, fogFar: 190, hemiSky: 0xffffff, hemiGround: 0xcfc6b6, hemi: 2.0, sun: 0xffffff, sunIntensity: 1.35, exposure: 0.88, bloom: 0.12, spot: 0xffffff, spotLevel: 0 },
     },
   },
   // 회색 벽과 짙은 나무, 격자 천장
