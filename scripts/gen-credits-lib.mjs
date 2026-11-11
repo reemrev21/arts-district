@@ -1,3 +1,4 @@
+// 도슨트 해설 문구는 src/docent/ui.ts 의 UNOFFICIAL_NOTE 와 같은 글자여야 한다(gen-credits.test.mjs 가 맞는지 본다).
 // CREDITS.md 본문을 만든다. 유물마다 "- " 로 시작하는 줄이 정확히 하나씩 나온다.
 // 매니페스트의 분류 번호(floor)마다 그 유물이 전시되는 박물관. src/data/museums.ts 와 같은 순서와 이름이다.
 const MUSEUMS = [
@@ -22,6 +23,10 @@ export function creditsMarkdown(manifest) {
     '**Smithsonian Open Access (CC0)**: COSMOS · NATURA · ATELIER · ARCHIVE 네 박물관의 3D 모델. 3D 파일의 이용조건이 CC0 로 표시된 것만 실었습니다. 안내: <https://www.si.edu/openaccess>, CC0 1.0: <https://creativecommons.org/publicdomain/zero/1.0/deed.ko>',
     '',
     '**국가유산청 공공데이터 (공공누리 제1유형, 출처표시)**: HERITAGE(한국 국가유산관)의 3D 모델. 공공데이터포털에 공공누리 제1유형으로 개방된 자료이며, 화면에 맞게 크기와 용량을 줄였습니다. 안내: <https://www.kogl.or.kr/info/license.do>, 공공데이터포털: <https://www.data.go.kr>',
+    '',
+    '## 도슨트 해설',
+    '',
+    '도슨트 해설은 각 유물의 출처 설명을 이 사이트가 간추려 고쳐 쓴 것이며, 소장 기관의 공식 해설이 아닙니다. 해설 음성은 미리 만든 파일이 아니라 방문자 기기의 내장 음성 합성으로 재생됩니다.',
     '',
     '## 건물과 거리, 소리',
     '',

@@ -33,6 +33,11 @@ export interface Controls {
   readonly walkTarget: [number, number] | null;
   /** 끌지 않고 짧게 눌렀을 때 */
   onTap(listener: (point: THREE.Vector2) => void): void;
+  /**
+   * 관람객이 직접 조작했을 때 알린다: 끌어서 둘러보기(끌기로 판정된 순간), 누르기, 휠, 걷기·돌기 키.
+   * enabled 가 false 면 알리지 않는다. walkTo/place/sit 을 코드가 부르는 것은 알리지 않는다
+   */
+  onUserInput(listener: () => void): void;
   walkTo(x: number, z: number): void;
   /** 걷는 공간을 바꾼다 */
   setWorld(world: Walkable): void;
@@ -68,6 +73,10 @@ export function createControls(camera: THREE.PerspectiveCamera, dom: HTMLElement
   const position = new THREE.Vector3();
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
   const taps: ((point: THREE.Vector2) => void)[] = [];
+  const inputs: (() => void)[] = [];
+  const touched = () => {
+    if (controls.enabled) inputs.forEach((listener) => listener());
+  };
   const hoverPoint = new THREE.Vector2();
   let world = EMPTY;
   let hovering = false;
@@ -98,7 +107,10 @@ export function createControls(camera: THREE.PerspectiveCamera, dom: HTMLElement
     const action = KEYS[event.code];
     if (!action || !controls.enabled || event.ctrlKey || event.metaKey || event.altKey) return;
     held[action] = true;
-    if (action !== 'run') target = null;
+    if (action !== 'run') {
+      target = null;
+      touched();
+    }
     event.preventDefault();
   });
   window.addEventListener('keyup', (event) => {
@@ -123,6 +135,7 @@ export function createControls(camera: THREE.PerspectiveCamera, dom: HTMLElement
       press.dragging = true;
       hovering = false;
       dom.classList.add('is-dragging');
+      touched();
     }
     if (press.dragging) {
       // 장면을 손으로 잡아 끄는 방향: 오른쪽으로 끌면 왼쪽을 본다.
@@ -141,6 +154,8 @@ export function createControls(camera: THREE.PerspectiveCamera, dom: HTMLElement
     dom.classList.remove('is-dragging');
     if (tapped && controls.enabled) {
       const point = toPoint(event, new THREE.Vector2());
+      // 탭 처리(걸어가기 등)보다 먼저 알려, 알림을 받은 쪽이 멈추며 지운 것을 탭이 다시 정하게 한다.
+      touched();
       taps.forEach((listener) => listener(point));
     }
   };
@@ -152,6 +167,7 @@ export function createControls(camera: THREE.PerspectiveCamera, dom: HTMLElement
     (event) => {
       if (!controls.enabled) return;
       event.preventDefault();
+      touched();
       const direction = event.deltaY < 0 ? 1 : -1;
       controls.walkTo(state.pos[0] - Math.sin(yaw) * WHEEL_STEP * direction, state.pos[2] - Math.cos(yaw) * WHEEL_STEP * direction);
     },
@@ -186,6 +202,9 @@ export function createControls(camera: THREE.PerspectiveCamera, dom: HTMLElement
     },
     onTap(listener) {
       taps.push(listener);
+    },
+    onUserInput(listener) {
+      inputs.push(listener);
     },
     walkTo(x, z) {
       stand();

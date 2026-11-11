@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { validateManifest } from '../src/data/validate.ts';
+import { validateDocent } from '../src/docent/script.ts';
 
 const root = new URL('../', import.meta.url);
 const manifestPath = new URL('data/manifest.json', root);
@@ -31,9 +32,23 @@ if (missing.length) {
   errors.push(`모델 파일이 없는 유물 ${missing.length}건 (예: ${missing.slice(0, 5).join(', ')}). \`npm run collect\` 로 받으세요.`);
 }
 
+// 도슨트 대본이 매니페스트의 유물만 가리키는지 확인한다.
+const docentPath = new URL('data/docent.ko.json', root);
+if (!existsSync(docentPath)) {
+  errors.push('data/docent.ko.json 이 없습니다');
+} else {
+  let docent;
+  try {
+    docent = JSON.parse(readFileSync(docentPath, 'utf8'));
+  } catch (error) {
+    errors.push(`data/docent.ko.json 을 읽을 수 없습니다: ${error.message}`);
+  }
+  if (docent !== undefined) errors.push(...validateDocent(docent, items));
+}
+
 if (errors.length) {
   console.error(`매니페스트 검증 실패 (${errors.length}건):`);
   for (const error of errors.slice(0, 50)) console.error(`  - ${error}`);
   process.exit(1);
 }
-console.log(`매니페스트 검증 통과: ${items.length}건, 모두 라이선스·출처 표기 완비`);
+console.log(`매니페스트 검증 통과: ${items.length}건, 모두 라이선스·출처 표기 완비, 도슨트 대본 5코스`);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { creditsMarkdown } from './gen-credits-lib.mjs';
 
 const item = (over) => ({
@@ -26,6 +27,20 @@ describe('creditsMarkdown', () => {
     expect(text).toContain('비공식');
     expect(text).toContain('CC0');
     expect(text).toContain('공공누리 제1유형');
+  });
+
+  it('도슨트 해설이 고쳐 쓴 비공식 해설이며 내장 음성 합성으로 재생됨을 밝힌다', () => {
+    expect(text).toContain('## 도슨트 해설');
+    expect(text).toContain('도슨트 해설은 각 유물의 출처 설명을 이 사이트가 간추려 고쳐 쓴 것이며, 소장 기관의 공식 해설이 아닙니다.');
+    expect(text).toContain('방문자 기기의 내장 음성 합성');
+    expect(text.indexOf('## 도슨트 해설')).toBeLessThan(text.indexOf('## 건물과 거리, 소리'));
+  });
+
+  it('생성기의 해설 문구는 화면의 UNOFFICIAL_NOTE 와 글자까지 같다', () => {
+    const ui = readFileSync(new URL('../src/docent/ui.ts', import.meta.url), 'utf8');
+    const note = /UNOFFICIAL_NOTE = '([^']+)'/.exec(ui)?.[1];
+    expect(note).toBeTruthy();
+    expect(text).toContain(note);
   });
 
   it('제목의 마크다운 기호는 글자로 남긴다', () => {

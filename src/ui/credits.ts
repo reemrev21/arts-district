@@ -4,6 +4,9 @@ import { MUSEUMS } from '../data/museums';
 
 export const DISCLAIMER =
   '이 사이트는 공개 3D 데이터를 활용한 비공식 가상 박물관이며, 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.';
+// 도슨트 화면의 UNOFFICIAL_NOTE 와 같은 글자다(docent/ui.ts 는 스타일을 끌어와 출처 페이지에서는 가져오지 않고, 시험이 같은지 본다).
+export const DOCENT_NOTE =
+  '도슨트 해설은 각 유물의 출처 설명을 이 사이트가 간추려 고쳐 쓴 것이며, 소장 기관의 공식 해설이 아닙니다.';
 /** 출처와 라이선스 페이지의 주소 */
 export const CREDITS_URL = '/credits/';
 export const CREDITS_TITLE = '출처와 라이선스';
@@ -58,6 +61,11 @@ export function renderCredits(catalog: ExhibitInfo[]): HTMLElement {
         ['https://www.kogl.or.kr/info/license.do', '공공누리 이용조건 안내'],
         ['https://www.data.go.kr', '공공데이터포털'],
       ],
+    ),
+    source(
+      '도슨트 해설',
+      `${DOCENT_NOTE} 해설 음성은 미리 만든 파일이 아니라 방문자 기기의 내장 음성 합성으로 재생됩니다.`,
+      [],
     ),
     source(
       '건물과 거리, 소리',

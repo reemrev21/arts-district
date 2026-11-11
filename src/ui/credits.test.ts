@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { ExhibitInfo } from '../data/catalog';
-import { CREDITS_TITLE, DISCLAIMER, renderCredits, renderCreditsPage } from './credits';
+import { UNOFFICIAL_NOTE } from '../docent/ui';
+import { CREDITS_TITLE, DOCENT_NOTE, DISCLAIMER, renderCredits, renderCreditsPage } from './credits';
 
 const item = (over: Partial<ExhibitInfo>): ExhibitInfo => ({
   id: 'si-a',
@@ -43,6 +44,13 @@ describe('renderCredits', () => {
     const el = renderCredits([item({})]);
     expect(DISCLAIMER).toContain('비공식');
     expect(el.querySelector('.credits-disclaimer')!.textContent).toBe(DISCLAIMER);
+  });
+
+  it('도슨트 해설이 고쳐 쓴 비공식 해설이며 내장 음성 합성으로 재생됨을 밝힌다', () => {
+    const text = renderCredits([item({})]).textContent!;
+    expect(text).toContain(UNOFFICIAL_NOTE);
+    expect(DOCENT_NOTE).toBe(UNOFFICIAL_NOTE);
+    expect(text).toContain('방문자 기기의 내장 음성 합성');
   });
 
   it('모든 유물을 출처표시 문구와 함께 한 줄씩 싣는다', () => {

@@ -15,6 +15,8 @@ export interface Audio {
   setPlace(place: Place, museum?: MuseumId): void;
   /** 메뉴를 열었을 때처럼 잠시 줄인다 */
   setMuted(muted: boolean): void;
+  /** 도슨트가 말하는 동안 음악만 줄인다(발소리·환경음은 그대로) */
+  setDucked(ducked: boolean): void;
   step(): void;
   door(): void;
 }
@@ -23,17 +25,22 @@ type Ctor = typeof AudioContext;
 
 /** 전체 출력 배율: 음량 설정이 같아도 소리 자체를 이만큼 줄여 낸다 */
 const OUTPUT_LEVEL = 0.9;
+/** 도슨트 해설 중 음악 배율 */
+const DUCK_LEVEL = 0.35;
 
 export function createAudio(): Audio {
   const Context: Ctor | undefined =
     typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: Ctor }).webkitAudioContext);
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
+  /** 음악만 지나는 줄기: 해설 중에 줄인다 */
+  let music: GainNode | null = null;
   let street: GainNode | null = null;
   let indoor: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let volume = 0.5;
   let muted = false;
+  let ducked = false;
   let place: Place = 'street';
   let museum: MuseumId | null = null;
   /** 지금 흐르는 음악: 전시관을 옮기면 이 줄기를 줄여 없애고 새 줄기를 만든다 */
@@ -50,6 +57,7 @@ export function createAudio(): Audio {
     ramp(master.gain, (muted ? volume * 0.25 : volume) * OUTPUT_LEVEL, 0.4);
     ramp(street.gain, place === 'street' ? 1 : 0, 1.2);
     ramp(indoor.gain, place === 'indoor' ? 1 : 0, 1.2);
+    if (music) ramp(music.gain, ducked ? DUCK_LEVEL : 1, 0.6);
   };
 
   /** 잡음을 걸러 계속 흐르는 소리 한 줄기를 만든다 */
@@ -144,12 +152,12 @@ export function createAudio(): Audio {
   };
 
   const startMusic = (id: MuseumId) => {
-    if (!context || !master) return;
+    if (!context || !music) return;
     const ctx = context;
     const score = SCORES[id];
     const out = ctx.createGain();
     out.gain.value = 0;
-    out.connect(master);
+    out.connect(music);
     // 울림: 되먹임이 있는 지연으로 넓은 방처럼 들리게 한다.
     const send = ctx.createGain();
     send.gain.value = score.echo.level;
@@ -250,6 +258,8 @@ export function createAudio(): Audio {
       indoor = ctx.createGain();
       indoor.gain.value = 0;
       indoor.connect(master);
+      music = ctx.createGain();
+      music.connect(master);
       // 거리: 먼 도시의 낮은 소음, 지나가는 바람, 나뭇잎
       bed(ctx, street, 'lowpass', 220, 0.4, 0.5, 0.25, 0.05);
       bed(ctx, street, 'bandpass', 620, 0.7, 0.16, 0.7, 0.083);
@@ -273,6 +283,10 @@ export function createAudio(): Audio {
     },
     setMuted(next) {
       muted = next;
+      apply();
+    },
+    setDucked(next) {
+      ducked = next;
       apply();
     },
     step() {

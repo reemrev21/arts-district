@@ -14,9 +14,10 @@ const make = () => {
   const onEnter = vi.fn();
   const onTravel = vi.fn();
   const onExit = vi.fn();
+  const onDocent = vi.fn();
   const counts = Object.fromEntries(MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
-  const hud = createHud({ theme: 'dark', onTheme, sound: true, onSound, onMenu, onMap, onGuide, onInteract, counts, onEnter, onTravel, onExit });
-  return { hud, onMenu, onMap, onGuide, onTheme, onSound, onInteract, onEnter, onTravel, onExit };
+  const hud = createHud({ theme: 'dark', onTheme, sound: true, onSound, onMenu, onMap, onGuide, onInteract, counts, onEnter, onTravel, onExit, onDocent });
+  return { hud, onDocent, onMenu, onMap, onGuide, onTheme, onSound, onInteract, onEnter, onTravel, onExit };
 };
 const text = (selector: string) => document.querySelector(selector)!.textContent;
 
@@ -192,5 +193,60 @@ describe('화면 모드', () => {
     const { hud } = make();
     hud.setTheme('light');
     expect(document.querySelector('.hud-theme')!.textContent).toBe('어둡게');
+  });
+});
+
+describe('도슨트 버튼', () => {
+  it('도슨트 버튼은 처음에 숨어 있고 setDocent 로 보이며 누르면 onDocent 를 부른다', () => {
+    const { hud, onDocent } = make();
+    const button = document.querySelector<HTMLButtonElement>('.hud-docent')!;
+    expect(button.hidden).toBe(true);
+    hud.setDocent('off');
+    expect(button.hidden).toBe(false);
+    expect(button.textContent).toContain('도슨트');
+    button.click();
+    expect(onDocent).toHaveBeenCalledTimes(1);
+    hud.setDocent('hidden');
+    expect(button.hidden).toBe(true);
+  });
+
+  it("setDocent('on') 이면 aria-pressed 가 true 다", () => {
+    const { hud } = make();
+    const button = document.querySelector<HTMLButtonElement>('.hud-docent')!;
+    hud.setDocent('off');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    hud.setDocent('on');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    hud.setDocent('paused');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.textContent).toContain('도슨트 이어서');
+  });
+
+  it('좁은 화면용 두 번째 버튼이 상태마다 상단 버튼과 같고, 누르면 onDocent 를 부른다', () => {
+    const { hud, onDocent } = make();
+    const top = document.querySelector<HTMLButtonElement>('.hud-docent')!;
+    const place = document.querySelector<HTMLButtonElement>('.hud-place-docent')!;
+    for (const state of ['hidden', 'off', 'on', 'paused'] as const) {
+      hud.setDocent(state);
+      expect(place.hidden).toBe(top.hidden);
+      expect(place.textContent).toBe(top.textContent);
+      expect(place.getAttribute('aria-pressed')).toBe(top.getAttribute('aria-pressed'));
+    }
+    hud.setDocent('off');
+    place.click();
+    expect(onDocent).toHaveBeenCalledTimes(1);
+  });
+
+  it('누른 뒤 초점을 내려놓아, 이어 누른 스페이스바가 버튼을 다시 누르지 않고 도슨트 멈춤으로 간다', () => {
+    const { hud, onDocent } = make();
+    hud.setDocent('off');
+    for (const selector of ['.hud-docent', '.hud-place-docent']) {
+      const button = document.querySelector<HTMLButtonElement>(selector)!;
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      button.click();
+      expect(document.activeElement).not.toBe(button);
+    }
+    expect(onDocent).toHaveBeenCalledTimes(2);
   });
 });

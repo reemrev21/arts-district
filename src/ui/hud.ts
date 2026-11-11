@@ -32,6 +32,8 @@ export interface Hud {
   setSound(on: boolean): void;
   /** 지금 장면이 어두운지: 글자 색을 장면에 맞춘다 (밝은 화면 모드에서도 어두운 전시관에서는 밝은 글자) */
   setTone(dark: boolean): void;
+  /** 도슨트 버튼: hidden 은 숨김, off 는 꺼짐, on 은 진행 중, paused 는 멈춤(이어서 보기) */
+  setDocent(state: 'hidden' | 'off' | 'on' | 'paused'): void;
   /** 장소를 옮길 때 화면을 덮는다. 다 덮이면(걷히면) 끝난다. */
   fade(covered: boolean, ms?: number): Promise<void>;
 }
@@ -54,6 +56,8 @@ export function createHud(options: {
   onMap: () => void;
   /** 전시 안내(층과 전시실 목록)를 바로 연다 */
   onGuide: () => void;
+  /** 도슨트를 시작하거나 멈춘 투어를 잇는다 */
+  onDocent?: () => void;
   /** 박물관별 유물 수 */
   counts: Record<MuseumId, number>;
   /** 안내 바에서 고른 박물관으로 바로 들어간다 */
@@ -84,7 +88,15 @@ export function createHud(options: {
   const placeStreet = el('button', 'hud-place-street', '거리로 나가기');
   placeStreet.addEventListener('click', options.onExit);
   placeStreet.hidden = true;
-  place.append(placeName, placeFloor, placeGuide, placeStreet);
+  // 좁은 화면에서는 바에 둘 자리가 없어 도슨트 버튼도 전시 안내 아래 이 칸에 둔다 (넓은 화면에서는 숨는다).
+  const placeDocent = el('button', 'hud-place-docent', '도슨트');
+  placeDocent.hidden = true;
+  // 누른 뒤 초점을 내려놓아 스페이스바(도슨트 멈춤)가 이 버튼을 다시 누르지 않게 한다(아래 상단 버튼도 같다).
+  placeDocent.addEventListener('click', () => {
+    options.onDocent?.();
+    placeDocent.blur();
+  });
+  place.append(placeName, placeFloor, placeGuide, placeDocent, placeStreet);
 
   let museum: MuseumDef | null | undefined;
 
@@ -146,6 +158,7 @@ export function createHud(options: {
     menu: svg('<path d="M3.5 6h13M3.5 10h13M3.5 14h13"/>'),
     sound: svg('<path d="M3 7.8h2.8L10 4.5v11l-4.2-3.3H3z"/><path d="M12.8 7.6a3.4 3.4 0 0 1 0 4.8M15 5.4a6.5 6.5 0 0 1 0 9.2"/>'),
     muted: svg('<path d="M3 7.8h2.8L10 4.5v11l-4.2-3.3H3z"/><path d="M13 7.8l4.4 4.4M17.4 7.8 13 12.2"/>'),
+    docent: svg('<path d="M4 9.5a6 6 0 0 1 12 0"/><rect x="3" y="9" width="3" height="5" rx="1"/><rect x="14" y="9" width="3" height="5" rx="1"/><path d="M15.5 14c0 2-1.8 3-4 3"/>'),
     guide: svg('<path d="M10 5.2C8.2 4 5.8 3.6 3 3.8v11.4c2.8-.2 5.2.2 7 1.4 1.8-1.2 4.2-1.6 7-1.4V3.8c-2.8-.2-5.2.2-7 1.4zM10 5.2v11.4"/>'),
   };
   // 전시 안내는 아이콘만으로는 알아보기 어려워 이름을 늘 적어 둔다.
@@ -157,6 +170,17 @@ export function createHud(options: {
   guide.append(guideTip);
   guide.setAttribute('aria-label', '전시 안내 열기');
   guide.addEventListener('click', options.onGuide);
+  // 도슨트: 전시 안내 옆에 같은 모양으로 두고, 도슨트를 쓸 수 있을 때만 보인다.
+  const docent = el('button', 'hud-docent');
+  docent.innerHTML = ICONS.docent; // 이 파일에 적어 둔 그림뿐이다.
+  const docentLabel = el('span', 'hud-docent-label', '도슨트');
+  docent.append(docentLabel);
+  docent.hidden = true;
+  docent.setAttribute('aria-pressed', 'false');
+  docent.addEventListener('click', () => {
+    options.onDocent?.();
+    docent.blur();
+  });
   const map = tool('hud-map', ICONS.map, '지도', 'M');
   map.button.addEventListener('click', options.onMap);
   let theme = options.theme;
@@ -180,7 +204,7 @@ export function createHud(options: {
   showSoundState();
   const menu = tool('hud-menu', ICONS.menu, '메뉴', 'Esc');
   menu.button.addEventListener('click', options.onMenu);
-  tools.append(guide, map.button, themeTool.button, soundTool.button, menu.button);
+  tools.append(guide, docent, map.button, themeTool.button, soundTool.button, menu.button);
   bar.append(street, nav, tools);
 
   const hint = el('p', 'hud-hint', '끌어서 둘러보고, 바닥을 눌러 걸어갑니다');
@@ -273,6 +297,16 @@ export function createHud(options: {
     setTheme(next) {
       theme = next;
       showTheme();
+    },
+    setDocent(state) {
+      docent.hidden = state === 'hidden';
+      docent.setAttribute('aria-pressed', String(state === 'on'));
+      const label = state === 'paused' ? '도슨트 이어서' : '도슨트';
+      docentLabel.textContent = label;
+      placeDocent.hidden = state === 'hidden';
+      placeDocent.textContent = label;
+      placeDocent.setAttribute('aria-pressed', String(state === 'on'));
+      docent.setAttribute('aria-label', label);
     },
     fade(covered, ms = 420) {
       cover.style.transitionDuration = `${ms}ms`;

@@ -7,9 +7,14 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import script from '../data/docent.ko.json';
 import { createAudio } from './audio/audio';
 import { catalog } from './data/catalog';
 import { MUSEUMS, assignArtifacts, museumById, museumOf, type MuseumDef, type MuseumId } from './data/museums';
+import { createDocent } from './docent/controller';
+import './docent/docent.css';
+import type { DocentScript } from './docent/script';
+import type { ModelBounds } from './docent/view';
 import { TAP_DISTANCE, createExhibits } from './exhibits/exhibits';
 import { createInspect } from './inspect/inspect';
 import { createControls } from './player/controls';
@@ -143,11 +148,14 @@ function run(renderer: THREE.WebGLRenderer) {
     saveTheme(next);
     applyTheme(next);
   };
+  /** 조작을 받아도 되는지: 옮기는 중이거나 메뉴·살펴보기·도슨트 처음 안내가 떠 있으면 막는다 */
+  const free = () => !busy && !menu.isOpen && !inspect.isOpen && !docent.inviteOpen;
   const inspect = createInspect(
     renderer,
     () => {
-      controls.enabled = !busy && !menu.isOpen;
+      controls.enabled = free();
       hud.setVisible(true);
+      docent.refresh();
     },
     changeTheme,
   );
@@ -166,6 +174,8 @@ function run(renderer: THREE.WebGLRenderer) {
   const applyVolume = () => {
     audio.setVolume(soundOn ? settings.volume : 0);
     hud.setSound(audible());
+    // 소리를 끄거나 음량을 0 으로 내리면 도슨트가 읽던 목소리도 멈춘다(그 문장 자막은 남은 시간만큼 둔다)
+    docent.soundChanged();
   };
   const changeSound = (on: boolean) => {
     soundOn = on;
@@ -201,6 +211,7 @@ function run(renderer: THREE.WebGLRenderer) {
   };
 
   const openMenu = (tab: MenuTab) => {
+    docent.touched();
     if (!entered || busy || inspect.isOpen) return;
     controls.enabled = false;
     audio.setMuted(true);
@@ -264,6 +275,7 @@ function run(renderer: THREE.WebGLRenderer) {
     onMenu: () => openMenu('map'),
     onMap: () => openMenu('map'),
     onGuide: () => openMenu('guide'),
+    onDocent: () => docent.press(),
     counts,
     onEnter: (id) => {
       mapNudge.used();
@@ -284,7 +296,7 @@ function run(renderer: THREE.WebGLRenderer) {
     onSettings: applySettings,
     onClose: () => {
       audio.setMuted(false);
-      controls.enabled = !busy && !inspect.isOpen;
+      controls.enabled = free();
     },
     onTravel: (id) => {
       menu.close();
@@ -309,6 +321,74 @@ function run(renderer: THREE.WebGLRenderer) {
       void exitMuseum();
     },
   });
+
+  // 도슨트: 투어 로직은 src/docent 에 있고, 여기서는 이동·전환·살펴보기·소리와 잇기만 한다.
+  /** 도슨트가 말하는 동안 "○○ 살펴보기" 안내와 조작 도움말을 숨긴다 */
+  let quiet = false;
+  const look = new THREE.Euler(0, 0, 0, 'YXZ');
+  const modelBox = new THREE.Box3();
+  /** 불러온 유물 모델의 실제 경계(월드 좌표). 아직 없으면 null */
+  const modelBounds = (id: string): ModelBounds | null => {
+    const object = exhibits.getObject(id);
+    if (!object || modelBox.setFromObject(object).isEmpty()) return null;
+    const center = modelBox.getCenter(new THREE.Vector3()).toArray();
+    return { center, size: modelBox.getSize(new THREE.Vector3()).toArray() };
+  };
+  const docent = createDocent(
+    {
+      museum: () => inside?.museum.id ?? null,
+      roomId: () => room?.id ?? null,
+      busy: () => busy,
+      slotOf: (id) => exhibits.slotOf(id),
+      slots: () => inside?.plan.slots ?? [],
+      roomRect: (id) => inside?.plan.rooms.find((one) => one.id === id)?.rect ?? null,
+      colliders: () => inside?.plan.colliders ?? [],
+      bounds: modelBounds,
+      info: (id) => catalog.find((one) => one.id === id) ?? null,
+      camera: () => ({ fov: camera.fov, aspect: camera.aspect }),
+      position: () => controls.position.clone(),
+      yaw: () => controls.yaw,
+      pitch: () => look.setFromQuaternion(camera.quaternion, 'YXZ').x,
+      walkTo: (x, z) => controls.walkTo(x, z),
+      walking: () => controls.walkTarget !== null,
+      place: (x, y, z, yaw, pitch) => controls.place(x, y, z, yaw, pitch),
+      jump: (spot) =>
+        transit(() => {
+          controls.place(spot.x, spot.y, spot.z, spot.yaw, spot.pitch);
+          if (inside) floor = floorAt(inside.plan, spot.y);
+        }, 320),
+      tween: (seconds, step) => {
+        let stopped = false;
+        const guarded = (k: number) => !stopped && step(k);
+        const done = tween(seconds, guarded);
+        // 멈추면 다음 프레임에 목록에서 빠지고 done 도 끝난다(step 은 더 부르지 않는다)
+        const stop = () => {
+          stopped = true;
+          const one = tweens.find((each) => each.step === guarded);
+          if (one) one.time = one.duration;
+        };
+        return { done, stop };
+      },
+      openInspect: (id) => openInspect(id),
+      inspecting: () => inspect.isOpen,
+      duck: (on) => audio.setDucked(on),
+      audible: () => audible(),
+      volume: () => settings.volume,
+      reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+      setButton: (state) => hud.setDocent(state),
+      setQuiet: (on) => {
+        quiet = on;
+        if (!on) return;
+        hud.setHint(false);
+        hud.setPrompt(null);
+      },
+      inviteClosed: () => (controls.enabled = free()),
+    },
+    script as DocentScript,
+  );
+  document.body.append(docent.root);
+  /** 확인·촬영용 주소로 들어왔으면 처음 안내를 띄우지 않는다 */
+  const invite = !['debug', 'shot', 'museum', 'floor', 'open', 'fps'].some((key) => params.has(key));
 
   const start = createStart({
     counts,
@@ -387,7 +467,7 @@ function run(renderer: THREE.WebGLRenderer) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await hud.fade(false, ms);
     busy = false;
-    controls.enabled = !menu.isOpen && !inspect.isOpen;
+    controls.enabled = free();
   };
 
   const unloadInterior = () => {
@@ -440,6 +520,7 @@ function run(renderer: THREE.WebGLRenderer) {
   async function enterMuseum(id: MuseumId, walk: boolean) {
     const museum = museumById(id);
     if (!museum || busy || inside?.museum.id === id) return;
+    docent.left();
     // 실내로 바뀐 뒤에는 걸어 들어가는 움직임이 더 끼어들지 않게 한다.
     let arrived = false;
     if (walk && !inside) {
@@ -477,10 +558,13 @@ function run(renderer: THREE.WebGLRenderer) {
     const first = roomAt(inside!.plan, controls.position.x, controls.position.z, controls.position.y);
     hud.showRoom(`${museum.no} ${museum.name}`, `${museum.title} · ${museum.theme}`);
     room = first;
+    docent.entered({ invite });
+    controls.enabled = free();
   }
 
   async function exitMuseum() {
     if (!inside || busy) return;
+    docent.left();
     const id = inside.museum.id;
     audio.door();
     await transit(() => {
@@ -493,6 +577,7 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 지도에서 고른 박물관 앞으로 간다 */
   async function travel(id: MuseumId) {
     if (busy) return;
+    docent.left();
     await transit(() => showStreet(id, true));
   }
 
@@ -506,6 +591,7 @@ function run(renderer: THREE.WebGLRenderer) {
   }
 
   async function goToFloor(index: number) {
+    docent.touched();
     if (!inside || busy) return;
     const stop = inside.plan.stops.find((one) => one.floor === index);
     if (!stop) return;
@@ -517,6 +603,7 @@ function run(renderer: THREE.WebGLRenderer) {
 
   /** 전시실 문 안쪽에 선다 */
   async function goToRoom(roomId: string) {
+    docent.touched();
     if (!inside || busy) return;
     const { plan } = inside;
     const goal = plan.rooms.find((one) => one.id === roomId);
@@ -542,6 +629,7 @@ function run(renderer: THREE.WebGLRenderer) {
 
   /** 층 미니맵에서 고른 자리로 간다. 설 수 없는 자리(진열대 위 등)면 그 전시실 문 안쪽에 선다. */
   async function goToSpot(x: number, z: number, roomId: string) {
+    docent.touched();
     if (!inside || busy || !entered || !controls.enabled) return;
     const level = floor * FLOOR_H;
     const spot = standAt(inside.plan.walkable, x, z, level);
@@ -576,6 +664,7 @@ function run(renderer: THREE.WebGLRenderer) {
   };
 
   const openInspect = (id: string) => {
+    docent.touched();
     const info = catalog.find((one) => one.id === id);
     if (!info) return;
     controls.enabled = false;
@@ -583,6 +672,7 @@ function run(renderer: THREE.WebGLRenderer) {
     hud.setHint(false);
     clearPointing();
     inspect.open(info, exhibits.getObject(id));
+    docent.refresh();
   };
 
   const use = (thing: Interactable) => {
@@ -590,6 +680,7 @@ function run(renderer: THREE.WebGLRenderer) {
     if (thing.kind === 'enter' && thing.museum) void enterMuseum(thing.museum as MuseumId, true);
     else if (thing.kind === 'exit') void exitMuseum();
     else if (thing.kind === 'bench' && thing.seat) {
+      docent.touched();
       controls.sit(thing.seat);
       marker.visible = false;
     } else if (thing.kind === 'elevator') openMenu('guide');
@@ -637,8 +728,11 @@ function run(renderer: THREE.WebGLRenderer) {
     }
   };
 
+  controls.onUserInput(() => docent.touched());
   controls.onTap((point) => {
     if (inspect.isOpen || busy) return;
+    // 걷기·앉기 목표를 정하기 전에 도슨트가 시킨 걷기를 먼저 지우게 한다.
+    docent.touched();
     const { info, wall } = lookAt(point);
     if (info) {
       openInspect(info.id);
@@ -669,6 +763,12 @@ function run(renderer: THREE.WebGLRenderer) {
 
   window.addEventListener('keydown', (event) => {
     if (!entered || inspect.isOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    // 도슨트 처음 안내가 떠 있는 동안은 단축키를 받지 않는다(Esc 는 안내가 먼저 받아 닫는다).
+    if (docent.inviteOpen) return;
+    if (!menu.isOpen && docent.key(event.code, event.target)) {
+      event.preventDefault();
+      return;
+    }
     if (event.code === 'Escape') {
       event.preventDefault();
       if (menu.isOpen) menu.close();
@@ -700,6 +800,9 @@ function run(renderer: THREE.WebGLRenderer) {
     if (index === null) return;
     event.preventDefault();
     void goToFloor(index);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) docent.touched();
   });
 
   // ── 시작 ────────────────────────────────────────────────────────────────────
@@ -733,6 +836,7 @@ function run(renderer: THREE.WebGLRenderer) {
         floor = floorAt(inside!.plan, slot.position[1]);
       }
       showPlace();
+      docent.entered({ invite: false });
     }
     if (shot) {
       const [x = 0, y = 0, z = 0, yaw = 0, pitch = 0] = shot.split(',').map(Number);
@@ -755,6 +859,15 @@ function run(renderer: THREE.WebGLRenderer) {
         menu: openMenu,
         interact,
         place: (x: number, y: number, z: number, yaw = 0, pitch = 0) => controls.place(x, y, z, yaw, pitch),
+        docent: {
+          start: () => docent.start(),
+          press: () => docent.press(),
+          next: () => docent.next(),
+          prev: () => docent.prev(),
+          end: () => docent.end(),
+          state: () => docent.state,
+          bounds: modelBounds,
+        },
         state: () => ({
           museum: inside?.museum.id ?? null,
           floor,
@@ -878,7 +991,8 @@ function run(renderer: THREE.WebGLRenderer) {
         canvas.classList.toggle('is-pointing', Boolean(info));
       }
       updateAction(targetId);
-      exhibits.highlight(action?.kind === 'exhibit' ? action.id : null);
+      if (quiet) hud.setPrompt(null);
+      exhibits.highlight(!quiet && action?.kind === 'exhibit' ? action.id : null);
     }
 
     if (pendingOpen && exhibits.getObject(pendingOpen)) {
