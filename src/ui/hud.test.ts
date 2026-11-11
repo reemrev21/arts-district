@@ -33,7 +33,7 @@ describe('현재 위치', () => {
   it('박물관 안에서는 박물관 이름과 지금 층의 주제를 보인다', () => {
     const { hud } = make();
     hud.setPlace(natura, 1);
-    expect(text('.hud-place-name')).toBe('02 NATURA');
+    expect(text('.hud-place-name')).toBe('04 NATURA');
     expect(text('.hud-place-floor')).toBe(`2F · ${natura.floors[1].title}`);
   });
 });
@@ -79,16 +79,16 @@ describe('박물관 바로가기', () => {
   it('다섯 박물관을 번호·이름과 함께 싣고, 안내에 주제와 유물 수·층 수를 적는다', () => {
     make();
     expect(cells()).toHaveLength(5);
-    expect(cells()[1].querySelector('.hud-nav-button')!.textContent).toBe('02NATURA');
-    expect(cells()[1].querySelector('.hud-nav-card-theme')!.textContent).toBe(natura.theme);
-    expect(cells()[1].querySelector('.hud-nav-card-meta')!.textContent).toBe(`유물 2점 · ${natura.floors.length}개 층`);
+    expect(cells()[3].querySelector('.hud-nav-button')!.textContent).toBe('04NATURA');
+    expect(cells()[3].querySelector('.hud-nav-card-theme')!.textContent).toBe(natura.theme);
+    expect(cells()[3].querySelector('.hud-nav-card-meta')!.textContent).toBe(`유물 4점 · ${natura.floors.length}개 층`);
   });
 
   it('박물관을 누르면 그곳으로 바로 들어가고, 문 앞으로 가기도 고를 수 있다', () => {
     const { hud, onEnter, onTravel } = make();
     hud.setPlace(null);
-    cells()[4].querySelector<HTMLButtonElement>('.hud-nav-button')!.click();
-    cells()[0].querySelector<HTMLButtonElement>('.hud-nav-door')!.click();
+    cells()[0].querySelector<HTMLButtonElement>('.hud-nav-button')!.click();
+    cells()[4].querySelector<HTMLButtonElement>('.hud-nav-door')!.click();
     expect(onEnter).toHaveBeenCalledExactlyOnceWith('heritage');
     expect(onTravel).toHaveBeenCalledExactlyOnceWith('cosmos');
   });
@@ -96,9 +96,9 @@ describe('박물관 바로가기', () => {
   it('지금 있는 박물관 하나만 강조하고, 누르면 다시 들어가는 대신 전시 안내를 연다', () => {
     const { hud, onEnter, onMenu } = make();
     hud.setPlace(natura, 0);
-    expect(cells().filter((cell) => cell.classList.contains('is-current'))).toEqual([cells()[1]]);
-    expect(cells()[1].querySelector<HTMLElement>('.hud-nav-enter')!.hidden).toBe(true);
-    cells()[1].querySelector<HTMLButtonElement>('.hud-nav-button')!.click();
+    expect(cells().filter((cell) => cell.classList.contains('is-current'))).toEqual([cells()[3]]);
+    expect(cells()[3].querySelector<HTMLElement>('.hud-nav-enter')!.hidden).toBe(true);
+    cells()[3].querySelector<HTMLButtonElement>('.hud-nav-button')!.click();
     expect(onEnter).not.toHaveBeenCalled();
     expect(onMenu).toHaveBeenCalledOnce();
     hud.setPlace(null);
@@ -129,9 +129,9 @@ describe('걷는 화면', () => {
     const { hud, onInteract } = make();
     const prompt = document.querySelector<HTMLButtonElement>('.hud-prompt')!;
     expect(prompt.hidden).toBe(true);
-    hud.setPrompt('02 NATURA · 자연사관 들어가기');
+    hud.setPrompt('04 NATURA · 자연사관 들어가기');
     expect(prompt.hidden).toBe(false);
-    expect(prompt.textContent).toBe('E02 NATURA · 자연사관 들어가기');
+    expect(prompt.textContent).toBe('E04 NATURA · 자연사관 들어가기');
     prompt.click();
     expect(onInteract).toHaveBeenCalledOnce();
     hud.setPrompt(null);

@@ -6,11 +6,11 @@
 
 | 박물관 | 전시 | 건물 | 출처 |
 | --- | --- | --- | --- |
-| 01 COSMOS | 우주·과학 | 곡선형 건물, 어두운 실내와 푸른 간접조명 | Smithsonian Open Access (CC0) |
-| 02 NATURA | 자연사 | 석재와 목재, 옥상 정원이 있는 단 구조 | Smithsonian Open Access (CC0) |
-| 03 ATELIER | 세계의 예술 | 흰 벽의 미니멀한 미술관 | Smithsonian Open Access (CC0) |
-| 04 ARCHIVE | 미국의 역사 | 석재와 기둥의 현대적 고전주의 | Smithsonian Open Access (CC0) |
-| 05 HERITAGE | 한국 국가유산 | 한옥을 현대적으로 풀어낸 건물과 안마당 | 국가유산청 공공데이터 (공공누리 제1유형) |
+| 01 HERITAGE | 한국 국가유산 | 한옥을 현대적으로 풀어낸 건물과 안마당 | 국가유산청 공공데이터 (공공누리 제1유형) |
+| 02 ATELIER | 세계의 예술 | 흰 벽의 미니멀한 미술관 | Smithsonian Open Access (CC0) |
+| 03 ARCHIVE | 미국의 역사 | 석재와 기둥의 현대적 고전주의 | Smithsonian Open Access (CC0) |
+| 04 NATURA | 자연사 | 석재와 목재, 옥상 정원이 있는 단 구조 | Smithsonian Open Access (CC0) |
+| 05 COSMOS | 우주·과학 | 곡선형 건물, 어두운 실내와 푸른 간접조명 | Smithsonian Open Access (CC0) |
 
 박물관 이름은 이 가상 지구를 위해 지은 것으로 실제 기관과 관계가 없습니다. 거리와 건물, 바닥·벽의 질감, 상징 무늬, 환경음은 모두 코드로 직접 만들며 외부 이미지·음원·건축 모델을 쓰지 않습니다.
 

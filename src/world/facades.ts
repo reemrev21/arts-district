@@ -88,7 +88,7 @@ const roundedSlab = (width: number, depth: number, radius: number, height: numbe
 };
 
 const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
-  // 01 COSMOS — 콘크리트 원통에 유리 띠와 금속 날개, 얕은 돔
+  // 05 COSMOS — 콘크리트 원통에 유리 띠와 금속 날개, 얕은 돔
   cosmos(c) {
     const { b, top, mats } = c;
     const concrete = mat('concrete', 0xa9aeb4, { roughness: 0.85 });
@@ -122,7 +122,7 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     sign(
       c,
       [
-        { text: '01', size: 0.34, weight: 500, tracking: 0.2, color: '#7fc4ff', gap: 0.05 },
+        { text: '05', size: 0.34, weight: 500, tracking: 0.2, color: '#7fc4ff', gap: 0.05 },
         { text: 'COSMOS', size: 0.86, weight: 700, tracking: 0.22, gap: 0.04 },
         { text: '우주와 과학', size: 0.26, weight: 400, tracking: 0.3, opacity: 0.8 },
       ],
@@ -136,7 +136,7 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     return entrance(c, 4.4, 3.7, -0.4, metal, mat(null, 0x7f95a8, { roughness: 0.1, metalness: 0.5, opacity: 0.45 }), metal);
   },
 
-  // 02 NATURA — 모서리가 둥근 단이 층층이 물러나고, 단마다 옥상 정원과 나무 살이 있다
+  // 04 NATURA — 모서리가 둥근 단이 층층이 물러나고, 단마다 옥상 정원과 나무 살이 있다
   natura(c) {
     const { b, top } = c;
     const stone = mat('stone', 0xcdbf9f, { roughness: 0.95 });
@@ -174,7 +174,7 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     sign(
       c,
       [
-        { text: '02   NATURA', size: 0.52, weight: 700, tracking: 0.22, font: 'serif', gap: 0.05 },
+        { text: '04   NATURA', size: 0.52, weight: 700, tracking: 0.22, font: 'serif', gap: 0.05 },
         { text: '자연사', size: 0.2, weight: 400, tracking: 0.5, opacity: 0.85 },
       ],
       7.4,
@@ -187,7 +187,7 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     return entrance(c, 4, 3.5, -0.98, woodDark, mat(null, 0x9fb0a4, { roughness: 0.1, metalness: 0.3, opacity: 0.4 }), woodDark);
   },
 
-  // 03 ATELIER — 흰 상자 위로 내민 덩어리와 탑, 큰 정사각 창
+  // 02 ATELIER — 흰 상자 위로 내민 덩어리와 탑, 큰 정사각 창
   atelier(c) {
     const { b, top, mats } = c;
     const white = mat('plaster', 0xf2f0ea, { roughness: 0.95, bump: 0.25 });
@@ -215,7 +215,7 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     sign(
       c,
       [
-        { text: '03', size: 0.3, weight: 500, tracking: 0.2, gap: 0.08, opacity: 0.6 },
+        { text: '02', size: 0.3, weight: 500, tracking: 0.2, gap: 0.08, opacity: 0.6 },
         { text: 'ATELIER', size: 0.74, weight: 700, tracking: 0.16, gap: 0.06 },
         { text: '세계의 예술', size: 0.24, weight: 400, tracking: 0.25, opacity: 0.75 },
       ],
@@ -230,7 +230,7 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     return entrance(c, 4.4, 3.8, 0, dark, mat(null, 0xa9b6c0, { roughness: 0.08, metalness: 0.4, opacity: 0.4 }), dark);
   },
 
-  // 04 ARCHIVE — 높은 기단 위의 열주와 엔타블러처, 벽기둥이 늘어선 석조 건물
+  // 03 ARCHIVE — 높은 기단 위의 열주와 엔타블러처, 벽기둥이 늘어선 석조 건물
   archive(c) {
     const { b, top, mats } = c;
     const stone = mat('stone', 0xd2ccbd, { roughness: 0.9 });
@@ -262,11 +262,11 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
       b.box(mats.lamp, sx + 0.04, top + 2.7, 0.62, sx + 0.26, top + 3.4, 0.64);
     }
     sign(c, [{ text: 'ARCHIVE', size: 0.95, weight: 600, tracking: 0.55, font: 'serif' }], 22, 1.5, 0.3, top + 11.58, 5.53, '#3b362c');
-    sign(c, [{ text: '04  ·  미국의 역사', size: 0.26, weight: 500, tracking: 0.3, font: 'serif' }], 5.6, 0.5, 0, top + 5.45, 0.37, '#3b362c');
+    sign(c, [{ text: '03  ·  미국의 역사', size: 0.26, weight: 500, tracking: 0.3, font: 'serif' }], 5.6, 0.5, 0, top + 5.45, 0.37, '#3b362c');
     return entrance(c, 3.4, 4.9, 0.3, bronze, bronze, mat('metal', 0xb89b62, { roughness: 0.3, metalness: 0.9, bump: 0.1 }));
   },
 
-  // 05 HERITAGE — 돌 기단, 나무 기둥과 창살, 끝이 살짝 들린 기와지붕
+  // 01 HERITAGE — 돌 기단, 나무 기둥과 창살, 끝이 살짝 들린 기와지붕
   heritage(c) {
     const { b, top, mats } = c;
     const granite = mat('stone', 0xb9b3a6, { roughness: 0.95 });
@@ -323,7 +323,7 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
       c,
       [
         { text: 'HERITAGE', size: 0.62, weight: 600, tracking: 0.3, font: 'serif', gap: 0.06 },
-        { text: '05  ·  한국 국가유산', size: 0.22, weight: 400, tracking: 0.3, font: 'serif', opacity: 0.85 },
+        { text: '01  ·  한국 국가유산', size: 0.22, weight: 400, tracking: 0.3, font: 'serif', opacity: 0.85 },
       ],
       5.6,
       1.5,

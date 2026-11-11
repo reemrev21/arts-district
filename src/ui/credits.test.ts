@@ -57,7 +57,7 @@ describe('renderCredits', () => {
   it('박물관 순서대로 묶고 박물관마다 건수를 적는다', () => {
     const el = renderCredits([item({}), khs]);
     const heads = [...el.querySelectorAll('.credits-museum h3')].map((one) => one.textContent);
-    expect(heads).toEqual(['01 COSMOS 우주·과학관 (1건)', '05 HERITAGE 한국 국가유산관 (1건)']);
+    expect(heads).toEqual(['01 HERITAGE 한국 국가유산관 (1건)', '05 COSMOS 우주·과학관 (1건)']);
   });
 
   it('원본 링크는 http(s) 주소일 때만 건다', () => {

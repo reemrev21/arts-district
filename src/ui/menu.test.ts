@@ -63,14 +63,14 @@ describe('지도', () => {
     make();
     const rows = [...document.querySelectorAll('.menu-museums li')];
     expect(rows).toHaveLength(5);
-    expect(rows[0].textContent).toContain('COSMOS');
+    expect(rows[0].textContent).toContain('HERITAGE');
     expect(rows[0].textContent).toContain(`${MUSEUMS[0].theme} · 1점`);
     expect(document.querySelectorAll('.chart-site')).toHaveLength(5);
   });
 
   it('문 앞으로 가기와 입장이 그 박물관으로 불린다', () => {
     const { onTravel, onEnter } = make();
-    const row = document.querySelectorAll('.menu-museums li')[4];
+    const row = document.querySelectorAll('.menu-museums li')[0];
     const [go, enter] = [...row.querySelectorAll('button')];
     go.click();
     enter.click();
