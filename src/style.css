@@ -251,6 +251,16 @@ select option { background: var(--ink-2); color: var(--paper); }
   position: absolute; left: 50%; top: 18vh; transform: translateX(-50%); width: max-content; max-width: 86vw;
   pointer-events: none; text-align: center; font-size: 0.9rem; color: var(--paper);
 }
+/* 소리 안내: 거리에 처음 들어섰을 때 조작 안내 아래에 잠깐 떴다 사라진다 */
+.hud-sound {
+  position: absolute; left: 50%; top: calc(18vh + 2.4rem); transform: translate(-50%, 6px); display: flex; align-items: center; gap: 0.55rem;
+  width: max-content; max-width: 86vw; padding: 0.45rem 1rem 0.45rem 0.8rem; pointer-events: none; font-size: 0.82rem; letter-spacing: 0.04em;
+  color: var(--paper); text-shadow: none; background: rgba(var(--ink-rgb), 0.62); border: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  opacity: 0; visibility: hidden; transition: opacity 700ms, transform 700ms, visibility 0s 700ms;
+}
+.hud-sound.is-shown { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 600ms, 600ms, 0s; }
+.hud-sound svg { flex: none; }
 .hud-room {
   position: absolute; left: 50%; top: 11vh; transform: translate(-50%, 8px); width: max-content; max-width: 86vw;
   pointer-events: none; text-align: center; opacity: 0; transition: opacity 700ms, transform 700ms;

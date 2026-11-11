@@ -23,6 +23,8 @@ export interface Hud {
   showRoom(title: string, subtitle?: string): void;
   /** 처음 들어왔을 때의 조작 안내 */
   setHint(visible: boolean): void;
+  /** 거리에 처음 들어섰을 때, 소리와 함께 감상하라고 잠깐 권한다 */
+  showSound(): void;
   setFps(text: string): void;
   /** 지금 화면 모드 (버튼에는 바꿀 모드 이름이 보인다) */
   setTheme(theme: Theme): void;
@@ -137,6 +139,7 @@ export function createHud(options: {
   const ICONS = {
     map: svg('<path d="M2.5 5.2 7.5 3l5 2.2 5-2.2v11.8l-5 2.2-5-2.2-5 2.2z"/><path d="M7.5 3v11.8M12.5 5.2V17"/>'),
     menu: svg('<path d="M3.5 6h13M3.5 10h13M3.5 14h13"/>'),
+    sound: svg('<path d="M3 7.8h2.8L10 4.5v11l-4.2-3.3H3z"/><path d="M12.8 7.6a3.4 3.4 0 0 1 0 4.8M15 5.4a6.5 6.5 0 0 1 0 9.2"/>'),
     guide: svg('<path d="M10 5.2C8.2 4 5.8 3.6 3 3.8v11.4c2.8-.2 5.2.2 7 1.4 1.8-1.2 4.2-1.6 7-1.4V3.8c-2.8-.2-5.2.2-7 1.4zM10 5.2v11.4"/>'),
   };
   // 전시 안내는 아이콘만으로는 알아보기 어려워 이름을 늘 적어 둔다.
@@ -167,6 +170,10 @@ export function createHud(options: {
 
   const hint = el('p', 'hud-hint', '끌어서 둘러보고, 바닥을 눌러 걸어갑니다');
   hint.hidden = true;
+  const sound = el('p', 'hud-sound');
+  sound.setAttribute('role', 'status');
+  sound.innerHTML = ICONS.sound;
+  sound.append(el('span', '', '소리와 함께 감상해 보세요. 전시관마다 다른 음악이 흐릅니다'));
   const room = el('div', 'hud-room');
   room.setAttribute('aria-live', 'polite');
   const roomTitle = el('p', 'hud-room-title');
@@ -183,7 +190,7 @@ export function createHud(options: {
   prompt.addEventListener('click', options.onInteract);
   const fps = el('p', 'hud-fps');
   fps.hidden = true;
-  root.append(place, bar, hint, room, target, prompt, fps);
+  root.append(place, bar, hint, sound, room, target, prompt, fps);
   if (options.minimap) root.append(options.minimap);
   if (options.floorMap) root.append(options.floorMap);
 
@@ -232,6 +239,10 @@ export function createHud(options: {
     },
     setHint(visible) {
       hint.hidden = !visible;
+    },
+    showSound() {
+      sound.classList.add('is-shown');
+      window.setTimeout(() => sound.classList.remove('is-shown'), 7000);
     },
     setTone(dark) {
       root.dataset.tone = dark ? 'dark' : 'light';

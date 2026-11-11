@@ -1,5 +1,9 @@
 // 은은한 환경음. 음원 파일 없이 Web Audio 로 직접 만든다:
 // 거리는 먼 도시의 낮은 소음과 바람, 실내는 조용한 공간의 울림, 그리고 발소리와 문소리.
+// 전시관 안에서는 그 위에 전시관마다 다른 음악(music.ts 의 악보)을 얹는다.
+import type { MuseumId } from '../data/museums';
+import { SCORES, degreeHz, nextDegree, type Score } from './music';
+
 export type Place = 'street' | 'indoor';
 
 export interface Audio {
@@ -7,7 +11,8 @@ export interface Audio {
   start(): void;
   /** 0–1 */
   setVolume(volume: number): void;
-  setPlace(place: Place): void;
+  /** museum 을 주면 그 전시관의 음악이 흐른다. 거리에서는 음악 없이 거리 소리만 난다 */
+  setPlace(place: Place, museum?: MuseumId): void;
   /** 메뉴를 열었을 때처럼 잠시 줄인다 */
   setMuted(muted: boolean): void;
   step(): void;
@@ -27,6 +32,10 @@ export function createAudio(): Audio {
   let volume = 0.5;
   let muted = false;
   let place: Place = 'street';
+  let museum: MuseumId | null = null;
+  /** 지금 흐르는 음악: 전시관을 옮기면 이 줄기를 줄여 없애고 새 줄기를 만든다 */
+  let playing: { id: MuseumId; score: Score; out: GainNode; send: GainNode; next: number; beat: number; chord: number; degree: number } | null = null;
+  let timer = 0;
 
   const ramp = (param: AudioParam, value: number, seconds: number) => {
     if (!context) return;
@@ -61,6 +70,134 @@ export function createAudio(): Audio {
     source.connect(filter).connect(gain).connect(out);
     source.start();
     lfo.start();
+  };
+
+  /** 길게 깔리는 화음 한 음: 살짝 어긋난 두 소리를 천천히 키웠다 줄인다 */
+  const padTone = (ctx: AudioContext, score: Score, out: AudioNode, hz: number, at: number, seconds: number) => {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = score.pad.cutoff;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(score.pad.level, at + seconds * 0.45);
+    gain.gain.linearRampToValueAtTime(score.pad.level * 0.8, at + seconds);
+    gain.gain.linearRampToValueAtTime(0, at + seconds * 1.4);
+    filter.connect(gain).connect(out);
+    for (const cents of [-6, 6]) {
+      const osc = ctx.createOscillator();
+      osc.type = score.pad.wave;
+      osc.frequency.value = hz;
+      osc.detune.value = cents;
+      osc.connect(filter);
+      osc.start(at);
+      osc.stop(at + seconds * 1.4 + 0.1);
+    }
+  };
+
+  /** 가락의 한 음: 빠르게 울리고 길게 사라진다. 울림(send)으로도 조금 보낸다 */
+  const note = (ctx: AudioContext, score: Score, out: AudioNode, send: AudioNode, hz: number, at: number) => {
+    const { wave, attack, decay, level, vibrato, shimmer } = score.voice;
+    const end = at + attack + decay;
+    const gain = ctx.createGain();
+    // 높은 음일수록 조금 작게, 그리고 음마다 세기를 조금씩 달리한다.
+    const peak = level * Math.min(1, Math.sqrt(440 / hz)) * (0.7 + Math.random() * 0.3);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(peak, at + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    gain.connect(out);
+    gain.connect(send);
+    const partials: [number, number][] = shimmer ? [[1, 1], [2, shimmer]] : [[1, 1]];
+    for (const [ratio, amount] of partials) {
+      const osc = ctx.createOscillator();
+      osc.type = ratio === 1 ? wave : 'sine';
+      osc.frequency.value = hz * ratio;
+      const amp = ctx.createGain();
+      amp.gain.value = amount;
+      osc.connect(amp).connect(gain);
+      if (vibrato) {
+        // 소리가 난 조금 뒤부터 떨린다.
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 5.2;
+        const depth = ctx.createGain();
+        depth.gain.setValueAtTime(0, at);
+        depth.gain.linearRampToValueAtTime(vibrato, at + attack + 0.35);
+        lfo.connect(depth).connect(osc.detune);
+        lfo.start(at);
+        lfo.stop(end + 0.05);
+      }
+      osc.start(at);
+      osc.stop(end + 0.05);
+    }
+  };
+
+  const stopMusic = () => {
+    if (!context || !playing) return;
+    const { out, send } = playing;
+    playing = null;
+    ramp(out.gain, 0, 1.6);
+    ramp(send.gain, 0, 1.6);
+    // 남은 울림이 사라진 뒤에 끊는다.
+    window.setTimeout(() => out.disconnect(), 6000);
+  };
+
+  const startMusic = (id: MuseumId) => {
+    if (!context || !master) return;
+    const ctx = context;
+    const score = SCORES[id];
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    out.connect(master);
+    // 울림: 되먹임이 있는 지연으로 넓은 방처럼 들리게 한다.
+    const send = ctx.createGain();
+    send.gain.value = score.echo.level;
+    const delay = ctx.createDelay(2);
+    delay.delayTime.value = score.echo.time;
+    const feedback = ctx.createGain();
+    feedback.gain.value = score.echo.feedback;
+    const damp = ctx.createBiquadFilter();
+    damp.type = 'lowpass';
+    damp.frequency.value = 2400;
+    send.connect(delay).connect(damp).connect(feedback).connect(delay);
+    damp.connect(out);
+    ramp(out.gain, 1, 3);
+    const { low, high } = score.voice;
+    // 문이 닫히는 소리가 지나간 뒤에 시작한다.
+    playing = { id, score, out, send, next: ctx.currentTime + 1, beat: 0, chord: 0, degree: Math.round((low + high) / 2) };
+  };
+
+  /** 조금 앞의 박까지 미리 예약한다 (타이머는 정확하지 않으므로 시각은 오디오 시계로 잡는다) */
+  const schedule = () => {
+    if (!context || !playing || context.state !== 'running') return;
+    const ctx = context;
+    const now = ctx.currentTime;
+    const one = playing;
+    const { score } = one;
+    // 탭이 가려져 타이머가 밀렸으면 지나간 박은 건너뛴다.
+    if (one.next < now) one.next = now + 0.05;
+    while (one.next < now + 0.5) {
+      if (one.beat % score.pad.steps === 0) {
+        const chord = score.pad.chords[one.chord % score.pad.chords.length]!;
+        for (const degree of chord) padTone(ctx, score, one.out, degreeHz(score, degree), one.next, score.pad.steps * score.step);
+        one.chord++;
+      }
+      if (Math.random() < score.voice.density) {
+        one.degree = nextDegree(one.degree, score.voice.low, score.voice.high);
+        // 박에 딱 맞지 않게 조금 늦춰 사람이 치는 것처럼 들리게 한다.
+        note(ctx, score, one.out, one.send, degreeHz(score, one.degree), one.next + Math.random() * 0.04);
+      }
+      one.beat++;
+      one.next += score.step;
+    }
+  };
+
+  /** 있는 곳에 맞는 음악이 흐르게 한다 */
+  const syncMusic = () => {
+    if (!context) return;
+    const want = place === 'indoor' ? museum : null;
+    if (playing?.id === want) return;
+    if (playing) stopMusic();
+    if (want) startMusic(want);
+    if (!timer) timer = window.setInterval(schedule, 120);
   };
 
   const burst = (frequency: number, q: number, level: number, attack: number, decay: number, type: BiquadFilterType = 'bandpass') => {
@@ -118,15 +255,18 @@ export function createAudio(): Audio {
       bed(ctx, indoor, 'lowpass', 140, 0.5, 0.36, 0.15, 0.04);
       bed(ctx, indoor, 'bandpass', 420, 1.4, 0.035, 0.4, 0.07);
       apply();
+      syncMusic();
       void ctx.resume();
     },
     setVolume(next) {
       volume = Math.min(1, Math.max(0, next));
       apply();
     },
-    setPlace(next) {
+    setPlace(next, nextMuseum) {
       place = next;
+      museum = nextMuseum ?? null;
       apply();
+      syncMusic();
     },
     setMuted(next) {
       muted = next;

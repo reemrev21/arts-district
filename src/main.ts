@@ -279,6 +279,8 @@ function run(renderer: THREE.WebGLRenderer) {
       start.hide();
       hud.setVisible(true);
       hud.setHint(true);
+      // 소리를 꺼 둔 사람에게는 권하지 않는다.
+      if (settings.volume > 0) hud.showSound();
       controls.enabled = true;
       audio.start();
     },
@@ -374,7 +376,7 @@ function run(renderer: THREE.WebGLRenderer) {
     controls.place(...plan.spawn.position, plan.spawn.yaw);
     floor = plan.spawn.floor;
     room = null;
-    audio.setPlace('indoor');
+    audio.setPlace('indoor', museum.id);
     applyEnvironment();
     // 새로 올린 재질이 지금 품질(그림자)에 맞게 만들어지도록 한다.
     lighting.setQuality(settings.quality);
