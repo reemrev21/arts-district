@@ -62,8 +62,8 @@ export function stepPlayer(state: PlayerState, input: PlayerInput, dt: number, c
   state.vel = [(state.pos[0] - fromX) / dt, 0, (state.pos[2] - fromZ) / dt];
 }
 
-/** (x, z) 에 설 수 있으면 그 발 위치를, 무언가에 막힌 자리면 null 을 돌려준다 (지도에서 고른 자리로 옮길 때 쓴다) */
-export function standAt(walkable: Walkable, x: number, z: number): Vec3 | null {
-  const y = walkable.groundHeightAt(x, z, 0);
+/** (x, z) 에 설 수 있으면 그 발 위치를, 무언가에 막힌 자리면 null 을 돌려준다 (지도에서 고른 자리로 옮길 때 쓴다). level 은 서려는 층의 바닥 높이 */
+export function standAt(walkable: Walkable, x: number, z: number, level = 0): Vec3 | null {
+  const y = walkable.groundHeightAt(x, z, level);
   return blocked(x, y, z, walkable.colliders) ? null : [x, y, z];
 }

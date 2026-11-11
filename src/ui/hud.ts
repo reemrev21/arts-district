@@ -55,12 +55,12 @@ export function createHud(options: {
   onTravel: (id: MuseumId) => void;
   /** 박물관 안에서 거리(그 박물관 문 앞)로 나간다 */
   onExit: () => void;
-  /** 층 선택에서 고른 층 (0부터) */
-  onFloor: (floor: number) => void;
   /** 안내에 적힌 일을 한다 (E 키와 같다) */
   onInteract: () => void;
   /** 오른쪽 위에 놓을 미니맵 */
   minimap?: HTMLElement;
+  /** 같은 자리에 놓을 실내 층 미니맵 (박물관 안에서 거리 미니맵 대신 보인다) */
+  floorMap?: HTMLElement;
 }): Hud {
   const root = el('div', 'hud');
   root.hidden = true;
@@ -79,13 +79,6 @@ export function createHud(options: {
   placeStreet.hidden = true;
   place.append(placeName, placeFloor, placeGuide, placeStreet);
 
-  // 왼쪽 아래: 층 이동 (누르거나 숫자 키)
-  const floors = el('nav', 'hud-floors');
-  floors.setAttribute('aria-label', '층 이동');
-  const rail = el('ol');
-  floors.append(rail);
-  floors.hidden = true;
-  let railItems: { item: HTMLLIElement; button: HTMLButtonElement }[] = [];
   let museum: MuseumDef | null | undefined;
 
   // 위쪽 가운데: 안내 바. 다섯 박물관 바로가기와 지도·화면 모드·메뉴를 한 띠에 묶는다.
@@ -192,8 +185,9 @@ export function createHud(options: {
   prompt.addEventListener('click', options.onInteract);
   const fps = el('p', 'hud-fps');
   fps.hidden = true;
-  root.append(place, floors, bar, hint, room, target, prompt, fps);
+  root.append(place, bar, hint, room, target, prompt, fps);
   if (options.minimap) root.append(options.minimap);
+  if (options.floorMap) root.append(options.floorMap);
 
   const cover = el('div', 'fade');
   document.body.append(root, cover);
@@ -205,25 +199,7 @@ export function createHud(options: {
       root.hidden = !visible;
     },
     setPlace(next, floor = 0) {
-      if (next !== museum) {
-        museum = next;
-        rail.replaceChildren();
-        railItems = [];
-        floors.hidden = !next || next.floors.length < 2;
-        if (next) {
-          // 위층이 위에 오게 놓는다.
-          for (let index = next.floors.length - 1; index >= 0; index--) {
-            const item = el('li');
-            const button = el('button');
-            button.setAttribute('aria-label', `${floorLabel(index)} ${next.floors[index].title}`);
-            button.append(el('span', 'hud-floors-key', floorLabel(index)), el('span', 'hud-floors-name', next.floors[index].title));
-            button.addEventListener('click', () => options.onFloor(index));
-            item.append(button);
-            rail.append(item);
-            railItems[index] = { item, button };
-          }
-        }
-      }
+      museum = next;
       placeName.textContent = next ? `${next.no} ${next.name}` : DISTRICT_NAME;
       placeFloor.textContent = next ? `${floorLabel(floor)} · ${next.floors[floor]?.title ?? ''}` : '박물관 지구 · 거리';
       street.classList.toggle('is-current', !next);
@@ -240,11 +216,6 @@ export function createHud(options: {
         one.enter.hidden = current;
         one.here.hidden = !current;
       }
-      railItems.forEach(({ item, button }, index) => {
-        item.classList.toggle('is-current', index === floor);
-        if (index === floor) button.setAttribute('aria-current', 'true');
-        else button.removeAttribute('aria-current');
-      });
     },
     setTarget(title) {
       target.hidden = !title;

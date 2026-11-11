@@ -52,14 +52,14 @@ export interface Minimap {
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
-const svg = (tag: string, attrs: Record<string, string | number>, text = '') => {
+export const svg = (tag: string, attrs: Record<string, string | number>, text = '') => {
   const node = document.createElementNS(SVG, tag);
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
   if (text) node.textContent = text;
   return node;
 };
-const rectAttrs = (rect: Rect) => ({ x: rect[0], y: rect[1], width: rect[2] - rect[0], height: rect[3] - rect[1] });
-const round = (value: number) => Math.round(value * 10) / 10;
+export const rectAttrs = (rect: Rect) => ({ x: rect[0], y: rect[1], width: rect[2] - rect[0], height: rect[3] - rect[1] });
+export const round = (value: number) => Math.round(value * 10) / 10;
 
 export function createMinimap(options: {
   map: MapData;

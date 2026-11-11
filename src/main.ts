@@ -16,6 +16,7 @@ import { createControls } from './player/controls';
 import { standAt } from './player/stepPlayer';
 import './style.css';
 import { renderCredits } from './ui/credits';
+import { createFloorMap } from './ui/floorMap';
 import { createHud, floorFromKey } from './ui/hud';
 import { createMenu, type GuideRoom, type MapData, type MenuTab } from './ui/menu';
 import { createMinimap } from './ui/minimap';
@@ -26,7 +27,7 @@ import { buildDistrict, districtEnvironment } from './world/district';
 import { BOUNDS, PLAZA, POOL, ROAD, SITES, arrival, buildDistrictPlan, doorOf } from './world/districtPlan';
 import { buildInterior, interiorEnvironment, type InteriorView } from './world/interior';
 import { createLighting, type Quality } from './world/lighting';
-import { buildInteriorPlan, floorAt, roomAt, type InteriorPlan, type PlanRoom } from './world/plan';
+import { FLOOR_H, buildInteriorPlan, floorAt, roomAt, type InteriorPlan, type PlanRoom } from './world/plan';
 import { placePoint, placeRect, yawToward, type Interactable, type Rect, type Walkable } from './world/types';
 
 const TEXTURE_SIZE: Record<Quality, number> = { low: 512, medium: 1024, high: 2048 };
@@ -145,8 +146,10 @@ function run(renderer: THREE.WebGLRenderer) {
   });
 
   const showPlace = () => {
-    // 미니맵은 거리의 지도라서 박물관 안에서는 숨긴다.
+    // 같은 자리에서 거리에서는 지구 지도를, 박물관 안에서는 지금 층의 평면도를 보여 준다.
     minimap.setVisible(!inside);
+    floorMap.setPlan(inside?.plan ?? null);
+    if (inside) floorMap.update(controls.position.x, controls.position.z, controls.yaw, floor, room?.id ?? null);
     hud.setPlace(inside?.museum ?? null, floor);
     menu.setPlace(inside?.museum ?? null, floor, inside?.rooms ?? [], room?.id ?? null);
   };
@@ -208,8 +211,14 @@ function run(renderer: THREE.WebGLRenderer) {
     onSpot: (x, z) => void travelTo(x, z),
   });
 
+  const floorMap = createFloorMap({
+    onSpot: (x, z, roomId) => void goToSpot(x, z, roomId),
+    onFloor: (index) => void goToFloor(index),
+  });
+
   const hud = createHud({
     minimap: minimap.element,
+    floorMap: floorMap.element,
     theme,
     onTheme: (next) => {
       saveTheme(next);
@@ -222,7 +231,6 @@ function run(renderer: THREE.WebGLRenderer) {
     onEnter: (id) => void enterMuseum(id, false),
     onTravel: (id) => void travel(id),
     onExit: () => void exitMuseum(),
-    onFloor: (index) => void goToFloor(index),
     onInteract: () => interact(),
   });
 
@@ -485,6 +493,20 @@ function run(renderer: THREE.WebGLRenderer) {
       if (door.line === 'z') controls.place(door.center, door.y, at, yawToward(0, into));
       else controls.place(at, door.y, door.center, yawToward(into, 0));
     }, 260);
+  }
+
+  /** 층 미니맵에서 고른 자리로 간다. 설 수 없는 자리(진열대 위 등)면 그 전시실 문 안쪽에 선다. */
+  async function goToSpot(x: number, z: number, roomId: string) {
+    if (!inside || busy || !entered || !controls.enabled) return;
+    const level = floor * FLOOR_H;
+    const spot = standAt(inside.plan.walkable, x, z, level);
+    if (spot && Math.abs(spot[1] - level) < 0.01) {
+      const yaw = controls.yaw;
+      await transit(() => controls.place(...spot, yaw), 260);
+      return;
+    }
+    // 계단 중간에는 세우지 않는다.
+    if (inside.plan.rooms.find((one) => one.id === roomId)?.kind !== 'core') await goToRoom(roomId);
   }
 
   // ── 가리키기와 쓰기 ─────────────────────────────────────────────────────────
@@ -772,6 +794,7 @@ function run(renderer: THREE.WebGLRenderer) {
         }
         room = nextRoom;
       }
+      floorMap.update(controls.position.x, controls.position.z, controls.yaw, floor, room?.id ?? null);
       exhibits.update(controls.position, dt);
     }
     if (!controls.walkTarget) marker.visible = false;

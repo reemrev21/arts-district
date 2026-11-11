@@ -133,20 +133,6 @@ select option { background: var(--ink-2); color: var(--paper); }
 .hud-place-guide::after { content: ' →'; }
 .hud-place-street { display: none; pointer-events: auto; padding: 0.35rem 0; width: 100%; text-align: left; font-size: 0.8rem; color: var(--paper); border-top: 1px solid var(--line); }
 .hud-place-street::before { content: '← '; }
-.hud-floors { position: absolute; left: 20px; bottom: 20px; }
-.hud-floors ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-/* 층 버튼: 층 번호와 이름을 늘 보여 주고, 누를 수 있는 것으로 보이게 판을 깐다 */
-.hud-floors button {
-  display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 38px; padding: 0.4rem 0.9rem 0.4rem 0.7rem;
-  color: var(--paper); font-size: 0.84rem; font-variant-numeric: tabular-nums; text-align: left; text-shadow: none;
-  background: rgba(var(--ink-rgb), 0.62); border: 1px solid var(--line);
-  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
-  transition: background 150ms, border-color 150ms, color 150ms;
-}
-.hud-floors-key { min-width: 1.7rem; font-weight: 500; letter-spacing: 0.04em; }
-.hud-floors-name { letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
-.hud-floors button:hover, .hud-floors button:focus-visible { background: rgba(var(--ink-rgb), 0.9); border-color: var(--paper-dim); }
-.hud-floors li.is-current button { background: var(--paper); border-color: var(--paper); color: var(--ink); font-weight: 400; }
 /* 안내 바: 박물관 바로가기와 도구를 한 띠에 묶는다 */
 .hud-bar {
   position: absolute; left: 50%; top: 12px; z-index: 2; transform: translateX(-50%); display: flex; align-items: stretch;
@@ -316,6 +302,39 @@ select option { background: var(--ink-2); color: var(--paper); }
 .menu-exit { margin-right: auto; color: var(--paper); }
 .menu-note { color: var(--paper-dim); font-size: 0.84rem; margin-bottom: 1rem; }
 
+/* 층 미니맵: 박물관 안에서 같은 자리에 보이는 지금 층의 평면도. 전시실은 박물관 색으로 옅게 깔고, 지금 있는 방만 짙게 한다 */
+.floormap-void { fill: none; stroke: var(--paper-faint); stroke-width: 0.25; stroke-dasharray: 1 1; pointer-events: none; }
+.floormap-room { fill: rgba(128, 128, 122, 0.16); fill-opacity: 1; transition: fill-opacity 160ms; }
+.floormap-room.is-gallery { fill-opacity: 0.2; }
+.floormap-room.is-court { fill: rgba(134, 164, 112, 0.26); }
+.floormap-room.is-core { fill: rgba(128, 128, 122, 0.07); }
+.floormap-room:hover { fill-opacity: 0.4; }
+.floormap-room.is-here { fill-opacity: 0.52; }
+.floormap-room.is-here:not(.is-gallery) { fill: rgba(128, 128, 122, 0.5); fill-opacity: 1; }
+.floormap-wall, .floormap-glass, .floormap-rail, .floormap-stairs { fill: none; pointer-events: none; }
+.floormap-wall { stroke: var(--paper); stroke-opacity: 0.85; stroke-width: 0.55; stroke-linecap: square; }
+.floormap-glass { stroke: rgb(110, 160, 190); stroke-width: 0.4; }
+.floormap-rail { stroke: var(--paper-dim); stroke-width: 0.25; stroke-dasharray: 0.8 0.6; }
+.floormap-stairs { stroke: var(--paper-dim); stroke-width: 0.3; }
+.floormap-item { fill: var(--paper); fill-opacity: 0.8; pointer-events: none; }
+.floormap-lift { pointer-events: none; }
+.floormap-lift rect { fill: rgba(var(--ink-rgb), 0.6); stroke: var(--paper); stroke-width: 0.3; }
+.floormap-lift path { fill: var(--paper); }
+.floormap-exit { stroke-width: 1.3; stroke-linecap: round; pointer-events: none; }
+.floormap-name, .floormap-exit-name { fill: var(--paper); text-anchor: middle; font-family: var(--sans); font-weight: 500; pointer-events: none; }
+.floormap-name { font-size: 2.5px; letter-spacing: 0.1px; }
+.floormap-exit-name { font-size: 2.2px; fill: var(--paper-dim); letter-spacing: 0.3px; }
+/* 층 고르기: 지도 위에 층 버튼을 나란히 두고, 지금 층의 이름을 옆에 적는다 */
+.floormap-floors { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; cursor: default; }
+.floormap-floors button {
+  flex: none; min-width: 34px; min-height: 26px; padding: 0 0.5rem; font-size: 0.74rem; font-weight: 500; letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums; color: var(--paper); border: 1px solid var(--line); transition: background 150ms, border-color 150ms, color 150ms;
+}
+.floormap-floors button:hover, .floormap-floors button:focus-visible { border-color: var(--paper-dim); background: rgba(128, 128, 122, 0.2); }
+.floormap-floors button[aria-current] { background: var(--paper); border-color: var(--paper); color: var(--ink); cursor: default; }
+.floormap-floor-title { min-width: 0; margin-left: auto; padding-left: 0.4rem; font-size: 0.72rem; letter-spacing: 0.03em; color: var(--paper-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.floormap-caption { margin-top: 6px; padding: 5px 2px 0; border-top: 1px solid var(--line); font-size: 0.72rem; line-height: 1.4; letter-spacing: 0.03em; }
+.floormap-caption-room { display: block; color: var(--paper); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 1.8rem; align-items: start; }
 .menu-chart { width: 100%; height: auto; border: 1px solid var(--line); }
 .chart-ground { fill: rgba(128, 128, 122, 0.1); }
@@ -469,7 +488,7 @@ select option { background: var(--ink-2); color: var(--paper); }
 .credits-original, .credits-license { color: var(--paper-faint); }
 
 @media (pointer: coarse) {
-  .hud-floors button { min-height: 44px; font-size: 0.95rem; }
+  .floormap-floors button { min-height: 40px; min-width: 40px; font-size: 0.9rem; }
   .hud-nav-button { height: 46px; }
   .hud-street { height: 46px; }
   .hud-tool { width: 44px; height: 46px; }
@@ -492,8 +511,6 @@ select option { background: var(--ink-2); color: var(--paper); }
   .start { grid-template-columns: 1fr; }
   .directory { grid-column: 1; grid-row: auto; margin-top: 2rem; }
   .hud-place { top: 70px; left: 8px; }
-  .hud-floors { left: 8px; bottom: 12px; }
-  .hud-floors-name { max-width: 9rem; }
   .hud-minimap { top: 70px; right: 8px; width: 132px; padding: 4px; }
   .minimap-name { display: none; }
   .minimap-site { fill-opacity: 0.5; }
@@ -524,6 +541,10 @@ select option { background: var(--ink-2); color: var(--paper); }
   .inspect-stage { left: 0; bottom: calc(52vh + 12px); gap: 0.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  button, select, .hud-floors button, .hud-room, .fade, .hud-bar, .hud-nav-card, .hud-nav-button::after, .hud-street::after, .hud-tip { transition: none; }
+  button, select, .floormap-floors button, .hud-room, .fade, .hud-bar, .hud-nav-card, .hud-nav-button::after, .hud-street::after, .hud-tip { transition: none; }
   .menu, .chart-here-ring { animation: none; }
 }
+  .floormap-name, .floormap-exit-name, .floormap-floor-title { display: none; }
+  .floormap-floors { margin-bottom: 4px; }
+  .floormap-floors button { flex: 1; min-width: 0; padding: 0; }
+  .floormap-caption { margin-top: 3px; padding-top: 3px; font-size: 0.66rem; }

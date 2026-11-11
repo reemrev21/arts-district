@@ -4,7 +4,7 @@ import { MUSEUMS, type MuseumId } from '../data/museums';
 import { DISTRICT_NAME, createHud, floorFromKey } from './hud';
 
 const natura = MUSEUMS.find((museum) => museum.id === 'natura')!;
-const make = (onFloor = vi.fn()) => {
+const make = () => {
   const onMenu = vi.fn();
   const onMap = vi.fn();
   const onGuide = vi.fn();
@@ -14,10 +14,9 @@ const make = (onFloor = vi.fn()) => {
   const onTravel = vi.fn();
   const onExit = vi.fn();
   const counts = Object.fromEntries(MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
-  const hud = createHud({ theme: 'dark', onTheme, onMenu, onMap, onGuide, onFloor, onInteract, counts, onEnter, onTravel, onExit });
-  return { hud, onFloor, onMenu, onMap, onGuide, onTheme, onInteract, onEnter, onTravel, onExit };
+  const hud = createHud({ theme: 'dark', onTheme, onMenu, onMap, onGuide, onInteract, counts, onEnter, onTravel, onExit });
+  return { hud, onMenu, onMap, onGuide, onTheme, onInteract, onEnter, onTravel, onExit };
 };
-const railItems = () => [...document.querySelectorAll<HTMLElement>('.hud-floors li')];
 const text = (selector: string) => document.querySelector(selector)!.textContent;
 
 beforeEach(() => {
@@ -25,11 +24,10 @@ beforeEach(() => {
 });
 
 describe('현재 위치', () => {
-  it('거리에서는 지구 이름을 보이고 층 이동은 숨긴다', () => {
+  it('거리에서는 지구 이름을 보인다', () => {
     const { hud } = make();
     hud.setPlace(null);
     expect(text('.hud-place-name')).toBe(DISTRICT_NAME);
-    expect(document.querySelector<HTMLElement>('.hud-floors')!.hidden).toBe(true);
   });
 
   it('박물관 안에서는 박물관 이름과 지금 층의 주제를 보인다', () => {
@@ -37,41 +35,6 @@ describe('현재 위치', () => {
     hud.setPlace(natura, 1);
     expect(text('.hud-place-name')).toBe('04 NATURA');
     expect(text('.hud-place-floor')).toBe(`2F · ${natura.floors[1].title}`);
-  });
-});
-
-describe('층 이동', () => {
-  it('그 박물관의 층만큼, 위층이 위에 오게 놓는다', () => {
-    const { hud } = make();
-    hud.setPlace(natura, 0);
-    expect(railItems()).toHaveLength(natura.floors.length);
-    expect(railItems().map((item) => item.querySelector('.hud-floors-key')!.textContent)).toEqual(
-      natura.floors.map((_, index) => `${index + 1}F`).reverse(),
-    );
-  });
-
-  it('지금 있는 층 하나에만 표시와 aria-current 가 붙는다', () => {
-    const { hud } = make();
-    hud.setPlace(natura, 2);
-    hud.setPlace(natura, 1);
-    const current = railItems().filter((item) => item.classList.contains('is-current'));
-    expect(current.map((item) => item.querySelector('.hud-floors-key')!.textContent)).toEqual(['2F']);
-    expect(railItems().filter((item) => item.querySelector('button')!.getAttribute('aria-current') === 'true')).toHaveLength(1);
-  });
-
-  it('층을 누르면 그 층 번호(0부터)로 onFloor 를 부른다', () => {
-    const { hud, onFloor } = make();
-    hud.setPlace(natura, 0);
-    railItems()[0].querySelector('button')!.click();
-    expect(onFloor).toHaveBeenCalledExactlyOnceWith(natura.floors.length - 1);
-  });
-
-  it('다른 박물관으로 옮기면 층 목록을 새로 만든다', () => {
-    const { hud } = make();
-    const cosmos = MUSEUMS.find((museum) => museum.id === 'cosmos')!;
-    hud.setPlace(natura, 0);
-    hud.setPlace(cosmos, 0);
-    expect(railItems()).toHaveLength(cosmos.floors.length);
   });
 });
 
