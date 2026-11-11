@@ -54,6 +54,16 @@ export interface InteriorStyle {
   lattice: { spacing: number; bars: number[] };
   /** 안마당을 나무 뼈대(두 층을 꿰는 기둥, 툇마루와 난간, 처마)로 두른다. 창은 아래에 머름, 위에 살창을 둔다. */
   court?: { timber: Surface; stone: Surface; tile: Surface; paper: number };
+  /** 벽 아래에 두르는 Blender 부품 (돌 띠, 금속 벽판) */
+  dado?: { model: 'stone_dado' | 'metal_dado'; surface: Surface };
+  /** 벽과 천장이 만나는 자리의 돌림띠 */
+  cornice?: Surface;
+  /** 빛나는 천장 판을 두르는 천창 틀 */
+  laylight?: Surface;
+  /** 둥근 기둥의 밑동과 머리 부품. 없으면 돌 주초를 놓는다. */
+  columnKit?: { base: string; cap: string; surface: Surface };
+  /** 둥근 기둥머리에서 네 방향으로 뻗는 버팀목 */
+  braces?: Surface;
   seat: Surface;
   env: Record<Theme, Omit<Environment, 'indoor' | 'sunDir'>>;
 }
@@ -83,6 +93,8 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     strip: 0x9fd0ff,
     skylight: 0x16335c,
     lattice: { spacing: 2.4, bars: [] },
+    dado: { model: 'metal_dado', surface: { tex: 'metal', color: 0x5a6472, roughness: 0.5, metalness: 0.45, bump: 0.2 } },
+    columnKit: { base: 'steel_base', cap: 'steel_collar', surface: { tex: 'metal', color: 0x5d646d, roughness: 0.4, metalness: 0.85, bump: 0.2 } },
     seat: { tex: 'metal', color: 0x3c424b, roughness: 0.5, metalness: 0.5, bump: 0.2 },
     env: {
       dark: { background: 0x05070b, fog: 0x070a10, fogNear: 30, fogFar: 120, hemiSky: 0x9fc4ff, hemiGround: 0x1b2230, hemi: 0.75, sun: 0xbcd8ff, sunIntensity: 0.55, exposure: 1.0, bloom: 0.5, spot: 0xdcecff },
@@ -109,6 +121,8 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     strip: 0xffe3b5,
     skylight: 0xfff1d4,
     lattice: { spacing: 1.8, bars: [] },
+    dado: { model: 'stone_dado', surface: { tex: 'granite', color: 0xb3a791, roughness: 0.9 } },
+    braces: { tex: 'timber', color: 0x7c583a, roughness: 0.7 },
     seat: { tex: 'timber', color: 0x9a7048, roughness: 0.55 },
     env: {
       dark: { background: 0x17120d, fog: 0x1a140e, fogNear: 34, fogFar: 140, hemiSky: 0xffe1b8, hemiGround: 0x4a3a2a, hemi: 1.0, sun: 0xffd9a6, sunIntensity: 1.0, exposure: 0.95, bloom: 0.35, spot: 0xffe6c2 },
@@ -135,6 +149,7 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     strip: 0xe6e0d3,
     skylight: 0xe9e6df,
     lattice: { spacing: 2.2, bars: [] },
+    laylight: { tex: 'metal', color: 0xc9c6bf, roughness: 0.5, metalness: 0.4, bump: 0.1 },
     seat: { tex: 'timber', color: 0x94704c, roughness: 0.5 },
     env: {
       // 흰 벽이 빛을 많이 되받으므로 다른 관보다 빛을 낮춘다. 전시대 윗면과 천장 판이 하얗게 뜨지 않는 값이다.
@@ -160,6 +175,7 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     column: { tex: 'granite', color: 0xc4c2bc, roughness: 0.6 },
     beams: { spacing: 3.6, depth: 0.38, width: 0.34, surface: { tex: 'stucco', color: 0xa5a6a5, bump: 0.2 }, cross: true },
     wainscot: WOOD_DARK,
+    cornice: { tex: 'stucco', color: 0xb4b5b3, bump: 0.15 },
     strip: 0xfff0d2,
     skylight: 0xf4efe2,
     lattice: { spacing: 2, bars: [] },
@@ -240,7 +256,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
   // 부품이 얹히면 감출 민 상자 (문틀, 조명 몸통, 의자, 기둥의 머리와 밑동, 징두리 널)
   const plain = new Batcher();
   /** 부품으로 얹을 가구. 나무는 Blender 가 결 방향으로 펴 둔 UV 를 그대로 쓴다. */
-  const fittings: { model: string; material: Material; at: [number, number, number]; scale?: [number, number, number]; yaw?: number }[] = [];
+  const fittings: { model: string; material: Material; at: [number, number, number]; scale?: [number, number, number]; yaw?: number; cast?: boolean }[] = [];
   const [bx0, bz0, bx1, bz1] = plan.bounds;
   const labels = new Group();
   const top = plan.floors * FLOOR_H;
@@ -269,6 +285,21 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
     const lip = (half - WALL_T / 2) * 0.2;
     return along(shell, material, line, at, a - lip, c + lip, y0, y1, half);
   };
+  /** 벽을 따라 1.2 m 토막 부품을 양쪽 면에 댄다. 건물 밖을 보는 면에는 대지 않는다. */
+  const wallRun = (model: string, material: Material, line: 'x' | 'z', at: number, from: number, to: number, y: number, cast = true) => {
+    const run = modules(from, to);
+    for (const face of [1, -1]) {
+      const off = at + face * (WALL_T / 2);
+      if (line === 'z' ? off < bz0 + 0.01 || off > bz1 - 0.01 : off < bx0 + 0.01 || off > bx1 - 0.01) continue;
+      for (const c of run.centres) {
+        fittings.push(
+          line === 'z'
+            ? { model, material, at: [c, y, off], scale: [run.scale, 1, 1], yaw: face > 0 ? 0 : Math.PI, cast }
+            : { model, material, at: [off, y, c], scale: [run.scale, 1, 1], yaw: (face * Math.PI) / 2, cast },
+        );
+      }
+    }
+  };
   for (const seg of plan.walls) {
     const { line, at, from, to, y0, y1 } = seg;
     const full = y1 - y0 > FLOOR_H - 0.01;
@@ -286,20 +317,11 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
         const lip = 0.02 * 0.2;
         along(plain, board, line, at, from - lip, to + lip, y0 + 0.14, y0 + 1.1, WALL_T / 2 + 0.02);
         along(plain, board, line, at, from - lip * 2, to + lip * 2, y0 + 1.1, y0 + 1.16, WALL_T / 2 + 0.045);
-        // 울거미를 짠 징두리 널을 벽의 양쪽 면에 댄다. 건물 밖을 보는 면에는 대지 않는다.
-        const run = modules(from, to);
-        for (const face of [1, -1]) {
-          const off = at + face * (WALL_T / 2);
-          if (line === 'z' ? off < bz0 + 0.01 || off > bz1 - 0.01 : off < bx0 + 0.01 || off > bx1 - 0.01) continue;
-          for (const c of run.centres) {
-            fittings.push(
-              line === 'z'
-                ? { model: 'wainscot', material: board, at: [c, y0, off], scale: [run.scale, 1, 1], yaw: face > 0 ? 0 : Math.PI }
-                : { model: 'wainscot', material: board, at: [off, y0, c], scale: [run.scale, 1, 1], yaw: (face * Math.PI) / 2 },
-            );
-          }
-        }
+        // 울거미를 짠 징두리 널을 벽의 양쪽 면에 댄다.
+        wallRun('wainscot', board, line, at, from, to, y0);
       }
+      if (style.dado) wallRun(style.dado.model, m(style.dado.surface), line, at, from, to, y0);
+      if (style.cornice) wallRun('cornice', m(style.cornice), line, at, from, to, y0 + CEILING, false);
       if (style.posts) {
         const post = m(style.posts.surface);
         clad(post, line, at, from, to, y0 + CEILING - 0.62, y0 + CEILING - 0.34, WALL_T / 2 + 0.035);
@@ -489,6 +511,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
           const cx = x0 + ((x1 - x0) * (ix + 0.5)) / nx;
           const cz = z0 + ((z1 - z0) * (iz + 0.5)) / nz;
           shell.floor(panel, cx - 1.3, cz - 1.3, cx + 1.3, cz + 1.3, cy - 0.015, true);
+          if (style.laylight) fittings.push({ model: 'laylight', material: m(style.laylight), at: [cx, cy, cz], cast: false });
         }
       }
     }
@@ -624,7 +647,11 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
       if (style.roundColumns) {
         solid.cylinder(m(style.column), x, y, z, 0.3, h, 20, museum.id === 'natura' ? 0.24 : 0.3);
         plain.cylinder(m(style.lobbyFloor), x, y, z, 0.42, 0.16, 20);
-        fittings.push({ model: 'column_base', material: m(style.lobbyFloor), at: [x, y, z], scale: [1.5, 1.1, 1.5] });
+        if (style.columnKit) {
+          const steel = m(style.columnKit.surface);
+          fittings.push({ model: style.columnKit.base, material: steel, at: [x, y, z] }, { model: style.columnKit.cap, material: steel, at: [x, y + h, z] });
+        } else fittings.push({ model: 'column_base', material: m(style.lobbyFloor), at: [x, y, z], scale: [1.5, 1.1, 1.5] });
+        if (style.braces) fittings.push({ model: 'brace', material: m(style.braces), at: [x, y + h, z] });
       } else {
         solid.box(m(style.column), x - 0.3, y, z - 0.3, x + 0.3, y + h, z + 0.3);
         plain.box(m(style.column), x - 0.4, y, z - 0.4, x + 0.4, y + 0.36, z + 0.4);
@@ -892,7 +919,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
       const heavy = new Batcher();
       try {
         if (style.court) courtFinish(heavy, parts, style.court);
-        for (const one of fittings) heavy.add(one.material, parts.part(one.model, 'body').clone().applyMatrix4(detailMatrix(one)), !one.material.userData.grain);
+        for (const one of fittings) (one.cast === false ? finish : heavy).add(one.material, parts.part(one.model, 'body').clone().applyMatrix4(detailMatrix(one)), !one.material.userData.grain);
         for (const piece of interiorFinish(plan, { beamDepth, beams: style.beams, panels: style.panels !== undefined })) {
           finish.add(tones[piece.tone], parts.part(piece.model, 'body').clone().applyMatrix4(detailMatrix(piece)));
           // 천장 조명의 빛나는 가운데
