@@ -27,6 +27,7 @@ import { buildDistrict, districtEnvironment } from './world/district';
 import { BOUNDS, PLAZA, POOL, ROAD, SITES, arrival, buildDistrictPlan, doorOf } from './world/districtPlan';
 import { buildInterior, interiorEnvironment, type InteriorView } from './world/interior';
 import { loadInteriorKit } from './world/interiorKit';
+import { loadStreetKit } from './world/streetKit';
 import { setAssetQuality } from './world/kit';
 import { loadSky, pickEnvironment, type Sky } from './world/sky';
 import { createLighting, type Quality } from './world/lighting';
@@ -413,7 +414,7 @@ function run(renderer: THREE.WebGLRenderer) {
     unloadInterior();
     district.group.visible = false;
     const plan = buildInteriorPlan(museum, assignArtifacts(museum, assignItems));
-    const view = buildInterior(plan, loadInteriorKit());
+    const view = buildInterior(plan, loadInteriorKit(), loadStreetKit);
     scene.add(view.group);
     const rooms = plan.rooms
       .filter((one) => one.kind !== 'core' && one.title)

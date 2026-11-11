@@ -1,15 +1,17 @@
 // 박물관 한 곳의 내부를 평면(plan)대로 짓는다. 박물관마다 재질·천장·조명이 다르다.
 // 유물과 전시대는 exhibits 가 따로 올린다.
-import { BoxGeometry, CircleGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, CanvasTexture, SRGBColorSpace } from 'three';
+import { BoxGeometry, BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3, CanvasTexture, SRGBColorSpace, type Material } from 'three';
 import type { MuseumId } from '../data/museums';
 import type { Theme } from '../ui/theme';
+import { COURT, courtColumns, courtPieces, courtSides, deckTop, gardenLayout, modules, tileY, type CourtPiece } from './courtyard';
 import { drawEmblem } from './emblem';
 import { detailMatrix } from './facadeDetails';
 import type { FacadeKit } from './facadeKit';
 import { interiorFinish } from './interiorFinish';
 import { Batcher, disposeGroup, faceAlong, glow, mat, textPlane, type TexName, type TextLine } from './kit';
 import { CEILING, FLOOR_H, RAIL_H, STAIR_Z, WALL_T, type Furniture, type InteriorPlan, type PlanRoom } from './plan';
-import { seeded, type Environment } from './types';
+import type { StreetKit } from './streetKit';
+import { seeded, type Environment, type Rect } from './types';
 
 interface Surface {
   tex: TexName | null;
@@ -50,11 +52,14 @@ export interface InteriorStyle {
   strip: number;
   skylight: number;
   lattice: { spacing: number; bars: number[] };
+  /** 안마당을 나무 뼈대(두 층을 꿰는 기둥, 툇마루와 난간, 처마)로 두른다. 창은 아래에 머름, 위에 살창을 둔다. */
+  court?: { timber: Surface; stone: Surface; tile: Surface; paper: number };
   seat: Surface;
   env: Record<Theme, Omit<Environment, 'indoor' | 'sunDir'>>;
 }
 
-const WOOD_DARK: Surface = { tex: 'wood', color: 0x4a3526, roughness: 0.6 };
+const WOOD_DARK: Surface = { tex: 'timber', color: 0x4f3828, roughness: 0.6 };
+const TIMBER: Surface = { tex: 'timber', color: 0x6a482e, roughness: 0.65 };
 const STEEL: Surface = { tex: 'metal', color: 0x8d949c, roughness: 0.35, metalness: 0.85, bump: 0.2 };
 
 export const STYLES: Record<MuseumId, InteriorStyle> = {
@@ -91,7 +96,7 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     hallFloor: { tex: 'stone', color: 0xb9ad98, roughness: 0.7 },
     lobbyFloor: { tex: 'stone', color: 0xbdb19b, roughness: 0.65 },
     ceiling: { tex: 'wood', color: 0x8b6a47, roughness: 0.8 },
-    trim: { tex: 'wood', color: 0x6a4c33, roughness: 0.6 },
+    trim: { tex: 'timber', color: 0x76553a, roughness: 0.6 },
     metal: { tex: 'metal', color: 0x5b5346, roughness: 0.45, metalness: 0.7, bump: 0.2 },
     accent: 0xffc983,
     ink: '#2f2619',
@@ -99,12 +104,12 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     sign: '#fff3df',
     font: 'serif',
     roundColumns: true,
-    column: { tex: 'wood', color: 0x7b5a3c, roughness: 0.7 },
-    beams: { spacing: 3, depth: 0.42, width: 0.26, surface: { tex: 'wood', color: 0x6f5037, roughness: 0.7 } },
+    column: { tex: 'timber', color: 0x8a6240, roughness: 0.7 },
+    beams: { spacing: 3, depth: 0.42, width: 0.26, surface: { tex: 'timber', color: 0x7c583a, roughness: 0.7 } },
     strip: 0xffe3b5,
     skylight: 0xfff1d4,
     lattice: { spacing: 1.8, bars: [] },
-    seat: { tex: 'wood', color: 0x8a6442, roughness: 0.55 },
+    seat: { tex: 'timber', color: 0x9a7048, roughness: 0.55 },
     env: {
       dark: { background: 0x17120d, fog: 0x1a140e, fogNear: 34, fogFar: 140, hemiSky: 0xffe1b8, hemiGround: 0x4a3a2a, hemi: 1.0, sun: 0xffd9a6, sunIntensity: 1.0, exposure: 0.95, bloom: 0.35, spot: 0xffe6c2 },
       light: { background: 0xe9dfcd, fog: 0xe6dccb, fogNear: 40, fogFar: 170, hemiSky: 0xfff3df, hemiGround: 0x9a8468, hemi: 1.75, sun: 0xfff0d6, sunIntensity: 1.5, exposure: 0.92, bloom: 0.18, spot: 0xfff0d8 },
@@ -112,11 +117,11 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
   },
   // 흰 벽과 오크 바닥, 고른 밝은 빛
   atelier: {
-    wall: { tex: 'plaster', color: 0xf0eadf, roughness: 0.95, bump: 0.25 },
+    wall: { tex: 'stucco', color: 0xf0eadf, roughness: 0.95, bump: 0.25 },
     floor: { tex: 'wood', color: 0xc8a676, roughness: 0.5 },
     hallFloor: { tex: 'tile', color: 0xd4d0c8, roughness: 0.45, bump: 0.3 },
     lobbyFloor: { tex: 'tile', color: 0xcfcbc3, roughness: 0.45, bump: 0.3 },
-    ceiling: { tex: 'plaster', color: 0xf4f1ea, roughness: 1, bump: 0.2 },
+    ceiling: { tex: 'stucco', color: 0xf4f1ea, roughness: 1, bump: 0.2 },
     trim: { tex: null, color: 0xd8d2c6, roughness: 0.8 },
     metal: { tex: 'metal', color: 0xb9bcc0, roughness: 0.4, metalness: 0.7, bump: 0.2 },
     accent: 0xffffff,
@@ -125,12 +130,12 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     sign: '#1c1b19',
     font: 'sans',
     roundColumns: false,
-    column: { tex: 'plaster', color: 0xf0eadf },
+    column: { tex: 'stucco', color: 0xf0eadf },
     panels: 0xe0dbcf,
     strip: 0xe6e0d3,
     skylight: 0xe9e6df,
     lattice: { spacing: 2.2, bars: [] },
-    seat: { tex: 'wood', color: 0xb8956a, roughness: 0.5 },
+    seat: { tex: 'timber', color: 0x94704c, roughness: 0.5 },
     env: {
       // 흰 벽이 빛을 많이 되받으므로 다른 관보다 빛을 낮춘다. 전시대 윗면과 천장 판이 하얗게 뜨지 않는 값이다.
       dark: { background: 0x1b1a18, fog: 0x1d1c1a, fogNear: 40, fogFar: 160, hemiSky: 0xfff6ea, hemiGround: 0x8a8378, hemi: 0.95, sun: 0xfff4e4, sunIntensity: 0.65, exposure: 0.9, bloom: 0.1, spot: 0xfff6e8, spotLevel: 0, poolLevel: 0.35 },
@@ -139,11 +144,11 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
   },
   // 회색 벽과 짙은 나무, 격자 천장
   archive: {
-    wall: { tex: 'plaster', color: 0x8f9296, roughness: 0.95, bump: 0.3 },
+    wall: { tex: 'stucco', color: 0x8f9296, roughness: 0.95, bump: 0.3 },
     floor: { tex: 'wood', color: 0x5b4130, roughness: 0.5 },
     hallFloor: { tex: 'stone', color: 0xa9a9a6, roughness: 0.5 },
     lobbyFloor: { tex: 'stone', color: 0xa3a3a0, roughness: 0.5 },
-    ceiling: { tex: 'plaster', color: 0xb9bab8, roughness: 1, bump: 0.2 },
+    ceiling: { tex: 'stucco', color: 0xb9bab8, roughness: 1, bump: 0.2 },
     trim: WOOD_DARK,
     metal: { tex: 'metal', color: 0x8a7650, roughness: 0.4, metalness: 0.8, bump: 0.2 },
     accent: 0xe9d3a4,
@@ -152,13 +157,13 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     sign: '#f3efe6',
     font: 'serif',
     roundColumns: false,
-    column: { tex: 'stone', color: 0xb5b4af, roughness: 0.7 },
-    beams: { spacing: 3.6, depth: 0.38, width: 0.34, surface: { tex: 'plaster', color: 0xa5a6a5, bump: 0.2 }, cross: true },
+    column: { tex: 'granite', color: 0xc4c2bc, roughness: 0.6 },
+    beams: { spacing: 3.6, depth: 0.38, width: 0.34, surface: { tex: 'stucco', color: 0xa5a6a5, bump: 0.2 }, cross: true },
     wainscot: WOOD_DARK,
     strip: 0xfff0d2,
     skylight: 0xf4efe2,
     lattice: { spacing: 2, bars: [] },
-    seat: { tex: 'wood', color: 0x4f392a, roughness: 0.5 },
+    seat: { tex: 'timber', color: 0x5a4030, roughness: 0.5 },
     env: {
       dark: { background: 0x121212, fog: 0x151515, fogNear: 36, fogFar: 140, hemiSky: 0xf2ead8, hemiGround: 0x3c3832, hemi: 0.9, sun: 0xffe9c8, sunIntensity: 0.9, exposure: 0.95, bloom: 0.3, spot: 0xffeccc },
       light: { background: 0xcfcfcc, fog: 0xcfcfcc, fogNear: 44, fogFar: 170, hemiSky: 0xffffff, hemiGround: 0x8b867c, hemi: 1.6, sun: 0xfff4e0, sunIntensity: 1.3, exposure: 0.9, bloom: 0.16, spot: 0xfff2dc },
@@ -171,7 +176,7 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     hallFloor: { tex: 'wood', color: 0x8c6641, roughness: 0.5 },
     lobbyFloor: { tex: 'stone', color: 0xb3a995, roughness: 0.7 },
     ceiling: { tex: 'plaster', color: 0xd9ceb6, roughness: 1, bump: 0.3 },
-    trim: { tex: 'wood', color: 0x5e4029, roughness: 0.6 },
+    trim: { tex: 'timber', color: 0x5e4029, roughness: 0.6 },
     metal: { tex: 'metal', color: 0x4a4038, roughness: 0.5, metalness: 0.6, bump: 0.2 },
     accent: 0xffc27a,
     ink: '#33261a',
@@ -179,14 +184,20 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     sign: '#fff1dc',
     font: 'serif',
     roundColumns: true,
-    column: { tex: 'wood', color: 0x6a482e, roughness: 0.65 },
-    beams: { spacing: 1.2, depth: 0.22, width: 0.16, surface: { tex: 'wood', color: 0x6a482e, roughness: 0.65 } },
-    posts: { spacing: 3.2, surface: { tex: 'wood', color: 0x644429, roughness: 0.65 } },
+    column: TIMBER,
+    beams: { spacing: 1.2, depth: 0.22, width: 0.16, surface: TIMBER },
+    posts: { spacing: 3.2, surface: { tex: 'timber', color: 0x644429, roughness: 0.65 } },
     cove: 0xffc98a,
     strip: 0xffddb0,
     skylight: 0xfff0d6,
-    lattice: { spacing: 0.9, bars: [0.9, 2.6, 4.3] },
-    seat: { tex: 'wood', color: 0x7c5a3a, roughness: 0.55 },
+    lattice: { spacing: 1.2, bars: [] },
+    court: {
+      timber: TIMBER,
+      stone: { tex: 'granite', color: 0xb9b4a8, roughness: 0.95 },
+      tile: { tex: 'asphalt', color: 0x5a5d62, roughness: 0.8 },
+      paper: 0xf1e5ca,
+    },
+    seat: { tex: 'timber', color: 0x7c5a3a, roughness: 0.55 },
     env: {
       dark: { background: 0x0f1622, fog: 0x121722, fogNear: 40, fogFar: 150, hemiSky: 0xffe0b4, hemiGround: 0x4a3a2c, hemi: 0.95, sun: 0xffd29a, sunIntensity: 1.0, exposure: 0.95, bloom: 0.35, spot: 0xffe2bb },
       light: { background: 0xbcd3e6, fog: 0xd9dfe2, fogNear: 50, fogFar: 190, hemiSky: 0xfff4e2, hemiGround: 0x9c8468, hemi: 1.7, sun: 0xfff0d8, sunIntensity: 1.55, exposure: 0.92, bloom: 0.16, spot: 0xfff0d8 },
@@ -216,8 +227,9 @@ function emblemPlane(id: MuseumId, size: number, color: string): Mesh {
 /**
  * kit 을 주면 받아지는 대로 Blender 부품(문틀, 조명 기구, 전시대 밑 띠)을 얹고, 그 자리의 민 상자를 감춘다.
  * 받지 못하면 민 상자 그대로 보인다.
+ * street 는 안마당이 있을 때만 불러, 거리의 나무·관목·풀 모델을 정원에 심는다.
  */
-export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): InteriorView {
+export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, street?: () => Promise<StreetKit>): InteriorView {
   const { museum } = plan;
   const style = STYLES[museum.id];
   const group = new Group();
@@ -225,8 +237,11 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
   // 빛을 가리는 것(가구·기둥)과 가리지 않는 것(벽·바닥·천장)을 따로 모은다.
   const shell = new Batcher();
   const solid = new Batcher();
-  // 부품이 얹히면 감출 민 상자 (문틀, 조명 몸통)
+  // 부품이 얹히면 감출 민 상자 (문틀, 조명 몸통, 의자, 기둥의 머리와 밑동, 징두리 널)
   const plain = new Batcher();
+  /** 부품으로 얹을 가구. 나무는 Blender 가 결 방향으로 펴 둔 UV 를 그대로 쓴다. */
+  const fittings: { model: string; material: Material; at: [number, number, number]; scale?: [number, number, number]; yaw?: number }[] = [];
+  const [bx0, bz0, bx1, bz1] = plan.bounds;
   const labels = new Group();
   const top = plan.floors * FLOOR_H;
 
@@ -267,8 +282,23 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
         clad(glow(style.cove, 0.85), line, at, from, to, y0 + CEILING - 0.1, y0 + CEILING - 0.06, WALL_T / 2 + 0.03);
       }
       if (style.wainscot) {
-        clad(m(style.wainscot), line, at, from, to, y0 + 0.14, y0 + 1.1, WALL_T / 2 + 0.02);
-        clad(m(style.wainscot), line, at, from, to, y0 + 1.1, y0 + 1.16, WALL_T / 2 + 0.045);
+        const board = m(style.wainscot);
+        const lip = 0.02 * 0.2;
+        along(plain, board, line, at, from - lip, to + lip, y0 + 0.14, y0 + 1.1, WALL_T / 2 + 0.02);
+        along(plain, board, line, at, from - lip * 2, to + lip * 2, y0 + 1.1, y0 + 1.16, WALL_T / 2 + 0.045);
+        // 울거미를 짠 징두리 널을 벽의 양쪽 면에 댄다. 건물 밖을 보는 면에는 대지 않는다.
+        const run = modules(from, to);
+        for (const face of [1, -1]) {
+          const off = at + face * (WALL_T / 2);
+          if (line === 'z' ? off < bz0 + 0.01 || off > bz1 - 0.01 : off < bx0 + 0.01 || off > bx1 - 0.01) continue;
+          for (const c of run.centres) {
+            fittings.push(
+              line === 'z'
+                ? { model: 'wainscot', material: board, at: [c, y0, off], scale: [run.scale, 1, 1], yaw: face > 0 ? 0 : Math.PI }
+                : { model: 'wainscot', material: board, at: [off, y0, c], scale: [run.scale, 1, 1], yaw: (face * Math.PI) / 2 },
+            );
+          }
+        }
       }
       if (style.posts) {
         const post = m(style.posts.surface);
@@ -277,6 +307,44 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
         for (let i = 0; i <= count; i++) {
           const c = from + ((to - from) * i) / count;
           clad(post, line, at, Math.max(from, c - 0.11), Math.min(to, c + 0.11), y0, y0 + CEILING, WALL_T / 2 + 0.045);
+        }
+      }
+    } else if (seg.kind === 'glass' && style.court) {
+      // 안마당을 보는 창: 아래에 머름(나무 널), 가운데는 맑은 유리, 위에는 한지를 바른 살창. 층 사이는 굵은 창방이 가린다.
+      const timber = m(style.court.timber);
+      const yb = Math.floor(y0 / FLOOR_H + 1e-6) * FLOOR_H;
+      const head = yb + CEILING - 0.1;
+      const y2 = Math.min(y1, head);
+      if (y1 > head) along(solid, timber, line, at, from, to, head, y1, 0.16);
+      let sill = y0;
+      if (y0 - yb < 0.01) {
+        sill = yb + 0.53;
+        along(shell, timber, line, at, from, to, yb, yb + 0.1, 0.085);
+        along(shell, timber, line, at, from, to, yb + 0.1, yb + 0.45, 0.04);
+        along(shell, timber, line, at, from, to, yb + 0.45, sill, 0.085);
+      }
+      const yl = Math.max(sill, yb + 3.8);
+      along(shell, glass, line, at, from + LIP, to - LIP, sill, yl, 0.02);
+      const count = Math.max(1, Math.round((to - from) / style.lattice.spacing));
+      const step = (to - from) / count;
+      for (let i = 0; i <= count; i++) {
+        const c = from + step * i;
+        along(shell, timber, line, at, Math.max(from, c - 0.04), Math.min(to, c + 0.04), sill, y2, 0.06);
+      }
+      if (y2 - yl > 0.3) {
+        const paper = mat(null, style.court.paper, { roughness: 1, emissive: style.court.paper, emissiveIntensity: 0.22 });
+        along(shell, timber, line, at, from, to, yl - 0.04, yl + 0.04, 0.07);
+        along(shell, paper, line, at, from + LIP, to - LIP, yl + 0.04, y2, 0.008);
+        const fine = Math.max(1, Math.round(step / 0.24));
+        for (let i = 0; i < count; i++) {
+          for (let j = 1; j < fine; j++) {
+            const c = from + step * (i + j / fine);
+            along(shell, timber, line, at, c - 0.011, c + 0.011, yl + 0.04, y2, 0.03);
+          }
+        }
+        for (const t of [0.22, 0.78]) {
+          const h = yl + 0.04 + (y2 - yl - 0.04) * t;
+          along(shell, timber, line, at, from, to, h - 0.011, h + 0.011, 0.034);
         }
       }
     } else if (seg.kind === 'glass') {
@@ -335,6 +403,47 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
       }
     }
   };
+  // ── 안마당의 나무 뼈대 ──
+  // 주춧돌에서 처마까지 한 번에 올라가는 기둥과, 위층마다 마당으로 내민 툇마루가 두 층이 한 마당을 둘러싼다는 것을 보여 준다.
+  // 난간·처마·주춧돌은 Blender 부품이 얹힌다 (courtyard.ts).
+  const courts: Rect[] = [];
+  const courtDoors = plan.doors.filter((door) => door.kind === 'glass' && door.floor === 0);
+  const courtFrame = (rect: Rect) => {
+    if (!style.court) return;
+    courts.push(rect);
+    const timber = m(style.court.timber);
+    const stone = m(style.court.stone);
+    for (const [cx, cz] of courtColumns(rect, courtDoors)) {
+      solid.cylinder(timber, cx, COURT.baseH - 0.04, cz, COURT.columnR, top + 0.1 - COURT.baseH, 20, COURT.columnR - 0.02);
+      plain.cylinder(stone, cx, 0, cz, 0.3, COURT.baseH, 16, 0.24);
+    }
+    // 처마 밑의 댓돌
+    const [x0, z0, x1, z1] = rect;
+    solid.box(stone, x0 + 0.2, 0, z0 + 0.2, x1 - 0.2, 0.045, z0 + 1.15);
+    solid.box(stone, x0 + 0.2, 0, z1 - 1.15, x1 - 0.2, 0.045, z1 - 0.2);
+    solid.box(stone, x0 + 0.2, 0, z0 + 1.15, x0 + 1.15, 0.045, z1 - 1.15);
+    solid.box(stone, x1 - 1.15, 0, z0 + 1.15, x1 - 0.2, 0.045, z1 - 1.15);
+    for (const side of courtSides(rect)) {
+      /** 변을 따라 a..c, 벽 선에서 마당 쪽으로 o0..o1 인 상자 */
+      const out = (a: number, c: number, o0: number, o1: number, y0: number, y1: number) => {
+        const [p, q] = [side.at + side.into * o0, side.at + side.into * o1];
+        if (side.line === 'z') solid.box(timber, a, y0, Math.min(p, q), c, y1, Math.max(p, q));
+        else solid.box(timber, Math.min(p, q), y0, a, Math.max(p, q), y1, c);
+      };
+      // 모서리에서는 z 변의 마루가 끝까지 가고 x 변의 마루가 거기에 닿는다.
+      const trim = side.line === 'x' ? COURT.deck : 0;
+      for (let floor = 1; floor < plan.floors; floor++) {
+        const y = deckTop(floor);
+        out(side.from + trim, side.to - trim, 0.1, COURT.deck, y - 0.11, y);
+        out(side.from + trim * 0.9, side.to - trim * 0.9, COURT.deck - 0.13, COURT.deck + 0.05, y - 0.3, y - 0.06);
+        const count = Math.max(1, Math.round((side.to - side.from - trim * 2) / 0.6));
+        for (let i = 0; i <= count; i++) {
+          const c = side.from + trim + ((side.to - side.from - trim * 2) * i) / count;
+          out(c - 0.045, c + 0.045, 0.12, COURT.deck - 0.1, y - 0.27, y - 0.08);
+        }
+      }
+    }
+  };
   for (const room of plan.rooms) {
     const [x0, z0, x1, z1] = room.rect;
     const y = room.y;
@@ -343,7 +452,10 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
       continue;
     }
     if (room.kind === 'court') {
-      if (room.floor === 0) shell.floor(mat('gravel', 0xcfc8b8, { roughness: 1 }), x0, z0, x1, z1, y);
+      if (room.floor === 0) {
+        shell.floor(mat('gravel', 0xcfc8b8, { roughness: 1 }), x0, z0, x1, z1, y);
+        if (style.court) courtFrame(room.rect);
+      }
       continue;
     }
     const surface = room.kind === 'lobby' ? style.lobbyFloor : room.kind === 'hall' ? style.hallFloor : style.floor;
@@ -450,6 +562,38 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
     }
   }
 
+  // ── 안마당의 정원 ──
+  // 이끼 둔덕은 바로 짓고, 디딤돌·돌·석등은 Blender 부품이, 나무·관목·풀은 거리 모델이 받아지면 그것으로 바꾼다.
+  const gardens: { layout: ReturnType<typeof gardenLayout>; y: number }[] = [];
+  const greenPlain = new Batcher();
+  const garden = (rect: Rect, y: number) => {
+    const layout = gardenLayout(rect);
+    gardens.push({ layout, y });
+    const stone = m(style.court?.stone ?? { tex: 'stone', color: 0x8f8a80, roughness: 0.95 });
+    const moss = mat('grass', 0x6f8a4e, { roughness: 1 });
+    const bark = mat('wood', 0x4a3829, { roughness: 0.9 });
+    const leaf = mat('grass', 0x4f7440, { roughness: 1 });
+    for (const mound of layout.mounds) {
+      solid.add(moss, new SphereGeometry(mound.s, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.2, 1).translate(mound.x, y, mound.z));
+    }
+    for (const one of layout.stones) plain.add(stone, new BoxGeometry(1.1 * one.s, 0.07, 0.84 * one.s).rotateY(one.yaw).translate(one.x, y + 0.035, one.z));
+    for (const rock of layout.rocks) plain.add(stone, new IcosahedronGeometry(rock.s * 0.6, 1).scale(1.2, 0.7, 1).rotateY(rock.yaw).translate(rock.x, y + rock.s * 0.3, rock.z));
+    for (const { x: lx, z: lz, s } of layout.lanterns) {
+      plain.cylinder(stone, lx, y, lz, 0.32 * s, 0.2 * s, 8);
+      plain.cylinder(stone, lx, y + 0.2 * s, lz, 0.13 * s, 1.0 * s, 8);
+      plain.box(glow(style.accent, 0.9), lx - 0.17 * s, y + 1.2 * s, lz - 0.17 * s, lx + 0.17 * s, y + 1.56 * s, lz + 0.17 * s);
+      plain.cylinder(stone, lx, y + 1.56 * s, lz, 0.42 * s, 0.3 * s, 8, 0.08 * s);
+    }
+    const { tree } = layout;
+    greenPlain.cylinder(bark, tree.x, y, tree.z, 0.26, 4.6, 10, 0.16);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const r = 1.5 + rand() * 0.9;
+      greenPlain.add(leaf, new IcosahedronGeometry(1.4 + rand() * 0.6, 1).scale(1, 0.6, 1).translate(tree.x + Math.cos(a) * r, y + 5 + rand() * 1.6, tree.z + Math.sin(a) * r));
+    }
+    greenPlain.add(leaf, new IcosahedronGeometry(2, 1).scale(1, 0.62, 1).translate(tree.x, y + 6.9, tree.z));
+  };
+
   // ── 가구와 글씨 ──
   const ink = style.ink;
   const addLabel = (lines: TextLine[], width: number, height: number, item: Furniture, options: { background?: string; align?: 'left' | 'center'; padding?: number; rule?: boolean; color?: string; lift?: number } = {}) => {
@@ -467,21 +611,25 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
     if (item.kind === 'bench') {
       const longX = nx === 0;
       const [hx, hz] = longX ? [1, 0.24] : [0.24, 1];
-      solid.box(seat, x - hx, y + 0.38, z - hz, x + hx, y + 0.46, z + hz);
+      plain.box(seat, x - hx, y + 0.38, z - hz, x + hx, y + 0.46, z + hz);
       for (const s of [-0.8, 0.8]) {
         const [px, pz] = longX ? [x + s, z] : [x, z + s];
         const [lx, lz] = longX ? [0.04, 0.2] : [0.2, 0.04];
-        solid.box(metal, px - lx, y, pz - lz, px + lx, y + 0.38, pz + lz);
+        plain.box(metal, px - lx, y, pz - lz, px + lx, y + 0.38, pz + lz);
       }
+      const yaw = longX ? 0 : Math.PI / 2;
+      fittings.push({ model: 'bench_seat', material: seat, at: [x, y, z], yaw }, { model: 'bench_legs', material: metal, at: [x, y, z], yaw });
     } else if (item.kind === 'column') {
       const h = item.size[2];
       if (style.roundColumns) {
         solid.cylinder(m(style.column), x, y, z, 0.3, h, 20, museum.id === 'natura' ? 0.24 : 0.3);
-        solid.cylinder(m(style.lobbyFloor), x, y, z, 0.42, 0.16, 20);
+        plain.cylinder(m(style.lobbyFloor), x, y, z, 0.42, 0.16, 20);
+        fittings.push({ model: 'column_base', material: m(style.lobbyFloor), at: [x, y, z], scale: [1.5, 1.1, 1.5] });
       } else {
         solid.box(m(style.column), x - 0.3, y, z - 0.3, x + 0.3, y + h, z + 0.3);
-        solid.box(m(style.column), x - 0.4, y, z - 0.4, x + 0.4, y + 0.36, z + 0.4);
-        solid.box(m(style.column), x - 0.4, y + h - 0.4, z - 0.4, x + 0.4, y + h, z + 0.4);
+        plain.box(m(style.column), x - 0.4, y, z - 0.4, x + 0.4, y + 0.36, z + 0.4);
+        plain.box(m(style.column), x - 0.4, y + h - 0.4, z - 0.4, x + 0.4, y + h, z + 0.4);
+        fittings.push({ model: 'pier_base', material: m(style.column), at: [x, y, z] }, { model: 'pier_cap', material: m(style.column), at: [x, y + h, z] });
       }
     } else if (item.kind === 'panel') {
       const w = item.size[0] / 2;
@@ -624,63 +772,127 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
       shell.add(accent, new TorusGeometry(radius * 0.66, 0.05, 8, 64).rotateX(Math.PI / 2).translate(x, y + FLOOR_H + 4.4, z), false);
       shell.add(glow(style.accent, 0.5), new RingGeometry(radius - 0.06, radius, 72).rotateX(-Math.PI / 2).translate(x, y + 0.012, z), false);
     } else if (item.kind === 'garden' && item.rect) {
-      // 안마당: 디딤돌, 이끼 둔덕, 나무 한 그루, 돌
-      const stone = mat('stone', 0x8f8a80, { roughness: 0.95 });
-      const moss = mat('grass', 0x6f8a4e, { roughness: 1 });
-      const bark = mat('wood', 0x4a3829, { roughness: 0.9 });
-      const leaf = mat('grass', 0x4f7440, { roughness: 1 });
-      const [, , , z1] = item.rect;
-      for (let i = 0; i < 7; i++) {
-        const sz = z1 - 1.4 - i * 1.5;
-        const sx = x + (i % 2 ? 0.28 : -0.28);
-        if (Math.abs(sz - z) < 1.6) continue;
-        solid.box(stone, sx - 0.55, y, sz - 0.42, sx + 0.55, y + 0.07, sz + 0.42);
-      }
-      for (const [mx, mz, r] of [
-        [x - 4.6, z - 4, 2.6],
-        [x + 4.4, z - 6.5, 2.2],
-        [x + 3.2, z + 1.5, 1.7],
-        [x - 3.8, z - 8.6, 1.5],
-      ] as const) {
-        solid.add(moss, new SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.22, 1).translate(mx, y, mz));
-      }
-      solid.cylinder(bark, x, y, z, 0.26, 3.4, 10, 0.16);
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
-        const r = 1.1 + rand() * 0.7;
-        solid.add(leaf, new IcosahedronGeometry(1 + rand() * 0.5, 1).scale(1, 0.6, 1).translate(x + Math.cos(a) * r, y + 3.5 + rand() * 1.3, z + Math.sin(a) * r));
-      }
-      solid.add(leaf, new IcosahedronGeometry(1.5, 1).scale(1, 0.62, 1).translate(x, y + 4.9, z));
-      for (const [rx, rz, r] of [
-        [x - 5.6, z + 3.4, 0.7],
-        [x + 5.4, z - 2.4, 0.9],
-        [x + 2.4, z - 9, 0.6],
-      ] as const) {
-        solid.add(stone, new IcosahedronGeometry(r, 1).scale(1.2, 0.7, 1).translate(rx, y + r * 0.35, rz));
-      }
-      // 석등
-      const lx = x - 5.2;
-      const lz = z + 7.6;
-      solid.cylinder(stone, lx, y, lz, 0.32, 0.2, 8);
-      solid.cylinder(stone, lx, y + 0.2, lz, 0.13, 0.75, 8);
-      solid.box(glow(style.accent, 0.9), lx - 0.17, y + 0.95, lz - 0.17, lx + 0.17, y + 1.27, lz + 0.17);
-      solid.cylinder(stone, lx, y + 1.27, lz, 0.42, 0.22, 8, 0.08);
+      garden(item.rect, y);
     }
   }
 
   const shellGroup = shell.build({ cast: false, name: 'shell' });
   const solidGroup = solid.build({ cast: true, name: 'solid' });
   const plainGroup = plain.build({ cast: false, name: 'finish-plain' });
-  group.add(shellGroup, solidGroup, plainGroup, labels);
+  const greenPlainGroup = greenPlain.build({ cast: true, name: 'garden-plain' });
+  group.add(shellGroup, solidGroup, plainGroup, greenPlainGroup, labels);
   group.updateMatrixWorld(true);
 
   let disposed = false;
+  /** 마당을 두르는 부품(주춧돌·난간·처마)과 정원의 돌을 얹는다. */
+  const courtFinish = (finish: Batcher, parts: FacadeKit, court: NonNullable<InteriorStyle['court']>) => {
+    const timber = m(court.timber);
+    const stone = m(court.stone);
+    const tile = mat(court.tile.tex, court.tile.color, { roughness: court.tile.roughness, doubleSide: true });
+    const under = mat(court.timber.tex, court.timber.color, { roughness: court.timber.roughness, doubleSide: true });
+    const put = (piece: CourtPiece) => {
+      const geometry = parts.part(piece.model, 'body').clone().applyMatrix4(detailMatrix(piece));
+      // 나무는 Blender 가 결 방향으로 펴 둔 UV 를 그대로 쓴다.
+      if (piece.tone === 'timber') finish.add(timber, geometry, false);
+      else finish.add(piece.tone === 'stone' ? stone : tile, geometry);
+    };
+    for (const rect of courts) {
+      for (const piece of courtPieces(rect, plan.floors, courtDoors)) put(piece);
+      // 모서리의 처마: 두 변의 지붕이 만나는 골. 토막이 비워 둔 네모를 세모 두 장으로 덮는다.
+      const [x0, z0, x1, z1] = rect;
+      const [low, high] = [tileY(top, COURT.eaveOut), tileY(top, -COURT.eaveBack)];
+      for (const [cx, sx] of [[x0, 1], [x1, -1]] as const) {
+        for (const [cz, sz] of [[z0, 1], [z1, -1]] as const) {
+          const c = [cx + sx * COURT.eaveOut, low, cz + sz * COURT.eaveOut];
+          const o = [cx - sx * COURT.eaveBack, high, cz - sz * COURT.eaveBack];
+          const rn = [c[0], high, o[2]];
+          const rw = [o[0], high, c[2]];
+          for (const [material, drop] of [[tile, 0], [under, 0.14]] as const) {
+            const g = new BufferGeometry();
+            g.setAttribute('position', new Float32BufferAttribute([c, o, rn, c, rw, o].flatMap(([px, py, pz]) => [px, py - drop, pz]), 3));
+            g.computeVertexNormals();
+            finish.add(material, g);
+          }
+        }
+      }
+      // 용마루
+      const b = COURT.eaveBack;
+      finish.box(tile, x0 - b - 0.16, high - 0.1, z0 - b - 0.16, x1 + b + 0.16, high + 0.2, z0 - b + 0.16);
+      finish.box(tile, x0 - b - 0.16, high - 0.1, z1 + b - 0.16, x1 + b + 0.16, high + 0.2, z1 + b + 0.16);
+      finish.box(tile, x0 - b - 0.16, high - 0.1, z0 - b, x0 - b + 0.16, high + 0.2, z1 + b);
+      finish.box(tile, x1 + b - 0.16, high - 0.1, z0 - b, x1 + b + 0.16, high + 0.2, z1 + b);
+    }
+    const light = glow(style.accent, 0.95);
+    for (const { layout, y } of gardens) {
+      for (const one of layout.stones) put({ model: one.model, tone: 'stone', at: [one.x, y, one.z], scale: [one.s, 1, one.s], yaw: one.yaw });
+      for (const rock of layout.rocks) put({ model: rock.model, tone: 'stone', at: [rock.x, y - rock.s * 0.08, rock.z], scale: [rock.s, rock.s, rock.s], yaw: rock.yaw });
+      for (const { x, z, s } of layout.lanterns) {
+        put({ model: 'stone_lantern', tone: 'stone', at: [x, y, z], scale: [s, s, s] });
+        // 불 켜진 창 네 곳
+        for (let i = 0; i < 4; i++) {
+          finish.add(light, new PlaneGeometry(0.2 * s, 0.24 * s).translate(0, 1.39 * s, 0.186 * s).rotateY((i * Math.PI) / 2).translate(x, y, z), false);
+        }
+      }
+    }
+  };
+  // 거리 모델의 나무·관목·풀
+  let streetKit: StreetKit | null = null;
+  if (gardens.length && street) {
+    street().then(
+      (parts) => {
+        if (disposed) return parts.dispose();
+        streetKit = parts;
+        type Inst = { p: [number, number, number]; s: number; yaw: number; c?: Color };
+        const instanced = (geometry: BufferGeometry, material: Material, list: Inst[], cast = true) => {
+          const mesh = new InstancedMesh(geometry, material, list.length);
+          const matrix = new Matrix4();
+          const turn = new Quaternion();
+          const up = new Vector3(0, 1, 0);
+          list.forEach((one, i) => {
+            matrix.compose(new Vector3(...one.p), turn.setFromAxisAngle(up, one.yaw), new Vector3(one.s, one.s, one.s));
+            mesh.setMatrixAt(i, matrix);
+            if (one.c) mesh.setColorAt(i, one.c);
+          });
+          mesh.castShadow = cast;
+          mesh.receiveShadow = cast;
+          mesh.frustumCulled = false;
+          return mesh;
+        };
+        const tint = seeded(77);
+        const green = new Group();
+        green.name = 'garden';
+        try {
+          for (const { layout, y } of gardens) {
+            const { tree } = layout;
+            const at: Inst = { p: [tree.x, y, tree.z], s: tree.s, yaw: tree.yaw, c: new Color().setHSL(0.24, 0.3, 0.86) };
+            green.add(instanced(parts.part('tree_round_b', 'bark'), parts.barkMat, [at]), instanced(parts.part('tree_round_b', 'leaves'), parts.leafMat, [at]));
+            const shrubs = layout.shrubs.map<Inst>(({ x, z, s, yaw }) => ({ p: [x, y + 0.5 * s, z], s: s * 0.75, yaw, c: new Color().setHSL(0.22 + tint() * 0.08, 0.3, 0.78 + tint() * 0.12) }));
+            green.add(instanced(parts.part('shrub', 'leaves'), parts.leafMat, shrubs), instanced(parts.part('shrub', 'shrub_core'), mat(null, 0x2c4420, { roughness: 1 }), shrubs));
+            const tufts = layout.tufts.map<Inst>(({ x, z, s, yaw }) => ({ p: [x, y, z], s, yaw, c: new Color().setHSL(0.27 + tint() * 0.06, 0.42 + tint() * 0.12, 0.17 + tint() * 0.08) }));
+            green.add(instanced(parts.part('tuft', 'blade'), parts.bladeMat, tufts, false));
+          }
+        } catch (error) {
+          console.warn('안마당에 거리 모델을 심지 못해 기본 모습으로 보입니다.', error);
+          disposeGroup(green);
+          return;
+        }
+        green.updateMatrixWorld(true);
+        group.add(green);
+        greenPlainGroup.visible = false;
+      },
+      (error) => console.warn('안마당의 나무 모델을 받지 못해 기본 모습으로 보입니다.', error),
+    );
+  }
   kit?.then(
     (parts) => {
       if (disposed) return;
       const tones = { frame: trim, lamp: track, metal };
       const finish = new Batcher();
+      // 그림자를 드리우는 부품 (가구, 기둥, 안마당의 뼈대). 천장의 조명 기구는 드리우지 않는다.
+      const heavy = new Batcher();
       try {
+        if (style.court) courtFinish(heavy, parts, style.court);
+        for (const one of fittings) heavy.add(one.material, parts.part(one.model, 'body').clone().applyMatrix4(detailMatrix(one)), !one.material.userData.grain);
         for (const piece of interiorFinish(plan, { beamDepth, beams: style.beams, panels: style.panels !== undefined })) {
           finish.add(tones[piece.tone], parts.part(piece.model, 'body').clone().applyMatrix4(detailMatrix(piece)));
           // 천장 조명의 빛나는 가운데
@@ -689,11 +901,13 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
       } catch (error) {
         console.warn(`${museum.id} 실내의 마감 부품을 얹지 못해 기본 모습으로 보입니다.`, error);
         disposeGroup(finish.build());
+        disposeGroup(heavy.build());
         return;
       }
-      const built = finish.build({ cast: false, name: 'finish' });
-      built.updateMatrixWorld(true);
-      group.add(built);
+      for (const built of [finish.build({ cast: false, name: 'finish' }), heavy.build({ cast: true, name: 'finish-solid' })]) {
+        built.updateMatrixWorld(true);
+        group.add(built);
+      }
       plainGroup.visible = false;
     },
     (error) => console.warn('실내 마감 부품을 받지 못해 기본 모습으로 보입니다.', error),
@@ -704,6 +918,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>): Int
     dispose: () => {
       disposed = true;
       disposeGroup(group);
+      streetKit?.dispose();
     },
   };
 }

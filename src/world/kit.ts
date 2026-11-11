@@ -27,10 +27,10 @@ import { assetUrl, pbrMaps, type PbrMap } from './assets';
 import type { Quality } from './lighting';
 import { seeded } from './types';
 
-export type TexName = 'plaster' | 'concrete' | 'stone' | 'ashlar' | 'panel' | 'roof' | 'wood' | 'pavers' | 'asphalt' | 'grass' | 'tile' | 'metal' | 'gravel';
+export type TexName = 'plaster' | 'concrete' | 'stone' | 'ashlar' | 'panel' | 'roof' | 'wood' | 'pavers' | 'asphalt' | 'grass' | 'tile' | 'metal' | 'gravel' | 'timber' | 'granite' | 'stucco';
 
 /** 텍스처 한 장이 덮는 길이 (m). UV 는 m 단위로 만들고 repeat 로 맞춘다. */
-const TEX_METRES: Record<TexName, number> = { plaster: 4, concrete: 4.8, stone: 3.2, ashlar: 4.8, panel: 4.8, roof: 1.6, wood: 3, pavers: 2.4, asphalt: 6, grass: 5, tile: 3.2, metal: 2, gravel: 3 };
+const TEX_METRES: Record<TexName, number> = { plaster: 4, concrete: 4.8, stone: 3.2, ashlar: 4.8, panel: 4.8, roof: 1.6, wood: 3, pavers: 2.4, asphalt: 6, grass: 5, tile: 3.2, metal: 2, gravel: 3, timber: 2, granite: 2, stucco: 3 };
 const PX = 512;
 
 function speckle(ctx: CanvasRenderingContext2D, amount: number, seed: number) {
@@ -288,10 +288,31 @@ const DRAW: Record<TexName, (ctx: CanvasRenderingContext2D) => void> = {
     }
     speckle(ctx, 10, 102);
   },
+  timber(ctx) {
+    // 이음매 없이 가로(u)로 길게 이어지는 나뭇결
+    ctx.fillStyle = gray(218);
+    ctx.fillRect(0, 0, PX, PX);
+    const rand = seeded(111);
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = rand() < 0.4 ? 'rgba(255,255,255,0.06)' : `rgba(0,0,0,${0.03 + rand() * 0.07})`;
+      ctx.fillRect(0, rand() * PX, PX, 0.8 + rand() * 2.4);
+    }
+    speckle(ctx, 4, 112);
+  },
+  stucco(ctx) {
+    ctx.fillStyle = gray(235);
+    ctx.fillRect(0, 0, PX, PX);
+  },
+  granite(ctx) {
+    ctx.fillStyle = gray(204);
+    ctx.fillRect(0, 0, PX, PX);
+    blotches(ctx, 30, 0.04, 121);
+    speckle(ctx, 24, 122);
+  },
 };
 
 /** Blender 로 만든 세트가 있는 재질. 받아지기 전이나 받지 못했을 때는 캔버스 그림으로 보인다. */
-const PBR: ReadonlySet<TexName> = new Set<TexName>(['pavers', 'stone', 'ashlar', 'panel', 'roof', 'plaster', 'tile', 'metal', 'gravel', 'concrete', 'asphalt', 'grass', 'wood']);
+const PBR: ReadonlySet<TexName> = new Set<TexName>(['pavers', 'stone', 'ashlar', 'panel', 'roof', 'plaster', 'tile', 'metal', 'gravel', 'concrete', 'asphalt', 'grass', 'wood', 'timber', 'granite', 'stucco']);
 export { assetUrl };
 const pbrLoads = new Map<string, Promise<Texture | null>>();
 /** 세트의 맵 한 장. 한 번만 받고, 받지 못하면 null (기본 그림으로 남는다). */
@@ -420,8 +441,10 @@ export function mat(tex: TexName | null, color: number, options: MatOptions = {}
       transparent: options.opacity !== undefined,
       opacity: options.opacity ?? 1,
       depthWrite: options.opacity === undefined,
-      side: options.doubleSide ? DoubleSide : undefined,
+      ...(options.doubleSide ? { side: DoubleSide } : {}),
     });
+    // 통나무는 결이 부재의 긴 쪽으로 흐르도록 UV 를 입힌다 (Batcher 가 본다).
+    if (tex === 'timber') found.userData.grain = true;
     materials.set(key, found);
     if (tex && PBR.has(tex)) {
       const use: PbrUse = { material: found, tex, bump: options.bump };
@@ -467,6 +490,28 @@ export function worldUV<T extends BufferGeometry>(geometry: T): T {
   return geometry;
 }
 
+/** 나무 부재 하나의 UV: u 가 부재의 가장 긴 쪽을 따라가, 결이 기둥에서는 세로로, 보에서는 가로로 흐른다. */
+export function grainUV<T extends BufferGeometry>(geometry: T): T {
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox!;
+  const size = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z];
+  const long = size.indexOf(Math.max(...size));
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) {
+    const p = [position.getX(i), position.getY(i), position.getZ(i)];
+    const n = [Math.abs(normal.getX(i)), Math.abs(normal.getY(i)), Math.abs(normal.getZ(i))];
+    const facing = n.indexOf(Math.max(...n));
+    // 마구리(결을 가로지른 면)는 남은 두 축으로 입힌다.
+    const [a, b] = facing === long ? [0, 1, 2].filter((axis) => axis !== long) : [long, 3 - long - facing];
+    uv[i * 2] = p[a];
+    uv[i * 2 + 1] = p[b];
+  }
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+  return geometry;
+}
+
 /** 재질별로 도형을 모았다가 한 메시씩으로 합친다 */
 export class Batcher {
   private parts = new Map<Material, BufferGeometry[]>();
@@ -476,7 +521,7 @@ export class Batcher {
     let g = geometry.index ? geometry.toNonIndexed() : geometry;
     if (g !== geometry) geometry.dispose();
     if (!g.getAttribute('normal')) g.computeVertexNormals();
-    if (remap || !g.getAttribute('uv')) g = worldUV(g);
+    if (remap || !g.getAttribute('uv')) g = material.userData.grain ? grainUV(g) : worldUV(g);
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
     const list = this.parts.get(material);
     if (list) list.push(g);
@@ -508,6 +553,7 @@ export class Batcher {
     const position = g.getAttribute('position');
     for (let i = 0; i < uv.count; i++) {
       if (Math.abs(normal.getY(i)) > 0.9) uv.setXY(i, position.getX(i), position.getZ(i));
+      else if (material.userData.grain) uv.setXY(i, uv.getY(i) * height, uv.getX(i) * Math.PI * 2 * radius);
       else uv.setXY(i, uv.getX(i) * Math.PI * 2 * radius, uv.getY(i) * height);
     }
     return this.add(material, g.translate(x, y + height / 2, z), false);

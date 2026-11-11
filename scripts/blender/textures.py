@@ -567,7 +567,46 @@ def gravel():
     emit('gravel', tint(lum, tone * 0.5 + (cloud - 0.5) * 0.4), h, size, rough, cavity_ao(h, 0.012, (1.5, 4, 10)), strength=0.8)
 
 
-ALL = {'pavers': pavers, 'stone': stone, 'ashlar': ashlar, 'concrete': concrete, 'panel': panel, 'plaster': plaster, 'roof': roof, 'asphalt': asphalt, 'grass': grass, 'wood': wood, 'bark': bark, 'tile': tile, 'metal': metal, 'gravel': gravel,
+def timber():
+    """기둥·보·창살에 쓰는 통나무 결. 마루널(wood)과 달리 이음매가 없고, 결이 u 방향으로 끊기지 않고 이어진다."""
+    tile = 2.0
+    base = fbm(141, 2.0, stretch=(10.0, 1.0))
+    rings = 0.5 + 0.5 * np.sin(base * 30 * np.pi)
+    pore = fbm(142, 0.8, lo=30, stretch=(9.0, 1.0))
+    cloud = fbm(143, 2.4, stretch=(3.0, 1.0))
+    crack = smooth(0.8, 0.9, fbm(144, 1.6, lo=6, stretch=(24.0, 1.0)))  # 결을 따라 마르며 난 가는 틈
+    h = (rings - 0.5) * 0.0004 - smooth(0.7, 0.9, pore) * 0.0003 - crack * 0.0012
+    lum = 0.86 - rings * 0.1 + (base - 0.5) * 0.1 + (cloud - 0.5) * 0.08 - smooth(0.72, 0.92, pore) * 0.05 - crack * 0.16
+    color = tint(lum, (rings - 0.5) * 0.5 + (cloud - 0.5) * 0.6)
+    rough = 0.8 + (rings - 0.5) * 0.12 + crack * 0.1
+    emit('timber', color, h, tile, rough, cavity_ao(h, 0.0012, (1.2, 3)))
+
+
+def granite():
+    """정으로 다듬은 화강석 (주춧돌, 석등, 디딤돌, 댓돌). 줄눈이 없다."""
+    tile = 2.0
+    fine = fbm(151, 0.4, lo=40)
+    mid = fbm(152, 1.2, lo=8)
+    cloud = fbm(153, 2.4)
+    dark = smooth(0.74, 0.88, fbm(154, 0.3, lo=50))   # 검은 알갱이
+    light = smooth(0.78, 0.92, fbm(155, 0.3, lo=50))  # 흰 알갱이
+    h = (mid - 0.5) * 0.004 + (fine - 0.5) * 0.0015
+    lum = 0.8 + (cloud - 0.5) * 0.1 + (mid - 0.5) * 0.08 - dark * 0.2 + light * 0.1
+    emit('granite', tint(lum, (cloud - 0.5) * 0.5), h, tile, 0.9 + (fine - 0.5) * 0.12, cavity_ao(h, 0.004, (1.5, 4)))
+
+
+def stucco():
+    """칠한 회벽 (전시실의 흰 벽). 흙손 자국 없이, 롤러로 칠한 잔 오돌토돌함과 아주 옅은 얼룩만 있다."""
+    tile = 3.0
+    cloud = fbm(161, 2.6)
+    mid = fbm(162, 0.9, lo=10)
+    fine = fbm(163, 0.35, lo=60)
+    h = (fine - 0.5) * 0.0005 + (mid - 0.5) * 0.0002
+    lum = 0.92 + (cloud - 0.5) * 0.025 + (mid - 0.5) * 0.012 + (fine - 0.5) * 0.012
+    emit('stucco', tint(lum, (cloud - 0.5) * 0.3), h, tile, 0.94 + (fine - 0.5) * 0.05, cavity_ao(h, 0.0005, (2, 5)))
+
+
+ALL = {'pavers': pavers, 'stone': stone, 'ashlar': ashlar, 'concrete': concrete, 'panel': panel, 'plaster': plaster, 'roof': roof, 'asphalt': asphalt, 'grass': grass, 'wood': wood, 'bark': bark, 'tile': tile, 'metal': metal, 'gravel': gravel, 'timber': timber, 'granite': granite, 'stucco': stucco,
        'tower_stone': tower_stone, 'tower_brick': tower_brick, 'tower_panel': tower_panel, 'tower_glass': tower_glass}
 for key, make in ALL.items():
     if not ONLY or key in ONLY:
