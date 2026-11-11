@@ -32,3 +32,4 @@ npm run credits
 - 모델(`public/models/`)은 git 에 없습니다. Vercel Blob 저장소 `museum-models` 에 따로 올리며, 사이트는 환경 변수 `VITE_MODEL_BASE_URL` 로 그 주소를 받습니다. 유물이 바뀌면 `npm run upload` 를 실행합니다.
 - Hobby 요금제 한도는 Blob 저장 1GB, 월 전송 10GB 입니다. 넘으면 과금되지 않고 30일간 Blob 을 쓸 수 없게 되므로, 모델은 수집 단계의 압축(2048px WebP, Draco)을 거친 것만 올립니다.
 - `.env.local` 에는 Blob 토큰이 있습니다. 커밋하거나 출력에 싣지 않습니다.
+- 이 저장소의 커밋 작성자 이메일은 반드시 `reemrev21@gmail.com` 입니다(`git config --local user.email`). 다른 이메일로 커밋하면 Vercel 이 작성자의 GitHub 계정을 찾지 못해 배포를 막습니다. 새로 받은 저장소라면 커밋 전에 이 설정부터 확인합니다.
