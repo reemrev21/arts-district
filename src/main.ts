@@ -18,6 +18,7 @@ import './style.css';
 import { createFloorMap } from './ui/floorMap';
 import { createHud, floorFromKey } from './ui/hud';
 import { createMenu, type GuideRoom, type MapData, type MenuTab } from './ui/menu';
+import { createMapNudge } from './ui/mapNudge';
 import { createMinimap } from './ui/minimap';
 import { DEFAULT_VOLUME, loadSettings, loadSound, saveSettings, saveSound, type Settings } from './ui/settings';
 import { createStart } from './ui/start';
@@ -235,9 +236,18 @@ function run(renderer: THREE.WebGLRenderer) {
   };
   const minimap = createMinimap({
     map: mapData,
-    onMuseum: (id) => void travel(id),
-    onSpot: (x, z) => void travelTo(x, z),
+    onMuseum: (id) => {
+      mapNudge.used();
+      void travel(id);
+    },
+    onSpot: (x, z) => {
+      mapNudge.used();
+      void travelTo(x, z);
+    },
+    canStand: (x, z) => standAt(districtPlan.walkable, x, z) !== null,
   });
+  // 지도나 바로가기를 쓰지 않고 거리를 계속 걷는 사람에게, 지도를 눌러 옮겨 갈 수 있다고 한 번 알린다.
+  const mapNudge = createMapNudge(() => minimap.nudge());
 
   const floorMap = createFloorMap({
     onSpot: (x, z, roomId) => void goToSpot(x, z, roomId),
@@ -255,8 +265,14 @@ function run(renderer: THREE.WebGLRenderer) {
     onMap: () => openMenu('map'),
     onGuide: () => openMenu('guide'),
     counts,
-    onEnter: (id) => void enterMuseum(id, false),
-    onTravel: (id) => void travel(id),
+    onEnter: (id) => {
+      mapNudge.used();
+      void enterMuseum(id, false);
+    },
+    onTravel: (id) => {
+      mapNudge.used();
+      void travel(id);
+    },
     onExit: () => void exitMuseum(),
     onInteract: () => interact(),
   });
@@ -272,10 +288,12 @@ function run(renderer: THREE.WebGLRenderer) {
     },
     onTravel: (id) => {
       menu.close();
+      mapNudge.used();
       void travel(id);
     },
     onEnter: (id) => {
       menu.close();
+      mapNudge.used();
       void enterMuseum(id, false);
     },
     onFloor: (index) => {
@@ -823,6 +841,7 @@ function run(renderer: THREE.WebGLRenderer) {
     lastFeet.copy(controls.position);
     if (!busy && moved < 1) {
       walked += moved;
+      if (!inside) mapNudge.walk(moved);
       if (walked > STRIDE) {
         walked = 0;
         audio.step();

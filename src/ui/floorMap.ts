@@ -62,7 +62,11 @@ export function createFloorMap(options: {
   let floorButtons: HTMLButtonElement[] = [];
   const captionRoom = document.createElement('span');
   captionRoom.className = 'floormap-caption-room';
-  caption.append(captionRoom);
+  // 눌러서 옮겨 갈 수 있다는 것을 늘 적어 둔다.
+  const captionHint = document.createElement('span');
+  captionHint.className = 'floormap-caption-hint';
+  captionHint.textContent = '지도를 눌러 바로 이동';
+  caption.append(captionRoom, captionHint);
   element.append(floors, chart, caption);
 
   let plan: InteriorPlan | null = null;
@@ -121,7 +125,7 @@ export function createFloorMap(options: {
     cone.append(svg('stop', { offset: 0, class: 'minimap-cone-near' }), svg('stop', { offset: 1, class: 'minimap-cone-far' }));
     const defs = svg('defs', {});
     defs.append(cone);
-    chart.append(svg('title', {}, '누른 곳으로 이동'), defs);
+    chart.append(defs);
 
     // 아래층에서 뚫려 올라온 자리: 바닥이 없어 갈 수 없다.
     for (const slot of museum.floors[floor]?.voids ?? []) {

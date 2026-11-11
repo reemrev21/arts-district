@@ -13,6 +13,7 @@ export interface Start {
 const HELP: [string, string][] = [
   ['끌기', '둘러보기'],
   ['바닥 누르기', '걸어가기'],
+  ['지도 누르기', '바로 이동'],
   ['W A S D', '걷기'],
   ['Shift', '달리기'],
   ['E', '입장, 앉기, 살펴보기'],

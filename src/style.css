@@ -317,6 +317,8 @@ select option { background: var(--ink-2); color: var(--paper); }
   backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14); transition: background 200ms;
 }
+.hud-minimap { outline: 2px solid transparent; outline-offset: 0; }
+.hud-minimap.is-nudged { outline-color: var(--paper); }
 .hud-minimap:hover { background: rgba(var(--ink-rgb), 0.88); }
 .hud-minimap svg { display: block; width: 100%; height: auto; overflow: hidden; }
 .minimap-lawn { fill: rgba(134, 164, 112, 0.2); }
@@ -333,6 +335,32 @@ select option { background: var(--ink-2); color: var(--paper); }
 .minimap-cone-near { stop-color: var(--paper-strong); stop-opacity: 0.42; }
 .minimap-cone-far { stop-color: var(--paper-strong); stop-opacity: 0; }
 .minimap-arrow { fill: var(--paper-strong); stroke: var(--ink); stroke-width: 0.8; stroke-linejoin: round; }
+/* 마우스를 올린 자리의 갈 곳 표시 */
+.minimap-pin { display: none; pointer-events: none; }
+.minimap-pin.is-shown { display: inline; }
+.minimap-pin-ring { fill: none; stroke: var(--paper-strong); stroke-opacity: 0.7; stroke-width: 0.8; }
+.minimap-pin-dot { fill: var(--paper-strong); stroke: var(--ink); stroke-width: 0.6; }
+/* 지도 아래의 글: 눌러서 옮겨 갈 수 있다는 것을 늘 적어 두고, 올린 곳이 어디로 가는지 알린다 */
+.minimap-caption {
+  margin: 6px 0 0; padding: 5px 2px 0; border-top: 1px solid var(--line); text-align: center;
+  font-size: 0.72rem; line-height: 1.4; letter-spacing: 0.03em; color: var(--paper-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.minimap-caption.is-live { color: var(--paper); }
+/* 계속 걷기만 하는 사람에게 한 번 띄우는 알림: 테두리를 밝히고 지도 아래에 말풍선을 단다 */
+.minimap-nudge {
+  position: absolute; right: 0; top: calc(100% + 10px); width: max-content; max-width: min(21rem, 78vw); margin: 0; word-break: keep-all;
+  padding: 0.55rem 0.85rem; font-size: 0.82rem; line-height: 1.45; color: var(--ink); background: var(--paper);
+  pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(-4px);
+  transition: opacity 400ms, transform 400ms, visibility 0s 400ms;
+}
+.minimap-nudge::before { content: ''; position: absolute; right: 22px; bottom: 100%; border: 6px solid transparent; border-bottom-color: var(--paper); }
+.hud-minimap.is-nudged { border-color: var(--paper); animation: minimap-nudge 1.5s ease-in-out 3; }
+.hud-minimap.is-nudged .minimap-caption { color: var(--paper); }
+.hud-minimap.is-nudged .minimap-nudge { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+@keyframes minimap-nudge {
+  50% { outline-offset: 5px; outline-color: transparent; }
+}
 /* 층 미니맵: 박물관 안에서 같은 자리에 보이는 지금 층의 평면도. 전시실은 박물관 색으로 옅게 깔고, 지금 있는 방만 짙게 한다 */
 .floormap-void { fill: none; stroke: var(--paper-faint); stroke-width: 0.25; stroke-dasharray: 1 1; pointer-events: none; }
 .floormap-room { fill: rgba(128, 128, 122, 0.16); fill-opacity: 1; transition: fill-opacity 160ms; }
@@ -366,6 +394,7 @@ select option { background: var(--ink-2); color: var(--paper); }
 .floormap-floor-title { min-width: 0; margin-left: auto; padding-left: 0.4rem; font-size: 0.72rem; letter-spacing: 0.03em; color: var(--paper-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .floormap-caption { margin-top: 6px; padding: 5px 2px 0; border-top: 1px solid var(--line); font-size: 0.72rem; line-height: 1.4; letter-spacing: 0.03em; }
 .floormap-caption-room { display: block; color: var(--paper); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.floormap-caption-hint { display: block; color: var(--paper-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hud-fps { position: absolute; right: 20px; bottom: 16px; pointer-events: none; font-size: 0.75rem; color: var(--paper-faint); font-variant-numeric: tabular-nums; }
 
 /* 장소를 옮길 때 화면을 덮는다 */
@@ -615,7 +644,7 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .floormap-name, .floormap-exit-name, .floormap-floor-title { display: none; }
   .floormap-floors { margin-bottom: 4px; }
   .floormap-floors button { flex: 1; min-width: 0; padding: 0; }
-  .floormap-caption { margin-top: 3px; padding-top: 3px; font-size: 0.66rem; }
+  .floormap-caption, .minimap-caption { margin-top: 3px; padding-top: 3px; font-size: 0.66rem; }
   .minimap-site { fill-opacity: 0.5; }
   .hud-bar { left: 8px; right: 8px; transform: none; justify-content: space-between; }
   .hud-nav-name { display: none; }
@@ -645,5 +674,6 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
 }
 @media (prefers-reduced-motion: reduce) {
   button, select, .floormap-floors button, .hud-room, .fade, .hud-bar, .hud-nav-card, .hud-nav-button::after, .hud-street::after, .hud-tip, .start-arrow { transition: none; }
-  .menu, .chart-here-ring, .start-plinth, .start-title-word > span { animation: none; }
+  .menu, .chart-here-ring, .start-plinth, .start-title-word > span, .hud-minimap.is-nudged { animation: none; }
+  .minimap-nudge { transition: none; }
 }

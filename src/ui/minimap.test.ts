@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapData } from './menu';
-import { MAP_PAD, TRAIL_MAX, createMinimap, mapView, extendTrail, pickDestination, pointOnMap, type Trail } from './minimap';
+import { MAP_HINT, MAP_NUDGE, MAP_PAD, NUDGE_MS, TRAIL_MAX, createMinimap, mapView, extendTrail, pickDestination, pointOnMap, type Trail } from './minimap';
 
 const map: MapData = {
   bounds: [-92, -70, 92, 98],
@@ -97,7 +97,10 @@ describe('createMinimap', () => {
     const view = mapView(map);
     chart.getBoundingClientRect = () => ({ left: 0, top: 0, width: view[2] - view[0], height: view[3] - view[1] }) as DOMRect;
     const clickAt = (x: number, z: number) => chart.dispatchEvent(new MouseEvent('click', { clientX: x - view[0], clientY: z - view[1], bubbles: true }));
-    return { minimap, onMuseum, onSpot, clickAt };
+    const moveTo = (x: number, z: number) => chart.dispatchEvent(new MouseEvent('pointermove', { clientX: x - view[0], clientY: z - view[1] }));
+    const caption = minimap.element.querySelector('.minimap-caption')!;
+    const pin = minimap.element.querySelector('.minimap-pin')!;
+    return { minimap, chart, onMuseum, onSpot, clickAt, moveTo, caption, pin };
   };
 
   beforeEach(() => {
@@ -144,6 +147,56 @@ describe('createMinimap', () => {
     const withDoors: MapData = { ...map, sites: map.sites.map((site) => ({ ...site, door: [0, site.rect[3]] as [number, number] })) };
     const minimap = createMinimap({ map: withDoors, onMuseum, onSpot: vi.fn() });
     expect(minimap.element.querySelectorAll('.minimap-door')).toHaveLength(2);
+  });
+
+  it('지도를 눌러 옮겨 갈 수 있다고 늘 적어 둔다', () => {
+    const { caption } = make();
+    expect(caption.textContent).toBe(MAP_HINT);
+  });
+
+  it('박물관에 마우스를 올리면 그 앞으로 간다고 알린다', () => {
+    const { moveTo, caption, pin } = make();
+    moveTo(0, -40);
+    expect(caption.textContent).toBe('ATELIER 앞으로 이동');
+    expect(pin.classList.contains('is-shown')).toBe(false);
+  });
+
+  it('길에 마우스를 올리면 그 자리에 갈 곳을 표시하고, 벗어나면 지운다', () => {
+    const { chart, moveTo, caption, pin } = make();
+    moveTo(-40, 34);
+    expect(caption.textContent).toBe('이 자리로 이동');
+    expect(pin.classList.contains('is-shown')).toBe(true);
+    expect(pin.getAttribute('transform')).toBe('translate(-40 34)');
+    chart.dispatchEvent(new MouseEvent('pointerleave'));
+    expect(caption.textContent).toBe(MAP_HINT);
+    expect(pin.classList.contains('is-shown')).toBe(false);
+  });
+
+  it('설 수 없는 자리에는 갈 곳을 표시하지 않는다', () => {
+    const minimap = createMinimap({ map, onMuseum: vi.fn(), onSpot: vi.fn(), canStand: () => false });
+    const chart = minimap.element.querySelector('svg')!;
+    chart.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    chart.dispatchEvent(new MouseEvent('pointermove', { clientX: 50, clientY: 60 }));
+    expect(minimap.element.querySelector('.minimap-caption')!.textContent).toBe(MAP_HINT);
+    expect(minimap.element.querySelector('.minimap-pin')!.classList.contains('is-shown')).toBe(false);
+  });
+
+  it('알림을 띄우면 말풍선이 잠깐 보였다가 사라진다', () => {
+    vi.useFakeTimers();
+    const { minimap } = make();
+    minimap.nudge();
+    expect(minimap.element.classList.contains('is-nudged')).toBe(true);
+    expect(minimap.element.querySelector('.minimap-nudge')!.textContent).toBe(MAP_NUDGE);
+    vi.advanceTimersByTime(NUDGE_MS);
+    expect(minimap.element.classList.contains('is-nudged')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('지도를 누르면 알림을 바로 거둔다', () => {
+    const { minimap, clickAt } = make();
+    minimap.nudge();
+    clickAt(0, -40);
+    expect(minimap.element.classList.contains('is-nudged')).toBe(false);
   });
 
   it('숨기면 보이지 않는다', () => {

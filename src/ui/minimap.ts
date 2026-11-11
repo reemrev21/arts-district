@@ -1,4 +1,5 @@
 // 미니맵: 거리를 걷는 동안 늘 보이는 작은 지구 지도. 내 자리와 보는 쪽, 걸어온 길을 보여 주고, 누른 곳으로 옮겨 준다.
+// 눌러서 옮겨 갈 수 있다는 것은 지도 아래의 글로 늘 알리고, 마우스를 올린 곳이 어디로 가는지도 그 글에 적는다.
 import { MUSEUMS, type MuseumId } from '../data/museums';
 import { MUSEUM_TINT } from '../world/emblem';
 import { inRect, type Rect } from '../world/types';
@@ -59,9 +60,18 @@ export function extendTrail(trail: Trail, x: number, z: number): boolean {
   return true;
 }
 
+/** 지도 아래에 늘 적어 두는 글 */
+export const MAP_HINT = '지도를 눌러 바로 이동';
+/** 계속 걷기만 하는 사람에게 띄우는 알림 */
+export const MAP_NUDGE = '멀리 가시나요? 지도에서 박물관을 누르면 바로 갑니다';
+/** 알림을 띄워 두는 시간 (ms) */
+export const NUDGE_MS = 9000;
+
 export interface Minimap {
   readonly element: HTMLElement;
   setVisible(visible: boolean): void;
+  /** 지도를 눌러 옮겨 갈 수 있다고 잠깐 알린다 (테두리를 밝히고 말풍선을 띄운다) */
+  nudge(): void;
   /** 내 자리(거리 좌표)와 보는 쪽(yaw, 0 이면 북쪽) */
   update(x: number, z: number, yaw: number): void;
 }
@@ -82,12 +92,13 @@ export function createMinimap(options: {
   onMuseum: (id: MuseumId) => void;
   /** 박물관이 아닌 자리를 눌렀다 (거리 좌표) */
   onSpot: (x: number, z: number) => void;
+  /** 그 자리에 설 수 있는지. 설 수 없는 자리에는 갈 곳 표시를 하지 않는다 (주지 않으면 어디든 설 수 있다고 본다) */
+  canStand?: (x: number, z: number) => boolean;
 }): Minimap {
   const { map } = options;
   const bounds = mapView(map);
   const element = document.createElement('div');
   element.className = 'hud-minimap';
-  element.title = '누른 곳으로 이동';
 
   const chart = svg('svg', { viewBox: `${bounds[0]} ${bounds[1]} ${bounds[2] - bounds[0]} ${bounds[3] - bounds[1]}`, role: 'img', 'aria-label': '미니맵: 누른 곳으로 이동합니다' });
   // 보는 쪽 부채꼴은 멀어질수록 옅어진다.
@@ -120,12 +131,46 @@ export function createMinimap(options: {
     svg('path', { class: 'minimap-view', d: 'M0 0L-16 -25.4A30 30 0 0 1 16 -25.4Z', fill: 'url(#minimap-cone)' }),
     svg('path', { class: 'minimap-arrow', d: 'M0 -7.5L5.4 5.6L0 2.8L-5.4 5.6Z' }),
   );
-  chart.append(trailPath, me);
-  element.append(chart);
+  // 마우스를 올린 자리에 찍는 갈 곳 표시
+  const pin = svg('g', { class: 'minimap-pin' });
+  pin.append(svg('circle', { r: 5.5, class: 'minimap-pin-ring' }), svg('circle', { r: 2, class: 'minimap-pin-dot' }));
+  chart.append(trailPath, pin, me);
+  const caption = document.createElement('p');
+  caption.className = 'minimap-caption';
+  caption.textContent = MAP_HINT;
+  const bubble = document.createElement('p');
+  bubble.className = 'minimap-nudge';
+  bubble.setAttribute('role', 'status');
+  element.append(chart, caption, bubble);
+
+  const goalAt = (event: MouseEvent): Destination => {
+    const [x, z] = pointOnMap(bounds, chart.getBoundingClientRect(), event.clientX, event.clientY);
+    return pickDestination(map, round(x), round(z));
+  };
+  /** 올린 곳이 어디로 가는지 글과 표시로 보여 준다. null 이면 처음 글로 돌아간다 */
+  const preview = (goal: Destination | null) => {
+    const spot = goal?.kind === 'spot' && (options.canStand?.(goal.x, goal.z) ?? true) ? goal : null;
+    const museum = goal?.kind === 'museum' ? MUSEUMS.find((one) => one.id === goal.id) : null;
+    caption.textContent = museum ? `${museum.name} 앞으로 이동` : spot ? '이 자리로 이동' : MAP_HINT;
+    caption.classList.toggle('is-live', Boolean(museum || spot));
+    pin.classList.toggle('is-shown', Boolean(spot));
+    if (spot) pin.setAttribute('transform', `translate(${spot.x} ${spot.z})`);
+  };
+  chart.addEventListener('pointermove', (event) => {
+    // 터치는 올려 둘 수 없다: 누르고 나면 표시가 남으므로 보여 주지 않는다.
+    if (event.pointerType !== 'touch') preview(goalAt(event));
+  });
+  chart.addEventListener('pointerleave', () => preview(null));
+
+  let nudgeTimer = 0;
+  const endNudge = () => {
+    window.clearTimeout(nudgeTimer);
+    element.classList.remove('is-nudged');
+  };
 
   chart.addEventListener('click', (event) => {
-    const [x, z] = pointOnMap(bounds, chart.getBoundingClientRect(), event.clientX, event.clientY);
-    const goal = pickDestination(map, round(x), round(z));
+    endNudge();
+    const goal = goalAt(event);
     if (goal.kind === 'museum') options.onMuseum(goal.id);
     else options.onSpot(goal.x, goal.z);
   });
@@ -136,6 +181,14 @@ export function createMinimap(options: {
     element,
     setVisible(visible) {
       element.hidden = !visible;
+      if (!visible) endNudge();
+    },
+    nudge() {
+      if (element.hidden) return;
+      bubble.textContent = MAP_NUDGE;
+      element.classList.add('is-nudged');
+      window.clearTimeout(nudgeTimer);
+      nudgeTimer = window.setTimeout(endNudge, NUDGE_MS);
     },
     update(x, z, yaw) {
       const transform = `translate(${round(x)} ${round(z)}) rotate(${Math.round((-yaw * 180) / Math.PI)})`;
