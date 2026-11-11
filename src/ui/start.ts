@@ -2,7 +2,7 @@
 // 출처와 비공식 안내는 이용조건이므로 이 화면에서 지우거나 숨기지 않는다.
 import { MUSEUMS, type MuseumId } from '../data/museums';
 import { MUSEUM_TINT } from '../world/emblem';
-import { CREDITS_TITLE, CREDITS_URL, DISCLAIMER } from './credits';
+import { DISCLAIMER } from './credits';
 import { DISTRICT_NAME } from './hud';
 
 export interface Start {
@@ -49,6 +49,7 @@ export function createStart(options: {
   counts: Record<MuseumId, number>;
   webgl: boolean;
   onEnter: () => void;
+  onCredits: () => void;
 }): Start {
   const root = el('main', 'start');
   root.hidden = true;
@@ -123,9 +124,9 @@ export function createStart(options: {
   }
   sources.append(list);
   const notice = el('div', 'start-notice');
-  // 아직 거리에 들어가기 전이므로 같은 창에서 출처 페이지로 넘어간다.
-  const credits = el('a', 'start-credits', CREDITS_TITLE);
-  credits.href = CREDITS_URL;
+  const credits = el('button', 'start-credits', '출처와 라이선스');
+  credits.type = 'button';
+  credits.addEventListener('click', options.onCredits);
   notice.append(el('p', 'start-disclaimer', DISCLAIMER), el('p', '', CHANGE_NOTE), credits);
   legal.append(sources, notice);
 
