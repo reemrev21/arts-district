@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MUSEUMS, type MuseumId } from '../data/museums';
+import { CREDITS_URL } from './credits';
 import { createMenu, type GuideRoom, type MapData } from './menu';
 import type { Settings } from './settings';
 
@@ -23,7 +24,6 @@ const make = () => {
   const handlers = {
     onSettings: vi.fn(),
     onClose: vi.fn(),
-    onCredits: vi.fn(),
     onTravel: vi.fn(),
     onEnter: vi.fn(),
     onFloor: vi.fn(),
@@ -183,9 +183,12 @@ describe('설정', () => {
     expect(onSettings).toHaveBeenLastCalledWith({ ...settings, volume: 0.2, autoRun: true });
   });
 
-  it('출처와 라이선스를 열 수 있다', () => {
-    const { onCredits } = make();
-    buttons('.menu-foot button').find((button) => button.textContent === '출처와 라이선스')!.click();
-    expect(onCredits).toHaveBeenCalledOnce();
+  it('출처와 라이선스 페이지를 새 창으로 여는 링크를 둔다', () => {
+    make();
+    const link = document.querySelector<HTMLAnchorElement>('.menu-foot a')!;
+    expect(link.textContent).toBe('출처와 라이선스');
+    expect(link.getAttribute('href')).toBe(CREDITS_URL);
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
   });
 });

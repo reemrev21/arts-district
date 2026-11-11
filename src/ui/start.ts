@@ -1,8 +1,8 @@
-// 시작 화면: 거리 풍경을 위에 그대로 두고, 아래에 제목과 입장, 다섯 박물관 안내, 자료 출처를 차례로 놓는다.
+// 시작 화면: 제목은 하늘에 걸고 거리 풍경은 가운데에 그대로 비워 두며, 아래에 입장, 다섯 박물관 안내, 자료 출처를 놓는다.
 // 출처와 비공식 안내는 이용조건이므로 이 화면에서 지우거나 숨기지 않는다.
 import { MUSEUMS, type MuseumId } from '../data/museums';
 import { MUSEUM_TINT } from '../world/emblem';
-import { DISCLAIMER } from './credits';
+import { CREDITS_TITLE, CREDITS_URL, DISCLAIMER } from './credits';
 import { DISTRICT_NAME } from './hud';
 
 export interface Start {
@@ -36,6 +36,8 @@ const SOURCES: { holder: string; links: [string, string][] }[] = [
     ],
   },
 ];
+/** 제목: 지구 이름을 낱말로 나눠 적는다 (대소문자는 글꼴에 맞춰 화면에서만 바꾼다) */
+const TITLE = DISTRICT_NAME.split(' ').map((word) => word[0] + word.slice(1).toLowerCase());
 const CHANGE_NOTE = '모델은 화면에 맞게 형식과 용량을 바꿔 실었고, 유물마다 소장처와 원본 주소를 함께 적습니다.';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -49,29 +51,37 @@ export function createStart(options: {
   counts: Record<MuseumId, number>;
   webgl: boolean;
   onEnter: () => void;
-  onCredits: () => void;
 }): Start {
   const root = el('main', 'start');
   root.hidden = true;
   const total = Object.values(options.counts).reduce((sum, count) => sum + count, 0);
 
-  // 맨 위: 어디인지와, 공식 서비스가 아니라는 점을 가장 먼저 보인다.
-  const top = el('header', 'start-top');
-  top.append(el('p', 'start-tag', '비공식 가상 박물관'));
+  // 서비스 이름은 거리의 표지판과 같은 지구 이름이다. 낱말마다 줄을 나눌 수 있게 따로 싼다.
+  const title = el('h1', 'start-title');
+  title.lang = 'en';
+  title.setAttribute('aria-label', TITLE.join(' '));
+  for (const word of TITLE) {
+    const line = el('span', 'start-title-word');
+    line.setAttribute('aria-hidden', 'true');
+    line.append(el('span', '', word));
+    title.append(line);
+  }
 
   const intro = el('section', 'start-intro');
-  const headline = el('div', 'start-headline');
-  // 서비스 이름은 거리의 표지판과 같은 지구 이름이다.
-  const title = el('h1', '', DISTRICT_NAME);
-  title.lang = 'en';
-  headline.append(
-    title,
-    el('p', 'start-lead', `스미스소니언 협회와 국가유산청이 공개한 3D 유물 ${total}점을,\n거리를 따라 선 다섯 박물관에서 걸어서 둘러봅니다.`),
-  );
+  const lead = el('p', 'start-lead', `스미스소니언 협회와 국가유산청이 공개한 3D 유물 ${total}점을,\n거리를 따라 선 다섯 박물관에서 걸어서 둘러봅니다.`);
   const entry = el('div', 'start-entry');
   const enter = el('button', 'primary', '거리로 들어가기');
   enter.type = 'button';
   enter.addEventListener('click', options.onEnter);
+  // 들어가는 방향을 가리키는 가는 화살표: 가리키면 앞으로 조금 나아간다.
+  enter.insertAdjacentHTML(
+    'beforeend',
+    '<svg class="start-arrow" viewBox="0 0 28 12" width="28" height="12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 6h26M21.5 1 27 6l-5.5 5"/></svg>',
+  );
+  // 시작하면 이 버튼에 초점이 가 있으므로, 키보드로는 Enter 만 눌러도 들어간다는 것을 알린다.
+  const enterKey = el('kbd', 'start-key', 'Enter');
+  enterKey.setAttribute('aria-hidden', 'true');
+  enter.append(enterKey);
   if (options.webgl) {
     const help = el('dl', 'start-help');
     for (const [key, what] of HELP) {
@@ -89,7 +99,7 @@ export function createStart(options: {
       ),
     );
   }
-  intro.append(headline, entry);
+  intro.append(lead, entry);
 
   const board = el('ol', 'directory');
   board.setAttribute('aria-label', '박물관 안내');
@@ -99,9 +109,9 @@ export function createStart(options: {
     row.append(
       el('span', 'directory-no', museum.no),
       el('strong', 'directory-name', museum.name),
+      el('span', 'directory-count', `${options.counts[museum.id]}점`),
       el('span', 'directory-title', museum.title),
       el('span', 'directory-theme', museum.theme),
-      el('span', 'directory-count', `${options.counts[museum.id]}점`),
     );
     board.append(row);
   }
@@ -124,15 +134,15 @@ export function createStart(options: {
   }
   sources.append(list);
   const notice = el('div', 'start-notice');
-  const credits = el('button', 'start-credits', '출처와 라이선스');
-  credits.type = 'button';
-  credits.addEventListener('click', options.onCredits);
+  // 아직 거리에 들어가기 전이므로 같은 창에서 출처 페이지로 넘어간다.
+  const credits = el('a', 'start-credits', CREDITS_TITLE);
+  credits.href = CREDITS_URL;
   notice.append(el('p', 'start-disclaimer', DISCLAIMER), el('p', '', CHANGE_NOTE), credits);
   legal.append(sources, notice);
 
   const plinth = el('div', 'start-plinth');
   plinth.append(intro, board, legal);
-  root.append(top, plinth);
+  root.append(title, plinth);
   if (!options.webgl) root.classList.add('is-flat');
   document.body.append(root);
 

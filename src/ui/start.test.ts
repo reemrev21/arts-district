@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DISCLAIMER } from './credits';
+import { afterEach, describe, expect, it } from 'vitest';
+import { CREDITS_URL, DISCLAIMER } from './credits';
 import { createStart } from './start';
 
 const counts = { heritage: 28, atelier: 35, archive: 31, natura: 99, cosmos: 11 };
 const open = (over: Partial<Parameters<typeof createStart>[0]> = {}) => {
-  createStart({ counts, webgl: true, onEnter: () => {}, onCredits: () => {}, ...over }).show();
+  createStart({ counts, webgl: true, onEnter: () => {}, ...over }).show();
   return document.querySelector('.start') as HTMLElement;
 };
 
@@ -15,7 +15,6 @@ describe('시작 화면', () => {
   it('공식 서비스가 아니라는 안내 문구를 그대로 싣는다', () => {
     const root = open();
     expect(root.querySelector('.start-disclaimer')?.textContent).toBe(DISCLAIMER);
-    expect(root.querySelector('.start-tag')?.textContent).toContain('비공식');
   });
 
   it('두 출처의 이름과 이용조건, 출처 사이트 링크를 보여 준다', () => {
@@ -29,14 +28,16 @@ describe('시작 화면', () => {
     expect(hrefs).toEqual(
       expect.arrayContaining(['https://www.si.edu/openaccess', 'https://www.data.go.kr', 'https://www.kogl.or.kr/info/license.do']),
     );
-    for (const a of legal.querySelectorAll('a')) expect(a.rel).toContain('noopener');
+    // 바깥 사이트로 나가는 링크만 해당한다 (출처와 라이선스 페이지는 같은 사이트 안이다).
+    const outbound = [...legal.querySelectorAll('a')].filter((a) => /^https?:/.test(a.getAttribute('href') ?? ''));
+    expect(outbound).toHaveLength(4);
+    for (const a of outbound) expect(a.rel).toContain('noopener');
   });
 
-  it('출처와 라이선스 화면을 열 수 있다', () => {
-    const onCredits = vi.fn();
-    const root = open({ onCredits });
-    (root.querySelector('.start-credits') as HTMLButtonElement).click();
-    expect(onCredits).toHaveBeenCalledOnce();
+  it('출처와 라이선스 페이지로 가는 링크를 둔다', () => {
+    const link = open().querySelector('.start-credits') as HTMLAnchorElement;
+    expect(link.textContent).toBe('출처와 라이선스');
+    expect(link.getAttribute('href')).toBe(CREDITS_URL);
   });
 
   it('다섯 박물관과 유물 수를 보여 주고, 합계를 소개 글에 적는다', () => {
@@ -50,6 +51,6 @@ describe('시작 화면', () => {
     expect(root.querySelector('.primary')).toBeNull();
     expect(root.querySelector('.start-fallback')).not.toBeNull();
     expect(root.querySelector('.start-disclaimer')?.textContent).toBe(DISCLAIMER);
-    expect(root.querySelector('.start-credits')).not.toBeNull();
+    expect(root.querySelector('.start-credits')?.getAttribute('href')).toBe(CREDITS_URL);
   });
 });

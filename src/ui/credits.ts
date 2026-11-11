@@ -1,9 +1,12 @@
-// 출처와 라이선스 화면. 전시 중인 모든 유물의 출처표시 문구를 빠짐없이 싣는다.
+// 출처와 라이선스 페이지. 전시 중인 모든 유물의 출처표시 문구를 빠짐없이 싣는다.
 import type { ExhibitInfo } from '../data/catalog';
 import { MUSEUMS } from '../data/museums';
 
 export const DISCLAIMER =
   '이 사이트는 공개 3D 데이터를 활용한 비공식 가상 박물관이며, 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.';
+/** 출처와 라이선스 페이지의 주소 */
+export const CREDITS_URL = '/credits/';
+export const CREDITS_TITLE = '출처와 라이선스';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -37,7 +40,7 @@ function source(title: string, body: string, links: [string, string][]) {
 
 export function renderCredits(catalog: ExhibitInfo[]): HTMLElement {
   const root = el('div', 'credits');
-  root.append(el('h2', '', '출처와 라이선스'), el('p', 'credits-disclaimer', DISCLAIMER));
+  root.append(el('h1', '', CREDITS_TITLE), el('p', 'credits-disclaimer', DISCLAIMER));
 
   root.append(
     source(
@@ -84,5 +87,17 @@ export function renderCredits(catalog: ExhibitInfo[]): HTMLElement {
     section.append(list);
     root.append(section);
   }
+  return root;
+}
+
+/** 페이지 전체: 위에 사이트로 돌아가는 링크를 두고, 그 아래에 출처 목록을 싣는다. */
+export function renderCreditsPage(catalog: ExhibitInfo[]): HTMLElement {
+  const root = el('main', 'credits-page');
+  const nav = el('nav', 'credits-nav');
+  nav.setAttribute('aria-label', '사이트');
+  const home = el('a', 'credits-home', 'Museum District 로 돌아가기');
+  home.href = '/';
+  nav.append(home);
+  root.append(nav, renderCredits(catalog));
   return root;
 }

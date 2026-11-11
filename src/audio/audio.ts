@@ -21,6 +21,9 @@ export interface Audio {
 
 type Ctor = typeof AudioContext;
 
+/** 전체 출력 배율: 음량 설정이 같아도 소리 자체를 이만큼 줄여 낸다 */
+const OUTPUT_LEVEL = 0.9;
+
 export function createAudio(): Audio {
   const Context: Ctor | undefined =
     typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: Ctor }).webkitAudioContext);
@@ -29,7 +32,7 @@ export function createAudio(): Audio {
   let street: GainNode | null = null;
   let indoor: GainNode | null = null;
   let noise: AudioBuffer | null = null;
-  let volume = 0.4;
+  let volume = 0.5;
   let muted = false;
   let place: Place = 'street';
   let museum: MuseumId | null = null;
@@ -44,7 +47,7 @@ export function createAudio(): Audio {
   };
   const apply = () => {
     if (!master || !street || !indoor) return;
-    ramp(master.gain, muted ? volume * 0.25 : volume, 0.4);
+    ramp(master.gain, (muted ? volume * 0.25 : volume) * OUTPUT_LEVEL, 0.4);
     ramp(street.gain, place === 'street' ? 1 : 0, 1.2);
     ramp(indoor.gain, place === 'indoor' ? 1 : 0, 1.2);
   };

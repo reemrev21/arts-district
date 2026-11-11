@@ -4,6 +4,7 @@ import { MUSEUMS, floorLabel, type MuseumDef, type MuseumId } from '../data/muse
 import { MUSEUM_TINT } from '../world/emblem';
 import { QUALITIES, QUALITY_LABELS, type Quality } from '../world/lighting';
 import type { Rect } from '../world/types';
+import { CREDITS_TITLE, CREDITS_URL } from './credits';
 import { DISTRICT_NAME } from './hud';
 import { mapView } from './minimap';
 import type { Settings } from './settings';
@@ -83,7 +84,6 @@ export function createMenu(options: {
   settings: Settings;
   onSettings: (settings: Settings) => void;
   onClose: () => void;
-  onCredits: () => void;
   /** 그 박물관 문 앞으로 간다 */
   onTravel: (id: MuseumId) => void;
   /** 그 박물관으로 들어간다 */
@@ -330,8 +330,11 @@ export function createMenu(options: {
   const exit = el('button', 'menu-exit', '거리로 나가기');
   exit.addEventListener('click', options.onExit);
   exit.hidden = true;
-  const credits = el('button', '', '출처와 라이선스');
-  credits.addEventListener('click', options.onCredits);
+  // 출처 페이지는 새 창으로 연다: 걷던 자리와 불러온 전시실을 잃지 않게 한다.
+  const credits = el('a', 'menu-credits', CREDITS_TITLE);
+  credits.href = CREDITS_URL;
+  credits.target = '_blank';
+  credits.rel = 'noopener';
   foot.append(exit, credits);
 
   panel.append(head, tabs, ...pages.values(), foot);

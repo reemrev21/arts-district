@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { ExhibitInfo } from '../data/catalog';
-import { DISCLAIMER, renderCredits } from './credits';
+import { CREDITS_TITLE, DISCLAIMER, renderCredits, renderCreditsPage } from './credits';
 
 const item = (over: Partial<ExhibitInfo>): ExhibitInfo => ({
   id: 'si-a',
@@ -82,6 +82,14 @@ describe('renderCredits', () => {
     const text = renderCredits([khs]).textContent!;
     expect(text).toContain('외부 이미지·음원·건축 모델은 쓰지 않았고');
     expect(text).toContain('실제 기관과 관계가 없습니다');
+  });
+
+  it('페이지에는 제목과 사이트로 돌아가는 링크, 출처 목록이 함께 있다', () => {
+    const page = renderCreditsPage([item({}), khs]);
+    expect(page.querySelector('h1')!.textContent).toBe(CREDITS_TITLE);
+    expect(page.querySelector('.credits-home')!.getAttribute('href')).toBe('/');
+    expect(page.querySelector('.credits-disclaimer')!.textContent).toBe(DISCLAIMER);
+    expect(page.querySelectorAll('.credits-item')).toHaveLength(2);
   });
 
   it('제목에 든 HTML 은 글자로만 보인다', () => {

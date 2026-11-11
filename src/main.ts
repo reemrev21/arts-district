@@ -15,7 +15,6 @@ import { createInspect } from './inspect/inspect';
 import { createControls } from './player/controls';
 import { standAt } from './player/stepPlayer';
 import './style.css';
-import { renderCredits } from './ui/credits';
 import { createFloorMap } from './ui/floorMap';
 import { createHud, floorFromKey } from './ui/hud';
 import { createMenu, type GuideRoom, type MapData, type MenuTab } from './ui/menu';
@@ -42,27 +41,6 @@ const params = new URLSearchParams(location.search);
 const counts = Object.fromEntries(MUSEUMS.map((museum) => [museum.id, 0])) as Record<MuseumId, number>;
 for (const info of catalog) counts[museumOf(info.floor).id]++;
 
-// 출처 화면은 WebGL 이 없어도 열 수 있다.
-const creditsScreen = document.createElement('div');
-creditsScreen.className = 'credits-screen';
-creditsScreen.hidden = true;
-const creditsClose = document.createElement('button');
-creditsClose.type = 'button';
-creditsClose.textContent = '닫기';
-creditsScreen.append(creditsClose, renderCredits(catalog));
-document.body.append(creditsScreen);
-const openCredits = () => {
-  creditsScreen.hidden = false;
-  creditsScreen.scrollTop = 0;
-  creditsClose.focus();
-};
-creditsClose.addEventListener('click', () => (creditsScreen.hidden = true));
-window.addEventListener('keydown', (event) => {
-  if (event.code !== 'Escape' || creditsScreen.hidden) return;
-  creditsScreen.hidden = true;
-  event.preventDefault();
-});
-
 let renderer: THREE.WebGLRenderer | null = null;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -71,7 +49,7 @@ try {
 }
 
 if (!renderer) {
-  createStart({ counts, webgl: false, onEnter: () => {}, onCredits: openCredits }).show();
+  createStart({ counts, webgl: false, onEnter: () => {} }).show();
 } else {
   run(renderer);
 }
@@ -274,7 +252,6 @@ function run(renderer: THREE.WebGLRenderer) {
       audio.setMuted(false);
       controls.enabled = !busy && !inspect.isOpen;
     },
-    onCredits: openCredits,
     onTravel: (id) => {
       menu.close();
       void travel(id);
@@ -310,7 +287,6 @@ function run(renderer: THREE.WebGLRenderer) {
       controls.enabled = true;
       audio.start();
     },
-    onCredits: openCredits,
   });
   controls.enabled = false;
   canvas.addEventListener('pointerdown', () => audio.start());
@@ -656,7 +632,7 @@ function run(renderer: THREE.WebGLRenderer) {
   });
 
   window.addEventListener('keydown', (event) => {
-    if (!entered || inspect.isOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !creditsScreen.hidden) return;
+    if (!entered || inspect.isOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Escape') {
       event.preventDefault();
       if (menu.isOpen) menu.close();
