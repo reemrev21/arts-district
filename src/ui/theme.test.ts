@@ -13,14 +13,10 @@ describe('loadTheme', () => {
     expect(loadTheme()).toBe('light');
   });
 
-  it('저장값이 없거나 이상하면 기기 설정을 따른다', () => {
-    localStorage.setItem('museum.theme', 'neon');
+  it('저장값이 없거나 이상하면 기기 설정이 밝아도 어두운 화면으로 시작한다', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('light') }));
-    expect(loadTheme()).toBe('light');
-  });
-
-  it('기기 설정을 알 수 없으면 어두운 화면으로 시작한다', () => {
-    vi.stubGlobal('matchMedia', undefined);
+    expect(loadTheme()).toBe('dark');
+    localStorage.setItem('museum.theme', 'neon');
     expect(loadTheme()).toBe('dark');
   });
 });

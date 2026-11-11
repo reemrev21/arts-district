@@ -11,9 +11,10 @@ export function loadTheme(): Theme {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'light' || saved === 'dark') return saved;
   } catch {
-    // 저장소를 못 쓰면 기기 설정을 따른다.
+    // 저장소를 못 쓰면 기본값으로 시작한다.
   }
-  return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  // 고른 적이 없으면 기기 설정과 상관없이 어두운 화면으로 시작한다.
+  return 'dark';
 }
 
 export function saveTheme(theme: Theme): void {

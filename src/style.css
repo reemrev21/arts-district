@@ -124,16 +124,19 @@ select option { background: var(--ink-2); color: var(--paper); }
 .hud-place-name { font-size: 0.86rem; letter-spacing: 0.22em; color: var(--paper); }
 .hud-place-floor { font-size: 0.76rem; color: var(--paper-dim); letter-spacing: 0.04em; }
 .hud-floors { position: absolute; left: 20px; bottom: 20px; }
-.hud-floors ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.hud-floors ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+/* 층 버튼: 층 번호와 이름을 늘 보여 주고, 누를 수 있는 것으로 보이게 판을 깐다 */
 .hud-floors button {
-  display: flex; align-items: baseline; gap: 0.8rem; min-width: 44px; padding: 0.35rem 0.5rem;
-  color: var(--paper-dim); font-size: 0.8rem; font-variant-numeric: tabular-nums; text-shadow: inherit;
+  display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 38px; padding: 0.4rem 0.9rem 0.4rem 0.7rem;
+  color: var(--paper); font-size: 0.84rem; font-variant-numeric: tabular-nums; text-align: left; text-shadow: none;
+  background: rgba(var(--ink-rgb), 0.62); border: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  transition: background 150ms, border-color 150ms, color 150ms;
 }
-.hud-floors-name { opacity: 0; transition: opacity 150ms; letter-spacing: 0.06em; }
-.hud-floors button:hover, .hud-floors button:focus-visible { color: var(--paper); }
-.hud-floors:hover .hud-floors-name, .hud-floors:focus-within .hud-floors-name { opacity: 1; }
-.hud-floors li.is-current button { color: var(--paper); font-size: 0.95rem; }
-.hud-floors li.is-current .hud-floors-name { opacity: 1; }
+.hud-floors-key { min-width: 1.7rem; font-weight: 500; letter-spacing: 0.04em; }
+.hud-floors-name { letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
+.hud-floors button:hover, .hud-floors button:focus-visible { background: rgba(var(--ink-rgb), 0.9); border-color: var(--paper-dim); }
+.hud-floors li.is-current button { background: var(--paper); border-color: var(--paper); color: var(--ink); font-weight: 400; }
 /* 안내 바: 박물관 바로가기와 도구를 한 띠에 묶는다 */
 .hud-bar {
   position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: stretch;
@@ -341,8 +344,7 @@ select option { background: var(--ink-2); color: var(--paper); }
 .credits-original, .credits-license { color: var(--paper-faint); }
 
 @media (pointer: coarse) {
-  .hud-floors button { padding: 0.6rem 0.7rem; font-size: 0.95rem; }
-  .hud-floors li.is-current button { font-size: 1.05rem; }
+  .hud-floors button { min-height: 44px; font-size: 0.95rem; }
   .hud-nav-button { height: 46px; }
   .hud-tool { width: 44px; height: 46px; }
   .hud-nav-card, .hud-tip { display: none; }
@@ -358,6 +360,8 @@ select option { background: var(--ink-2); color: var(--paper); }
   .start { grid-template-columns: 1fr; }
   .directory { grid-column: 1; grid-row: auto; margin-top: 2rem; }
   .hud-place { top: 70px; }
+  .hud-floors { left: 8px; bottom: 12px; }
+  .hud-floors-name { max-width: 9rem; }
   .hud-bar { left: 8px; right: 8px; transform: none; justify-content: space-between; }
   .hud-nav-name { display: none; }
   .hud-nav-no { font-size: 0.8rem; color: inherit; }
@@ -376,6 +380,6 @@ select option { background: var(--ink-2); color: var(--paper); }
   .inspect-hint { bottom: calc(52vh + 12px); max-width: calc(100vw - 48px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  button, select, .hud-floors-name, .hud-room, .fade, .hud-bar, .hud-nav-card, .hud-nav-button::after, .hud-tip { transition: none; }
+  button, select, .hud-floors button, .hud-room, .fade, .hud-bar, .hud-nav-card, .hud-nav-button::after, .hud-tip { transition: none; }
   .menu, .chart-here-ring { animation: none; }
 }
