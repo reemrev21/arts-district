@@ -670,7 +670,6 @@ function run(renderer: THREE.WebGLRenderer) {
       __museum: {
         enter: (id: MuseumId, walk = false) => enterMuseum(id, walk),
         exit: exitMuseum,
-        /*PROBE*/ dev: { scene, renderer, camera, controls, lighting },
         travel,
         floor: goToFloor,
         room: goToRoom,
