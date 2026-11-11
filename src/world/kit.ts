@@ -616,6 +616,42 @@ export interface TextOptions {
   density?: number;
   /** 위쪽에 긋는 얇은 선 */
   rule?: boolean;
+  /** 새긴 글씨처럼 보이게 글자 가장자리에 그늘과 빛을 넣는다 */
+  engrave?: boolean;
+  /** 바탕에 종이의 섬유와 얼룩을 넣는다 (background 가 있을 때) */
+  paper?: boolean;
+  /** 글씨를 다 쓴 뒤에 더 그린다 (도장 같은 것). density 는 m 당 픽셀. */
+  after?: (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, density: number) => void;
+}
+
+/** 종이 바탕: 흐린 얼룩, 가는 섬유, 가장자리의 옅은 그늘 */
+function paperGrain(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const rand = seeded(width * 31 + height);
+  for (let i = 0; i < 26; i++) {
+    const [x, y, r] = [rand() * width, rand() * height, (0.12 + rand() * 0.3) * Math.max(width, height)];
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, rand() < 0.5 ? 'rgba(90,60,20,0.035)' : 'rgba(255,255,255,0.05)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.lineWidth = 1;
+  for (let i = 0; i < (width * height) / 900; i++) {
+    const [x, y, a, len] = [rand() * width, rand() * height, rand() * Math.PI, 6 + rand() * 26];
+    ctx.strokeStyle = rand() < 0.6 ? `rgba(110,80,40,${0.05 + rand() * 0.08})` : `rgba(255,255,255,${0.1 + rand() * 0.12})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + (rand() - 0.5) * 6, y + Math.sin(a) * len * 0.5 + (rand() - 0.5) * 6, x + Math.cos(a) * len, y + Math.sin(a) * len);
+    ctx.stroke();
+  }
+  const edge = Math.min(width, height) * 0.09;
+  for (const [x0, y0, x1, y1] of [[0, 0, edge, 0], [width, 0, width - edge, 0], [0, 0, 0, edge], [0, height, 0, height - edge]]) {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, 'rgba(70,45,15,0.16)');
+    g.addColorStop(1, 'rgba(70,45,15,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, width, height);
+  }
 }
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -644,6 +680,7 @@ export function textTexture(lines: TextLine[], options: TextOptions): CanvasText
   if (options.background) {
     ctx.fillStyle = options.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (options.paper) paperGrain(ctx, canvas.width, canvas.height);
   }
   const pad = (options.padding ?? 0) * density;
   const maxWidth = canvas.width - pad * 2;
@@ -671,12 +708,24 @@ export function textTexture(lines: TextLine[], options: TextOptions): CanvasText
   for (const { text, line, px } of laid) {
     ctx.font = `${line.weight ?? 500} ${px}px ${FONTS[line.font ?? 'sans']}`;
     if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(line.tracking ?? 0) * px}px`;
+    const tx = options.align === 'left' ? pad : canvas.width / 2;
+    if (options.engrave) {
+      // 빛이 위에서 온다: 파인 자리의 위쪽 가장자리는 그늘지고 아래쪽 가장자리는 빛을 받는다.
+      const o = Math.max(1, px * 0.03);
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#000000';
+      ctx.fillText(text, tx - o * 0.5, y + px * 0.61 - o, maxWidth);
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, tx + o * 0.5, y + px * 0.61 + o, maxWidth);
+    }
     ctx.fillStyle = line.color ?? options.color ?? '#ffffff';
     ctx.globalAlpha = line.opacity ?? 1;
-    ctx.fillText(text, options.align === 'left' ? pad : canvas.width / 2, y + px * 0.61, maxWidth);
+    ctx.fillText(text, tx, y + px * 0.61, maxWidth);
     y += px * 1.22 + (line.gap ?? 0) * density;
   }
   ctx.globalAlpha = 1;
+  options.after?.(ctx, canvas, density);
   const result = new CanvasTexture(canvas);
   result.colorSpace = SRGBColorSpace;
   result.anisotropy = anisotropy;
@@ -690,7 +739,7 @@ export function textTexture(lines: TextLine[], options: TextOptions): CanvasText
 export function textPlane(lines: TextLine[], options: TextOptions & { lit?: boolean }): Mesh {
   const map = textTexture(lines, options);
   const material = options.lit
-    ? new MeshStandardMaterial({ map, roughness: 0.7, transparent: !options.background })
+    ? new MeshStandardMaterial({ map, roughness: options.paper ? 0.95 : 0.7, transparent: !options.background })
     : new MeshBasicMaterial({ map, transparent: !options.background, toneMapped: false });
   if (!options.background) material.depthWrite = false;
   const mesh = new Mesh(new PlaneGeometry(options.width, options.height), material);

@@ -421,7 +421,8 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
         const normal: [number, number] = one.line === 'z' ? [0, sign] : [sign, 0];
         const [x, z] = onLine(one.line, one.at, one.center, WALL_T / 2 + 0.02, normal);
         const main = seenFrom.kind === 'lobby' && one.kind === 'portal';
-        const text = target.kind === 'lobby' ? [target.title, `${museum.no} ${museum.name}`] : main ? [`${museum.no} ${museum.name}`, `${floor + 1}F · ${def.title}`] : [target.title, target.subtitle];
+        // 셋째는 현판에 쓰는 이름: 큰 문은 그 층의 전시 주제를 쓴다.
+        const text = target.kind === 'lobby' ? [target.title, `${museum.no} ${museum.name}`] : main ? [`${museum.no} ${museum.name}`, `${floor + 1}F · ${def.title}`, def.title] : [target.title, target.subtitle];
         const height = one.kind === 'portal' ? 1.0 : 0.6;
         furniture.push({ kind: 'lintel', floor, roomId: seenFrom.id, position: [x, y + one.height + (FLOOR_H - 0.8 - one.height) / 2 + 0.05, z], normal, size: [Math.min(one.width + 2.4, 9), 0, height], text });
       }

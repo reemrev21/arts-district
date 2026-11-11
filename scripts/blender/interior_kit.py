@@ -1,4 +1,5 @@
-# 박물관 실내의 마감 부품(조명 기구, 문틀, 전시대 밑 띠)과 한국관 안마당의 부품(처마, 난간, 주춧돌, 석등, 돌)을 만든다.
+# 박물관 실내의 마감 부품(조명 기구, 문틀, 전시대 밑 띠), 한국관 안마당의 부품(처마, 난간, 주춧돌, 석등, 돌),
+# 관마다 다른 현판(문 위 이름판)과 안내판 틀을 만든다.
 # 외부 모델이나 이미지는 쓰지 않는다.
 #
 #   blender -b -P scripts/blender/interior_kit.py -- public/street
@@ -422,6 +423,94 @@ def steel_collar():
     return p.build('steel_collar')
 
 
+# ── 현판과 안내판 ───────────────────────────────────────────────────────────
+# 아래 치수는 src/world/signs.ts 의 값과 같아야 한다.
+SIGN_TILT = 0.14  # 편액이 앞으로 숙은 각 (rad)
+
+
+def ring(p, profile, w, h, z0=0.0):
+    """닫힌 단면 (판 가장자리에서 바깥으로 나간 거리 d, 벽에서 나온 깊이 z) 을 w × h 네모 둘레로 돌린다. 모서리는 연귀로 맞는다.
+    가운데가 원점이고 +z 가 방 쪽이다."""
+    n = len(profile)
+
+    def corner(d, z):
+        x, y = w / 2 + d, h / 2 + d
+        return [(-x, -y, z0 + z), (x, -y, z0 + z), (x, y, z0 + z), (-x, y, z0 + z)]
+
+    loops = [corner(d, z) for d, z in profile]
+    for i in range(n):
+        a, b = loops[i], loops[(i + 1) % n]
+        for k in range(4):
+            j = (k + 1) % 4
+            p.face([a[k], a[j], b[j], b[k]], grain=k % 2)
+
+
+def tilted(h):
+    """아랫변의 벽 쪽 모서리를 축으로 윗변이 방 쪽으로 숙는다. 원점은 판의 가운데."""
+    c, s = math.cos(SIGN_TILT), math.sin(SIGN_TILT)
+
+    def xf(q):
+        y = q[1] + h / 2
+        return (q[0], y * c - q[2] * s - h / 2, y * s + q[2] * c)
+
+    return xf
+
+
+def pyeonaek(name, w, h, flare):
+    """편액: 글씨를 새기는 널(_board)과, 바깥으로 벌어진 테두리 널(_frame). 널의 크기가 w × h 이고 원점은 널 가운데의 벽면.
+    윗변이 앞으로 숙어 있다. 테두리의 위아래 널은 양옆으로 귀가 나오고, 뒤에는 벽에 거는 띠쇠 둘이 있다."""
+    xf = tilted(h)
+    board = Part()
+    board.xf = xf
+    board.box(-w / 2, -h / 2, 0.012, w / 2, h / 2, 0.042)
+    # 글씨 자리를 두르는 가는 턱
+    ring(board, [(-0.05, 0.042), (-0.05, 0.047), (-0.034, 0.047), (-0.03, 0.042)], w, h)
+    board.build(name + '_board')
+
+    frame = Part()
+    frame.xf = xf
+    t = flare * 0.3
+    ring(frame, [(-0.012, 0.0), (-0.012, 0.05), (0.0, 0.058), (flare * 0.82, 0.058 + flare * 0.62), (flare, 0.05 + flare * 0.5),
+                 (flare * 0.98, 0.03 + flare * 0.4), (t, 0.03), (t, 0.0)], w, h)
+    # 위아래 테두리 널의 귀: 끝이 비스듬히 잘린 토막이 양옆으로 나온다.
+    ear = flare * 1.25
+    for sy in (-1, 1):
+        y0, y1 = sy * (h / 2 + flare * 0.28), sy * (h / 2 + flare * 0.94)
+        for sx in (-1, 1):
+            x0, x1 = sx * (w / 2 + flare * 0.9), sx * (w / 2 + flare + ear)
+            za, zb = 0.05 + flare * 0.2, 0.05 + flare * 0.56
+            frame.face([(x0, y0, za), (x1, y0 + (y1 - y0) * 0.35, za), (x1, y1, za), (x0, y1, za)], grain=0)
+            frame.face([(x0, y0, zb), (x1, y0 + (y1 - y0) * 0.35, zb), (x1, y1, zb), (x0, y1, zb)], grain=0)
+            frame.face([(x0, y0, za), (x1, y0 + (y1 - y0) * 0.35, za), (x1, y0 + (y1 - y0) * 0.35, zb), (x0, y0, zb)], grain=0)
+            frame.face([(x0, y1, za), (x1, y1, za), (x1, y1, zb), (x0, y1, zb)], grain=0)
+            frame.face([(x1, y0 + (y1 - y0) * 0.35, za), (x1, y1, za), (x1, y1, zb), (x1, y0 + (y1 - y0) * 0.35, zb)], grain=1)
+            frame.face([(x0, y0, za), (x0, y1, za), (x0, y1, zb), (x0, y0, zb)], grain=1)
+    frame.build(name + '_frame')
+
+    # 띠쇠: 숙은 널의 윗변 뒤에서 벽까지 (숙지 않는다).
+    iron = Part()
+    top = xf((0.0, h / 2, 0.0))
+    for sx in (-1, 1):
+        x = sx * w * 0.32
+        iron.box(x - 0.018, top[1] - 0.05, -0.002, x + 0.018, top[1] + 0.012, top[2] + 0.004)
+        iron.box(x - 0.03, top[1] + 0.012, -0.002, x + 0.03, top[1] + 0.09, 0.008)
+    iron.build(name + '_iron')
+
+
+def wall_board(name, w, h):
+    """벽에 거는 안내판의 나무 틀: 바탕 널과 쇠시리를 두른 울거미. 종이가 놓이는 자리가 w × h 이고 원점은 그 가운데의 벽면.
+    울거미의 위아래 널은 양옆으로 조금 더 나온다 (액자가 아니라 짠 틀로 보이게)."""
+    p = Part()
+    p.box(-w / 2 - 0.01, -h / 2 - 0.01, 0.0, w / 2 + 0.01, h / 2 + 0.01, 0.016)
+    ring(p, [(-0.004, 0.0), (-0.004, 0.022), (0.006, 0.034), (0.018, 0.034), (0.024, 0.046), (0.066, 0.046), (0.074, 0.038), (0.074, 0.0)], w, h)
+    for sy in (-1, 1):
+        y0, y1 = sorted((sy * (h / 2 + 0.012), sy * (h / 2 + 0.074)))
+        for sx in (-1, 1):
+            x0, x1 = sorted((sx * (w / 2 + 0.07), sx * (w / 2 + 0.15)))
+            p.box(x0, y0, 0.004, x1, y1, 0.04)
+    return p.build(name)
+
+
 downlight()
 cornice()
 stone_dado()
@@ -448,6 +537,157 @@ rock('rock_a', 1, (1.0, 0.75, 0.8))
 rock('rock_b', 2, (0.9, 0.95, 0.7))
 rock('step_stone_a', 3, (0.6, 0.3, 0.46), (-0.12, 0.14), 2)
 rock('step_stone_b', 4, (0.52, 0.3, 0.5), (-0.12, 0.14), 2)
+pyeonaek('pyeonaek_s', 1.2, 0.36, 0.07)
+pyeonaek('pyeonaek_m', 2.5, 0.46, 0.09)
+pyeonaek('pyeonaek_l', 4.2, 0.64, 0.1)
+wall_board('board_room', 2.4, 1.5)
+wall_board('board_directory', 2.2, 1.5)
+wall_board('board_name', 2.6, 1.1)
+
+
+# ── 나머지 네 관의 현판 ─────────────────────────────────────────────────────
+# 문 위 이름판은 <이름>_board (글씨가 놓이는 면), _frame (바탕과 테두리), _iron (고정쇠), _glow (빛나는 선) 로 나뉜다.
+# 안내판은 <이름> (틀과 바탕) 과 <이름>_fix (고정쇠) 다. 원점은 글씨 면 가운데의 벽면이고 +z 가 방 쪽이다.
+def corners(w, h, inset):
+    return [(sx * (w / 2 - inset), sy * (h / 2 - inset)) for sx in (-1, 1) for sy in (-1, 1)]
+
+
+def standoffs(p, w, h, inset, back, front, r=0.013):
+    """판을 벽에서 띄워 잡는 고정쇠: 벽에서 판까지의 가는 몸통과, 판 앞으로 나온 둥근 머리."""
+    for x, y in corners(w, h, inset):
+        p.rod((x, y, 0.0), (x, y, back), r * 0.6, sides=5)
+        p.rod((x, y, front), (x, y, front + 0.007), r, sides=10)
+
+
+def plate(name, w, h):
+    """미술관: 벽에서 띄운 얇은 판."""
+    board = Part()
+    board.box(-w / 2, -h / 2, 0.024, w / 2, h / 2, 0.032)
+    board.build(name + '_board')
+    iron = Part()
+    standoffs(iron, w, h, min(0.06, h * 0.17), 0.024, 0.032, 0.012)
+    iron.build(name + '_iron')
+
+
+def panel(name, w, h):
+    """미술관: 벽에서 띄운 두꺼운 흰 판. 글 면은 벽에서 0.036 나온다."""
+    p = Part()
+    p.box(-w / 2 - 0.012, -h / 2 - 0.012, 0.02, w / 2 + 0.012, h / 2 + 0.012, 0.034)
+    p.build(name)
+    fix = Part()
+    standoffs(fix, w, h, 0.07, 0.02, 0.036, 0.016)
+    fix.build(name + '_fix')
+
+
+def plaque(name, w, h):
+    """기록관: 쇠시리를 두른 나무 바탕(_frame)에 황동 명판(_board)을 나사(_iron)로 박았다."""
+    frame = Part()
+    frame.box(-w / 2, -h / 2, 0.0, w / 2, h / 2, 0.02)
+    ring(frame, [(0.0, 0.0), (0.0, 0.026), (0.012, 0.034), (0.03, 0.034), (0.04, 0.026), (0.055, 0.022), (0.065, 0.012), (0.065, 0.0)], w, h)
+    frame.build(name + '_frame')
+    board = Part()
+    board.box(-w / 2 + 0.012, -h / 2 + 0.012, 0.02, w / 2 - 0.012, h / 2 - 0.012, 0.027)
+    board.build(name + '_board')
+    iron = Part()
+    for x, y in corners(w, h, 0.045):
+        iron.rod((x, y, 0.027), (x, y, 0.0315), 0.011, sides=8)
+    iron.build(name + '_iron')
+
+
+def card(name, w, h):
+    """기록관: 쇠시리가 깊은 나무 액자. 위에 벽에 박는 황동 걸쇠 둘 (_fix)."""
+    p = Part()
+    p.box(-w / 2 - 0.01, -h / 2 - 0.01, 0.0, w / 2 + 0.01, h / 2 + 0.01, 0.016)
+    ring(p, [(-0.004, 0.0), (-0.004, 0.02), (0.004, 0.03), (0.02, 0.03), (0.03, 0.05), (0.05, 0.056), (0.075, 0.05), (0.09, 0.03), (0.09, 0.0)], w, h)
+    p.build(name)
+    fix = Part()
+    for sx in (-1, 1):
+        x = sx * w * 0.3
+        fix.box(x - 0.028, h / 2 + 0.082, 0.0, x + 0.028, h / 2 + 0.14, 0.006)
+        fix.rod((x, h / 2 + 0.118, 0.006), (x, h / 2 + 0.118, 0.011), 0.009, sides=10)
+    fix.build(name + '_fix')
+
+
+def plank(name, w, h):
+    """자연사관: 모서리를 접은 두꺼운 널(_board)을 띠쇠 둘(_iron)이 위아래로 감아 잡는다."""
+    board = Part()
+    board.box(-w / 2, -h / 2, 0.012, w / 2, h / 2, 0.05)
+    ring(board, [(-0.001, 0.012), (-0.001, 0.05), (0.018, 0.036), (0.018, 0.012)], w, h)
+    board.build(name + '_board')
+    iron = Part()
+    for sx in (-1, 1):
+        x = sx * (w / 2 - 0.09)
+        iron.box(x - 0.02, -h / 2 - 0.026, 0.05, x + 0.02, h / 2 + 0.026, 0.057)
+        for sy in (-1, 1):
+            y0, y1 = sorted((sy * (h / 2 + 0.018), sy * (h / 2 + 0.026)))
+            iron.box(x - 0.02, y0, 0.0, x + 0.02, y1, 0.057)
+            iron.rod((x, sy * h * 0.27, 0.057), (x, sy * h * 0.27, 0.065), 0.012, sides=6)
+    iron.build(name + '_iron')
+
+
+def enamel(name, w, h):
+    """자연사관: 나무 기둥 둘과 위아래 가로대로 짠 틀. 기둥과 가로대가 만나는 자리에 볼트 머리 (_fix)."""
+    p = Part()
+    p.box(-w / 2 - 0.01, -h / 2 - 0.01, 0.0, w / 2 + 0.01, h / 2 + 0.01, 0.016)
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * (w / 2 + 0.005), sx * (w / 2 + 0.085)))
+        p.box(x0, -h / 2 - 0.13, 0.0, x1, h / 2 + 0.13, 0.07)
+    for sy in (-1, 1):
+        y0, y1 = sorted((sy * (h / 2 + 0.002), sy * (h / 2 + 0.068)))
+        p.box(-w / 2 - 0.01, y0, 0.008, w / 2 + 0.01, y1, 0.054)
+    p.build(name)
+    fix = Part()
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * (w / 2 + 0.045), sy * (h / 2 + 0.035)
+            fix.rod((x, y, 0.07), (x, y, 0.079), 0.015, sides=6)
+    fix.build(name + '_fix')
+
+
+def lightbox(name, w, h):
+    """우주관: 금속 함(_frame) 앞에 어두운 판(_board), 함 아래에 빛나는 선(_glow), 테 모서리에 볼트(_iron)."""
+    rim = 0.03
+    frame = Part()
+    frame.box(-w / 2 - rim, -h / 2 - rim, 0.0, w / 2 + rim, h / 2 + rim, 0.06)
+    ring(frame, [(0.0, 0.06), (0.0, 0.072), (rim, 0.072), (rim, 0.06)], w, h)
+    frame.build(name + '_frame')
+    board = Part()
+    board.box(-w / 2, -h / 2, 0.06, w / 2, h / 2, 0.064)
+    board.build(name + '_board')
+    glow = Part()
+    glow.box(-w / 2, -h / 2 - rim - 0.014, 0.012, w / 2, -h / 2 - rim, 0.034)
+    glow.build(name + '_glow')
+    iron = Part()
+    for x, y in corners(w + rim * 2, h + rim * 2, rim / 2):
+        iron.rod((x, y, 0.072), (x, y, 0.077), 0.008, sides=6)
+    iron.build(name + '_iron')
+
+
+def screen(name, w, h):
+    """우주관: 화면을 두른 금속 테. 테 둘레에 볼트 (_fix)."""
+    rim = 0.05
+    p = Part()
+    p.box(-w / 2 - rim, -h / 2 - rim, 0.0, w / 2 + rim, h / 2 + rim, 0.03)
+    ring(p, [(0.0, 0.03), (0.0, 0.046), (rim, 0.046), (rim, 0.03)], w, h)
+    p.build(name)
+    fix = Part()
+    for sx in (-1, 0, 1):
+        for sy in (-1, 1):
+            fix.rod((sx * (w / 2 + rim / 2), sy * (h / 2 + rim / 2), 0.046), (sx * (w / 2 + rim / 2), sy * (h / 2 + rim / 2), 0.052), 0.011, sides=6)
+    fix.build(name + '_fix')
+
+
+BOARD_SIZES = {'room': (2.4, 1.5), 'directory': (2.2, 1.5), 'name': (2.6, 1.1)}
+for door, board, sizes in (
+    (plate, panel, {'s': (1.2, 0.34), 'm': (2.6, 0.46), 'l': (3.6, 0.56)}),
+    (plaque, card, {'s': (1.1, 0.3), 'm': (2.2, 0.38), 'l': (3.4, 0.52)}),
+    (plank, enamel, {'s': (1.2, 0.34), 'm': (2.4, 0.44), 'l': (3.8, 0.6)}),
+    (lightbox, screen, {'s': (1.2, 0.3), 'm': (2.4, 0.4), 'l': (4.0, 0.56)}),
+):
+    for size, (w, h) in sizes.items():
+        door(f'{door.__name__}_{size}', w, h)
+    for kind, (w, h) in BOARD_SIZES.items():
+        board(f'{board.__name__}_{kind}', w, h)
 
 path = os.path.join(OUT, 'interior.glb')
 bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_yup=True, export_materials='EXPORT',
