@@ -1,5 +1,8 @@
-// 시작 화면: 박물관 지구의 안내판. 다섯 박물관과 조작법을 보여 준다.
+// 시작 화면: 거리 풍경을 위에 그대로 두고, 아래에 제목과 입장, 다섯 박물관 안내, 자료 출처를 차례로 놓는다.
+// 출처와 비공식 안내는 이용조건이므로 이 화면에서 지우거나 숨기지 않는다.
 import { MUSEUMS, type MuseumId } from '../data/museums';
+import { MUSEUM_TINT } from '../world/emblem';
+import { DISCLAIMER } from './credits';
 import { DISTRICT_NAME } from './hud';
 
 export interface Start {
@@ -12,9 +15,35 @@ const HELP: [string, string][] = [
   ['바닥 누르기', '걸어가기'],
   ['W A S D', '걷기'],
   ['Shift', '달리기'],
-  ['E', '입장 · 앉기 · 살펴보기'],
-  ['Esc', '메뉴 · 지도'],
+  ['E', '입장, 앉기, 살펴보기'],
+  ['Esc', '메뉴와 지도'],
 ];
+
+/** 자료 출처: 기관 이름은 출처를 밝히는 문구로만 쓴다. [앞 글, [주소, 링크 글]...] */
+const SOURCES: { holder: string; links: [string, string][] }[] = [
+  {
+    holder: '스미스소니언 협회',
+    links: [
+      ['https://www.si.edu/openaccess', 'Smithsonian Open Access'],
+      ['https://creativecommons.org/publicdomain/zero/1.0/deed.ko', 'CC0'],
+    ],
+  },
+  {
+    holder: '국가유산청',
+    links: [
+      ['https://www.data.go.kr', '공공데이터포털 공공데이터'],
+      ['https://www.kogl.or.kr/info/license.do', '공공누리 제1유형(출처표시)'],
+    ],
+  },
+];
+const CHANGE_NOTE = '모델은 화면에 맞게 형식과 용량을 바꿔 실었고, 유물마다 소장처와 원본 주소를 함께 적습니다.';
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+};
 
 export function createStart(options: {
   counts: Record<MuseumId, number>;
@@ -22,89 +51,95 @@ export function createStart(options: {
   onEnter: () => void;
   onCredits: () => void;
 }): Start {
-  const root = document.createElement('main');
-  root.className = 'start';
+  const root = el('main', 'start');
   root.hidden = true;
   const total = Object.values(options.counts).reduce((sum, count) => sum + count, 0);
 
-  const head = document.createElement('header');
-  const eyebrow = document.createElement('p');
-  eyebrow.className = 'start-eyebrow';
-  eyebrow.textContent = DISTRICT_NAME;
-  const title = document.createElement('h1');
-  title.textContent = '열린 유물관';
-  const lead = document.createElement('p');
-  lead.className = 'start-lead';
-  lead.textContent = `스미스소니언과 국가유산청이 공개한 3D 유물 ${total}점을, 거리를 따라 선 다섯 박물관에서 걸어서 둘러봅니다.`;
-  head.append(eyebrow, title, lead);
+  // 맨 위: 어디인지와, 공식 서비스가 아니라는 점을 가장 먼저 보인다.
+  const top = el('header', 'start-top');
+  top.append(el('p', 'start-tag', '비공식 가상 박물관'));
 
-  const board = document.createElement('ol');
-  board.className = 'directory';
+  const intro = el('section', 'start-intro');
+  const headline = el('div', 'start-headline');
+  // 서비스 이름은 거리의 표지판과 같은 지구 이름이다.
+  const title = el('h1', '', DISTRICT_NAME);
+  title.lang = 'en';
+  headline.append(
+    title,
+    el('p', 'start-lead', `스미스소니언 협회와 국가유산청이 공개한 3D 유물 ${total}점을, 거리를 따라 선 다섯 박물관에서 걸어서 둘러봅니다.`),
+  );
+  const entry = el('div', 'start-entry');
+  const enter = el('button', 'primary', '거리로 들어가기');
+  enter.type = 'button';
+  enter.addEventListener('click', options.onEnter);
+  if (options.webgl) {
+    const help = el('dl', 'start-help');
+    for (const [key, what] of HELP) {
+      const group = el('div');
+      group.append(el('dt', '', key), el('dd', '', what));
+      help.append(group);
+    }
+    entry.append(enter, help);
+  } else {
+    entry.append(
+      el(
+        'p',
+        'start-fallback',
+        '이 브라우저에서는 3D 화면(WebGL)을 쓸 수 없어 박물관에 들어갈 수 없습니다. 최신 Chrome, Edge, Safari, Firefox 에서 다시 열어 주세요.',
+      ),
+    );
+  }
+  intro.append(headline, entry);
+
+  const board = el('ol', 'directory');
   board.setAttribute('aria-label', '박물관 안내');
   for (const museum of MUSEUMS) {
-    const row = document.createElement('li');
-    const no = document.createElement('span');
-    no.className = 'directory-floor';
-    no.textContent = museum.no;
-    const name = document.createElement('span');
-    name.className = 'directory-name';
-    const latin = document.createElement('strong');
-    latin.textContent = museum.name;
-    const ko = document.createElement('span');
-    ko.textContent = `${museum.title} · ${museum.theme}`;
-    name.append(latin, ko);
-    const count = document.createElement('span');
-    count.className = 'directory-count';
-    count.textContent = `${options.counts[museum.id]}점`;
-    row.append(no, name, count);
+    const row = el('li');
+    row.style.setProperty('--tint', MUSEUM_TINT[museum.id]);
+    row.append(
+      el('span', 'directory-no', museum.no),
+      el('strong', 'directory-name', museum.name),
+      el('span', 'directory-title', museum.title),
+      el('span', 'directory-theme', museum.theme),
+      el('span', 'directory-count', `${options.counts[museum.id]}점`),
+    );
     board.append(row);
   }
 
-  const actions = document.createElement('div');
-  actions.className = 'start-actions';
-  const enter = document.createElement('button');
-  enter.type = 'button';
-  enter.className = 'primary';
-  enter.textContent = '거리로 들어가기';
-  enter.addEventListener('click', options.onEnter);
-  const credits = document.createElement('button');
+  const legal = el('footer', 'start-legal');
+  const sources = el('div', 'start-sources');
+  sources.append(el('h2', '', '자료 출처'));
+  const list = el('ul');
+  for (const source of SOURCES) {
+    const item = el('li');
+    item.append(el('span', 'start-source-holder', source.holder));
+    for (const [href, text] of source.links) {
+      const a = el('a', '', text);
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      item.append(a);
+    }
+    list.append(item);
+  }
+  sources.append(list);
+  const notice = el('div', 'start-notice');
+  const credits = el('button', 'start-credits', '출처와 라이선스');
   credits.type = 'button';
-  credits.textContent = '출처와 라이선스';
   credits.addEventListener('click', options.onCredits);
-  actions.append(enter, credits);
+  notice.append(el('p', 'start-disclaimer', DISCLAIMER), el('p', '', CHANGE_NOTE), credits);
+  legal.append(sources, notice);
 
-  const help = document.createElement('dl');
-  help.className = 'start-help';
-  for (const [key, what] of HELP) {
-    const group = document.createElement('div');
-    const dt = document.createElement('dt');
-    dt.textContent = key;
-    const dd = document.createElement('dd');
-    dd.textContent = what;
-    group.append(dt, dd);
-    help.append(group);
-  }
-
-  root.append(head, board);
-  if (options.webgl) root.append(actions, help);
-  else {
-    const fallback = document.createElement('p');
-    fallback.className = 'start-fallback';
-    fallback.textContent =
-      '이 브라우저에서는 3D 화면(WebGL)을 쓸 수 없어 박물관에 들어갈 수 없습니다. 최신 Chrome, Edge, Safari, Firefox 에서 다시 열어 주세요.';
-    root.append(fallback, actions);
-    enter.remove();
-  }
-  const note = document.createElement('p');
-  note.className = 'start-note';
-  note.textContent = '공개 3D 데이터를 활용한 비공식 가상 박물관입니다.';
-  root.append(note);
+  const plinth = el('div', 'start-plinth');
+  plinth.append(intro, board, legal);
+  root.append(top, plinth);
+  if (!options.webgl) root.classList.add('is-flat');
   document.body.append(root);
 
   return {
     show() {
       root.hidden = false;
-      enter.focus();
+      if (options.webgl) enter.focus();
     },
     hide() {
       root.hidden = true;

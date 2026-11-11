@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DISCLAIMER } from './credits';
+import { createStart } from './start';
+
+const counts = { heritage: 28, atelier: 35, archive: 31, natura: 99, cosmos: 11 };
+const open = (over: Partial<Parameters<typeof createStart>[0]> = {}) => {
+  createStart({ counts, webgl: true, onEnter: () => {}, onCredits: () => {}, ...over }).show();
+  return document.querySelector('.start') as HTMLElement;
+};
+
+afterEach(() => document.body.replaceChildren());
+
+describe('시작 화면', () => {
+  it('공식 서비스가 아니라는 안내 문구를 그대로 싣는다', () => {
+    const root = open();
+    expect(root.querySelector('.start-disclaimer')?.textContent).toBe(DISCLAIMER);
+    expect(root.querySelector('.start-tag')?.textContent).toContain('비공식');
+  });
+
+  it('두 출처의 이름과 이용조건, 출처 사이트 링크를 보여 준다', () => {
+    const root = open();
+    const legal = root.querySelector('.start-legal') as HTMLElement;
+    expect(legal.textContent).toContain('스미스소니언 협회');
+    expect(legal.textContent).toContain('CC0');
+    expect(legal.textContent).toContain('국가유산청');
+    expect(legal.textContent).toContain('공공누리 제1유형(출처표시)');
+    const hrefs = [...legal.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(
+      expect.arrayContaining(['https://www.si.edu/openaccess', 'https://www.data.go.kr', 'https://www.kogl.or.kr/info/license.do']),
+    );
+    for (const a of legal.querySelectorAll('a')) expect(a.rel).toContain('noopener');
+  });
+
+  it('출처와 라이선스 화면을 열 수 있다', () => {
+    const onCredits = vi.fn();
+    const root = open({ onCredits });
+    (root.querySelector('.start-credits') as HTMLButtonElement).click();
+    expect(onCredits).toHaveBeenCalledOnce();
+  });
+
+  it('다섯 박물관과 유물 수를 보여 주고, 합계를 소개 글에 적는다', () => {
+    const root = open();
+    expect(root.querySelectorAll('.directory li')).toHaveLength(5);
+    expect(root.querySelector('.start-lead')?.textContent).toContain('204점');
+  });
+
+  it('WebGL 이 없으면 입장 버튼 대신 안내를 보이고, 출처는 그대로 둔다', () => {
+    const root = open({ webgl: false });
+    expect(root.querySelector('.primary')).toBeNull();
+    expect(root.querySelector('.start-fallback')).not.toBeNull();
+    expect(root.querySelector('.start-disclaimer')?.textContent).toBe(DISCLAIMER);
+    expect(root.querySelector('.start-credits')).not.toBeNull();
+  });
+});
