@@ -78,10 +78,6 @@ export function createStart(options: {
     'beforeend',
     '<svg class="start-arrow" viewBox="0 0 28 12" width="28" height="12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 6h26M21.5 1 27 6l-5.5 5"/></svg>',
   );
-  // 시작하면 이 버튼에 초점이 가 있으므로, 키보드로는 Enter 만 눌러도 들어간다는 것을 알린다.
-  const enterKey = el('kbd', 'start-key', 'Enter');
-  enterKey.setAttribute('aria-hidden', 'true');
-  enter.append(enterKey);
   if (options.webgl) {
     const help = el('dl', 'start-help');
     for (const [key, what] of HELP) {
