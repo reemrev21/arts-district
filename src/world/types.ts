@@ -157,4 +157,6 @@ export interface Environment {
   spot: number;
   /** 유물 조명의 세기 배율 (기본 1). 실내가 이미 밝은 관은 낮춰서 유물이 하얗게 뜨지 않게 한다 */
   spotLevel?: number;
+  /** 전시대 둘레 바닥에 번지는 빛의 세기 배율 (기본 1). 바닥이 밝은 관은 낮춘다 */
+  poolLevel?: number;
 }

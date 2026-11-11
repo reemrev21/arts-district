@@ -55,7 +55,7 @@ export interface Exhibits {
   /** 유물을 비추는 실제 조명의 수 (0 이면 끔) */
   spots: number;
   /** 화면 모드와 조명 색에 맞춰 유물 밝기를 바꾼다 */
-  setTheme(theme: Theme, spotColor?: number, spotLevel?: number): void;
+  setTheme(theme: Theme, spotColor?: number, spotLevel?: number, poolLevel?: number): void;
   readonly loadedCount: number;
 }
 
@@ -71,7 +71,7 @@ interface Look {
 const LOOKS: Record<MuseumId, Look> = {
   cosmos: { base: 0x1d2128, plate: 0x343a44, panel: 0x161a20, card: '#12151a', ink: '#eaf3ff', soft: '#8fb6dc' },
   natura: { base: 0xe6dfd0, plate: 0xf4efe4, panel: 0x5f6b4c, card: '#f4efe4', ink: '#2a2620', soft: '#6f6657' },
-  atelier: { base: 0xf1efeb, plate: 0xfbfaf8, panel: 0xdad6ce, card: '#fbfaf8', ink: '#1c1b1a', soft: '#6d6a65' },
+  atelier: { base: 0xdcd9d3, plate: 0xe4e1db, panel: 0xcfcbc3, card: '#efede8', ink: '#1c1b1a', soft: '#6d6a65' },
   archive: { base: 0xe2dacb, plate: 0xf0eadc, panel: 0x4a3a2c, card: '#f3eee2', ink: '#2a231b', soft: '#75695a' },
   heritage: { base: 0xe9e1cf, plate: 0xf5efe0, panel: 0x6b3b2a, card: '#f6f0e2', ink: '#2b211a', soft: '#7a6654' },
 };
@@ -580,11 +580,11 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
       buildFixtures();
       timer = UPDATE_INTERVAL;
     },
-    setTheme(theme, spotColor = 0xfff1dc, level = 1) {
+    setTheme(theme, spotColor = 0xfff1dc, level = 1, poolLevel = 1) {
       modelGlow = PALETTES[theme].glow;
       spotLevel = level;
       timer = UPDATE_INTERVAL;
-      poolMaterial.opacity = theme === 'dark' ? 0.5 : 0.22;
+      poolMaterial.opacity = (theme === 'dark' ? 0.5 : 0.22) * poolLevel;
       for (const light of spots) light.color.set(spotColor);
       for (const entry of entries.values()) if (entry.object) spotlight(entry.object, modelGlow);
     },

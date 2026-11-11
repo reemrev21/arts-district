@@ -123,14 +123,15 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
     font: 'sans',
     roundColumns: false,
     column: { tex: 'plaster', color: 0xf0eadf },
-    panels: 0xfffaf0,
-    strip: 0xfffaf0,
-    skylight: 0xffffff,
+    panels: 0xe0dbcf,
+    strip: 0xe6e0d3,
+    skylight: 0xe9e6df,
     lattice: { spacing: 2.2, bars: [] },
     seat: { tex: 'wood', color: 0xb8956a, roughness: 0.5 },
     env: {
-      dark: { background: 0x1b1a18, fog: 0x1d1c1a, fogNear: 40, fogFar: 160, hemiSky: 0xfff6ea, hemiGround: 0x8a8378, hemi: 1.15, sun: 0xfff4e4, sunIntensity: 0.9, exposure: 0.9, bloom: 0.22, spot: 0xfff6e8, spotLevel: 0 },
-      light: { background: 0xefeae0, fog: 0xefeae0, fogNear: 50, fogFar: 190, hemiSky: 0xffffff, hemiGround: 0xcfc6b6, hemi: 2.0, sun: 0xffffff, sunIntensity: 1.35, exposure: 0.88, bloom: 0.12, spot: 0xffffff, spotLevel: 0 },
+      // 흰 벽이 빛을 많이 되받으므로 다른 관보다 빛을 낮춘다. 전시대 윗면과 천장 판이 하얗게 뜨지 않는 값이다.
+      dark: { background: 0x1b1a18, fog: 0x1d1c1a, fogNear: 40, fogFar: 160, hemiSky: 0xfff6ea, hemiGround: 0x8a8378, hemi: 0.95, sun: 0xfff4e4, sunIntensity: 0.65, exposure: 0.9, bloom: 0.1, spot: 0xfff6e8, spotLevel: 0, poolLevel: 0.35 },
+      light: { background: 0xefeae0, fog: 0xefeae0, fogNear: 50, fogFar: 190, hemiSky: 0xffffff, hemiGround: 0xcfc6b6, hemi: 1.55, sun: 0xffffff, sunIntensity: 0.95, exposure: 0.86, bloom: 0.06, spot: 0xffffff, spotLevel: 0, poolLevel: 0.35 },
     },
   },
   // 회색 벽과 짙은 나무, 격자 천장
