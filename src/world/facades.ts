@@ -5,7 +5,7 @@ import { MUSEUMS, type MuseumDef, type MuseumId } from '../data/museums';
 import { COSMOS_DRUM, PAVE, parapets, type Site } from './districtPlan';
 import { detailMatrix, frameEdges, sectionRun, type Detail } from './facadeDetails';
 import type { FacadeKit } from './facadeKit';
-import { Batcher, mat, textPlane, worldUV, type TextLine } from './kit';
+import { Batcher, mat, raisedText, worldUV, type TextLine } from './kit';
 import { placePoint } from './types';
 
 export interface FacadeMaterials {
@@ -89,9 +89,11 @@ function entrance(c: Ctx, width: number, height: number, z: number, frame: Mater
 }
 
 function sign(c: Ctx, lines: TextLine[], width: number, height: number, x: number, y: number, z: number, color: string, align: 'left' | 'center' = 'center') {
-  const plane = textPlane(lines, { width, height, color, align });
-  plane.position.set(x, y, z);
-  c.labels.add(plane);
+  // 글자 높이에 맞춰 벽에서 튀어나오는 두께를 정한다 (큰 글자는 6 cm 안팎).
+  const depth = Math.min(0.07, Math.max(0.035, Math.max(...lines.map((line) => line.size)) * 0.08));
+  const raised = raisedText(lines, { width, height, color, align, depth });
+  raised.position.set(x, y, z);
+  c.labels.add(raised);
 }
 
 /** 결(재질의 u 방향)이 위아래로 가도록 UV 를 돌린다. 세워 놓는 나무 부재에 쓴다. */

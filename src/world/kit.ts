@@ -6,8 +6,10 @@ import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
+  Color,
   CylinderGeometry,
   DoubleSide,
+  Float32BufferAttribute,
   Group,
   Material,
   Mesh,
@@ -648,6 +650,63 @@ export function textPlane(lines: TextLine[], options: TextOptions & { lit?: bool
   const mesh = new Mesh(new PlaneGeometry(options.width, options.height), material);
   mesh.userData.ownsMaterial = true;
   return mesh;
+}
+
+/** 글자 옆면의 색: 어두운 글자는 빛을 받은 모서리처럼 밝게, 밝은 글자는 그늘진 옆면처럼 어둡게. */
+export function sideColor(face: string): Color {
+  const color = new Color(face);
+  const lum = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+  return lum < 0.2 ? color.lerp(new Color(0xffffff), 0.22) : color.multiplyScalar(0.42);
+}
+
+/** 옆면을 쌓는 간격 (m) */
+const LAYER_GAP = 0.012;
+
+/**
+ * 벽에서 depth 만큼 튀어나온 글자. 가운데가 원점이고 +z 를 보며, z = 0 이 벽이다.
+ * 글꼴 도형 없이 같은 글자 그림을 겹겹이 쌓아 두께를 만든다: 벽에 깔리는 그림자, 오려 낸 옆면 여러 겹, 매끈한 앞면.
+ */
+export function raisedText(lines: TextLine[], options: TextOptions & { depth: number }): Group {
+  const { width, height, depth } = options;
+  const map = textTexture(lines, options);
+  const group = new Group();
+  const own = <T extends Mesh>(mesh: T, name: string) => {
+    mesh.name = name;
+    mesh.userData.ownsMaterial = true;
+    group.add(mesh);
+    return mesh;
+  };
+
+  // 벽에 닿는 그림자: 글자 바로 아래로 조금 내려와 깔린다.
+  const shadow = own(new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map, color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })), 'shadow');
+  shadow.position.set(depth * 0.35, -depth * 0.6, 0);
+  shadow.renderOrder = -1;
+
+  // 옆면: 벽 바로 앞에서 앞면 바로 뒤까지 쌓는다. 글자 모양만 쓰고 색은 한 가지로 칠한다.
+  const count = Math.max(2, Math.ceil(depth / LAYER_GAP));
+  const position: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const z = (depth * (i + 0.5)) / (count + 0.5);
+    position.push(-width / 2, -height / 2, z, width / 2, -height / 2, z, width / 2, height / 2, z, -width / 2, height / 2, z);
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  }
+  const stack = new BufferGeometry();
+  stack.setAttribute('position', new Float32BufferAttribute(position, 3));
+  stack.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  stack.setIndex(index);
+  const side = new MeshBasicMaterial({ map, color: sideColor(options.color ?? '#ffffff'), alphaTest: 0.45, toneMapped: false });
+  side.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a *= texture2D( map, vMapUv ).a;');
+  };
+  side.customProgramCacheKey = () => 'raised-text-side';
+  own(new Mesh(stack, side), 'sides');
+
+  const face = own(new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false })), 'face');
+  face.position.z = depth;
+  return group;
 }
 
 /** 벽에 붙는 것을 (x, y, z) 에 놓고 normal(x, z) 쪽을 보게 한다 */
