@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { ExhibitInfo } from '../data/catalog';
-import { renderInfoPanel } from './infoPanel';
+import { breakBeforeEmoji, renderInfoPanel } from './infoPanel';
 
 const info: ExhibitInfo = {
   id: 'si-a',
@@ -87,5 +87,41 @@ describe('renderInfoPanel', () => {
   it('번역 제목이 원제와 같으면 원제를 되풀이하지 않는다', () => {
     const panel = renderInfoPanel({ ...info, titleKo: info.title });
     expect(panel.querySelector('.info-original')).toBeNull();
+  });
+
+  it('<br> 태그와 줄바꿈 표시는 실제 줄바꿈으로 보여 준다', () => {
+    const panel = renderInfoPanel({
+      ...info,
+      descriptionKo: '첫 줄<br>둘째 줄<BR />셋째 줄&lt;br&gt;넷째 줄\r\n다섯째 줄<br><br>새 문단',
+      description: 'Line one<br/>line two',
+    });
+    const description = panel.querySelector('.info-description')!;
+    expect(description.textContent).not.toMatch(/<br|&lt;/i);
+    const paragraphs = description.querySelectorAll('p');
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[0].querySelectorAll('br')).toHaveLength(4);
+    expect(paragraphs[0].textContent).toBe('첫 줄둘째 줄셋째 줄넷째 줄다섯째 줄');
+    expect(paragraphs[1].textContent).toBe('새 문단');
+    expect(panel.querySelector('details')!.querySelectorAll('br')).toHaveLength(1);
+  });
+
+  it('설명 중간의 이모지 앞에서 줄을 바꾼다', () => {
+    const panel = renderInfoPanel({
+      ...info,
+      descriptionKo: '📌 개요입니다. 🏛️ 역사 이야기 ✨🌙 밤의 모습 👨‍👩‍👧 가족\n🎨 이미 새 줄',
+    });
+    const p = panel.querySelector('.info-description p')!;
+    const lines = [...p.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent);
+    expect(lines).toEqual(['📌 개요입니다.', '🏛️ 역사 이야기', '✨🌙 밤의 모습', '👨‍👩‍👧 가족', '🎨 이미 새 줄']);
+  });
+
+  it('이모지가 없는 설명과 ©·숫자 같은 글자는 그대로 둔다', () => {
+    expect(breakBeforeEmoji('높이 41cm © 2024 박물관 ™')).toBe('높이 41cm © 2024 박물관 ™');
+  });
+
+  it('제목과 항목 값의 <br> 은 글자로 남기지 않는다', () => {
+    const panel = renderInfoPanel({ ...info, titleKo: '백자<br>달항아리', facts: [['크기', '높이 41cm<br>지름 40cm']] });
+    expect(panel.querySelector('.info-title')!.textContent).toBe('백자 달항아리');
+    expect(panel.querySelector('.info-facts dd')!.textContent).toBe('높이 41cm · 지름 40cm');
   });
 });

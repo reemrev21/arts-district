@@ -1,0 +1,135 @@
+// 미니맵: 거리를 걷는 동안 늘 보이는 작은 지구 지도. 내 자리와 보는 쪽, 걸어온 길을 보여 주고, 누른 곳으로 옮겨 준다.
+import { MUSEUMS, type MuseumId } from '../data/museums';
+import { MUSEUM_TINT } from '../world/emblem';
+import { inRect, type Rect } from '../world/types';
+import type { MapData } from './menu';
+
+/** 걸어온 길: 이어진 구간들. 순간이동하면 구간이 끊긴다. 점은 [x, z] */
+export type Trail = [number, number][][];
+/** 이만큼 걸을 때마다 점 하나를 남긴다 */
+export const TRAIL_STEP = 1.5;
+/** 한 번에 이보다 멀리 갔으면 걸은 것이 아니라 옮겨진 것이다 */
+export const TRAIL_JUMP = 6;
+/** 남겨 두는 점의 수 (넘으면 오래된 것부터 지운다) */
+export const TRAIL_MAX = 400;
+
+/** 화면에서 누른 점을 거리 좌표로 바꾼다. box 는 지도가 화면에 놓인 자리 */
+export function pointOnMap(bounds: Rect, box: { left: number; top: number; width: number; height: number }, clientX: number, clientY: number): [number, number] {
+  return [
+    bounds[0] + ((clientX - box.left) / box.width) * (bounds[2] - bounds[0]),
+    bounds[1] + ((clientY - box.top) / box.height) * (bounds[3] - bounds[1]),
+  ];
+}
+
+export type Destination = { kind: 'museum'; id: MuseumId } | { kind: 'spot'; x: number; z: number };
+/** 지도에서 고른 곳: 박물관 자리면 그 박물관, 아니면 그 자리 */
+export function pickDestination(map: MapData, x: number, z: number): Destination {
+  const site = map.sites.find((one) => inRect(one.rect, x, z));
+  return site ? { kind: 'museum', id: site.id } : { kind: 'spot', x, z };
+}
+
+/** 지금 자리를 걸어온 길에 보탠다. 길이 바뀌었으면 true */
+export function extendTrail(trail: Trail, x: number, z: number): boolean {
+  const last = trail.at(-1)?.at(-1);
+  const moved = last ? Math.hypot(x - last[0], z - last[1]) : Infinity;
+  if (moved < TRAIL_STEP) return false;
+  if (moved > TRAIL_JUMP) trail.push([[x, z]]);
+  else trail.at(-1)!.push([x, z]);
+  let extra = trail.reduce((sum, part) => sum + part.length, 0) - TRAIL_MAX;
+  while (extra > 0) {
+    trail[0].shift();
+    if (!trail[0].length) trail.shift();
+    extra--;
+  }
+  return true;
+}
+
+export interface Minimap {
+  readonly element: HTMLElement;
+  setVisible(visible: boolean): void;
+  /** 내 자리(거리 좌표)와 보는 쪽(yaw, 0 이면 북쪽) */
+  update(x: number, z: number, yaw: number): void;
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+const svg = (tag: string, attrs: Record<string, string | number>, text = '') => {
+  const node = document.createElementNS(SVG, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+  if (text) node.textContent = text;
+  return node;
+};
+const rectAttrs = (rect: Rect) => ({ x: rect[0], y: rect[1], width: rect[2] - rect[0], height: rect[3] - rect[1] });
+const round = (value: number) => Math.round(value * 10) / 10;
+
+export function createMinimap(options: {
+  map: MapData;
+  /** 박물관을 눌렀다 */
+  onMuseum: (id: MuseumId) => void;
+  /** 박물관이 아닌 자리를 눌렀다 (거리 좌표) */
+  onSpot: (x: number, z: number) => void;
+}): Minimap {
+  const { map } = options;
+  const { bounds } = map;
+  const element = document.createElement('div');
+  element.className = 'hud-minimap';
+  element.title = '누른 곳으로 이동';
+
+  const chart = svg('svg', { viewBox: `${bounds[0]} ${bounds[1]} ${bounds[2] - bounds[0]} ${bounds[3] - bounds[1]}`, role: 'img', 'aria-label': '미니맵: 누른 곳으로 이동합니다' });
+  // 보는 쪽 부채꼴은 멀어질수록 옅어진다.
+  const cone = svg('radialGradient', { id: 'minimap-cone', gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 30 });
+  cone.append(svg('stop', { offset: 0, class: 'minimap-cone-near' }), svg('stop', { offset: 1, class: 'minimap-cone-far' }));
+  const defs = svg('defs', {});
+  defs.append(cone);
+  const roadMid = (map.road[1] + map.road[3]) / 2;
+  chart.append(
+    defs,
+    ...(map.lawns ?? []).map((lawn) => svg('rect', { ...rectAttrs(lawn), rx: 2, class: 'minimap-lawn' })),
+    svg('rect', { ...rectAttrs([bounds[0], map.road[1], bounds[2], map.road[3]]), class: 'minimap-road' }),
+    svg('line', { x1: bounds[0], y1: roadMid, x2: bounds[2], y2: roadMid, class: 'minimap-lane' }),
+    svg('rect', { ...rectAttrs(map.plaza), rx: 1, class: 'minimap-plaza' }),
+    svg('rect', { ...rectAttrs(map.pool), rx: 1.5, class: 'minimap-pool' }),
+  );
+  for (const site of map.sites) {
+    const museum = MUSEUMS.find((one) => one.id === site.id)!;
+    const { x, y, width, height } = rectAttrs(site.rect);
+    const tint = MUSEUM_TINT[site.id];
+    chart.append(svg('rect', { x, y, width, height, rx: site.round ? Math.min(width, height) / 2 : 2, class: 'minimap-site', fill: tint, stroke: tint }));
+    // 문이 난 쪽에 짧은 금을 긋는다.
+    if (site.door) chart.append(svg('line', { x1: site.door[0] - 5, y1: site.door[1], x2: site.door[0] + 5, y2: site.door[1], class: 'minimap-door', stroke: tint }));
+    chart.append(svg('text', { x: x + width / 2, y: y + height / 2 + 2.2, class: 'minimap-name' }, museum.name));
+  }
+  const trailPath = svg('path', { class: 'minimap-trail', d: '' });
+  const me = svg('g', { class: 'minimap-me' });
+  me.append(
+    // 보는 쪽으로 펼친 부채꼴과 화살표 (위가 앞)
+    svg('path', { class: 'minimap-view', d: 'M0 0L-16 -25.4A30 30 0 0 1 16 -25.4Z', fill: 'url(#minimap-cone)' }),
+    svg('path', { class: 'minimap-arrow', d: 'M0 -7.5L5.4 5.6L0 2.8L-5.4 5.6Z' }),
+  );
+  chart.append(trailPath, me);
+  element.append(chart);
+
+  chart.addEventListener('click', (event) => {
+    const [x, z] = pointOnMap(bounds, chart.getBoundingClientRect(), event.clientX, event.clientY);
+    const goal = pickDestination(map, round(x), round(z));
+    if (goal.kind === 'museum') options.onMuseum(goal.id);
+    else options.onSpot(goal.x, goal.z);
+  });
+
+  const trail: Trail = [];
+  let shown = '';
+  return {
+    element,
+    setVisible(visible) {
+      element.hidden = !visible;
+    },
+    update(x, z, yaw) {
+      const transform = `translate(${round(x)} ${round(z)}) rotate(${Math.round((-yaw * 180) / Math.PI)})`;
+      if (transform !== shown) {
+        shown = transform;
+        me.setAttribute('transform', transform);
+      }
+      if (!extendTrail(trail, x, z)) return;
+      trailPath.setAttribute('d', trail.map((part) => `M${part.map(([px, pz]) => `${round(px)} ${round(pz)}`).join('L')}`).join(''));
+    },
+  };
+}

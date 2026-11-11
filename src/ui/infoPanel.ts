@@ -1,4 +1,4 @@
-// 유물 정보 패널. 외부에서 온 문자열은 모두 textContent 로만 넣는다.
+// 유물 정보 패널. 외부에서 온 문자열은 모두 글자(textContent·텍스트 노드)로만 넣는다. 줄바꿈만 <br> 요소로 만든다.
 import type { ExhibitInfo } from '../data/catalog';
 
 const SOURCE_NAMES: Record<ExhibitInfo['source'], string> = {
@@ -13,6 +13,49 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 }
 
+/**
+ * 원문에 남은 줄바꿈 표시를 실제 줄바꿈으로 바꾼다: <br>, 이스케이프된 &lt;br&gt;, </p>, \r\n, 글자로 적힌 "\n".
+ * 다른 태그는 건드리지 않고 글자 그대로 보여 준다(요소로 만들지 않는다).
+ */
+export function normalizeBreaks(text: string): string {
+  return text
+    .replace(/(?:<|&lt;)\s*br\s*\/?\s*(?:>|&gt;)/gi, '\n')
+    .replace(/(?:<|&lt;)\s*\/p\s*(?:>|&gt;)\s*(?:(?:<|&lt;)\s*p\s*(?:>|&gt;))?/gi, '\n\n')
+    .replace(/^\s*(?:<|&lt;)\s*p\s*(?:>|&gt;)/i, '')
+    .replace(/\\r\\n|\\n|\r\n?/g, '\n')
+    .replace(/&nbsp;|\u00a0/gi, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .trim();
+}
+
+const EMOJI = String.raw`(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)`;
+const BEFORE_EMOJI = new RegExp(String.raw`([^\n])[ \t]*(?=${EMOJI})`, 'gu');
+const EMOJI_PART = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u200d\uFE0F]/u;
+
+/**
+ * 줄 중간에 나오는 이모지 앞에서 줄을 바꾼다. 이모지가 소제목·글머리 구실을 하는 설명을 읽기 쉽게 한다.
+ * 이모지가 잇달아 나오면(사이 공백 포함) 첫 이모지 앞에서만 바꾼다.
+ */
+export function breakBeforeEmoji(text: string): string {
+  return text.replace(BEFORE_EMOJI, (match, prev: string) => (EMOJI_PART.test(prev) ? match : `${prev}\n`));
+}
+
+/** 빈 줄로 나뉜 덩어리는 문단으로, 한 번의 줄바꿈은 문단 안의 줄바꿈으로 넣는다. */
+function appendText(parent: HTMLElement, text: string) {
+  for (const paragraph of breakBeforeEmoji(normalizeBreaks(text)).split(/\n{2,}/)) {
+    if (!paragraph) continue;
+    const p = el('p');
+    paragraph.split('\n').forEach((line, index) => {
+      if (index) p.append(document.createElement('br'));
+      p.append(line);
+    });
+    parent.append(p);
+  }
+}
+
+const oneLine = (text: string) => normalizeBreaks(text).replace(/\n+/g, ' ');
+
 function link(url: string, label: string): HTMLElement {
   if (!/^https?:\/\//i.test(url)) return el('span', undefined, label);
   const anchor = el('a', undefined, label);
@@ -25,15 +68,15 @@ function link(url: string, label: string): HTMLElement {
 function row(list: HTMLElement, term: string, ...content: (string | HTMLElement)[]) {
   list.append(el('dt', undefined, term));
   const dd = el('dd');
-  for (const part of content) dd.append(typeof part === 'string' ? el('span', undefined, part) : part);
+  for (const part of content) dd.append(typeof part === 'string' ? el('span', undefined, normalizeBreaks(part).replace(/\n+/g, ' · ')) : part);
   list.append(dd);
 }
 
 export function renderInfoPanel(info: ExhibitInfo): HTMLElement {
   const panel = el('article', 'info-panel');
 
-  panel.append(el('h2', 'info-title', info.titleKo));
-  if (info.title && info.title !== info.titleKo) panel.append(el('p', 'info-original', info.title));
+  panel.append(el('h2', 'info-title', oneLine(info.titleKo)));
+  if (info.title && info.title !== info.titleKo) panel.append(el('p', 'info-original', oneLine(info.title)));
 
   const holder = el('p', 'info-holder', info.holderKo);
   if (info.holder !== info.holderKo) holder.append(el('span', 'info-holder-original', info.holder));
@@ -41,12 +84,12 @@ export function renderInfoPanel(info: ExhibitInfo): HTMLElement {
 
   if (info.descriptionKo || info.description) {
     const description = el('div', 'info-description');
-    for (const paragraph of (info.descriptionKo || info.description).split(/\n{2,}/)) description.append(el('p', undefined, paragraph));
+    appendText(description, info.descriptionKo || info.description);
     panel.append(description);
     if (info.descriptionKo && info.description) {
       const details = el('details', 'info-source-text');
       details.append(el('summary', undefined, '원문 보기'));
-      for (const paragraph of info.description.split(/\n{2,}/)) details.append(el('p', undefined, paragraph));
+      appendText(details, info.description);
       panel.append(details);
     }
   }

@@ -1,5 +1,5 @@
 // 1인칭 이동의 순수 계산: 입력 → 수평 이동, 충돌 상자에 막히면 벽을 따라 미끄러진다.
-import type { Box } from '../world/types';
+import type { Box, Walkable } from '../world/types';
 
 export type Vec3 = [number, number, number];
 export interface PlayerState {
@@ -49,15 +49,21 @@ export function stepPlayer(state: PlayerState, input: PlayerInput, dt: number, c
   const cos = Math.cos(input.yaw);
   const vx = (-sin * forward + cos * right) * speed;
   const vz = (-cos * forward - sin * right) * speed;
-  state.vel = [vx, 0, vz];
-
   const steps = Math.max(1, Math.ceil((Math.hypot(vx, vz) * dt) / MAX_SUBSTEP));
   const stepX = (vx * dt) / steps;
   const stepZ = (vz * dt) / steps;
-  const [, y] = state.pos;
+  const [fromX, y, fromZ] = state.pos;
   for (let i = 0; i < steps; i++) {
     // 축을 나눠 움직여서, 한 축이 막혀도 다른 축으로는 미끄러지게 한다.
     if (!blocked(state.pos[0] + stepX, y, state.pos[2], colliders)) state.pos[0] += stepX;
     if (!blocked(state.pos[0], y, state.pos[2] + stepZ, colliders)) state.pos[2] += stepZ;
   }
+  // 속도는 가려던 만큼이 아니라 실제로 움직인 만큼이다. 벽에 막히면 0 이라서 제자리에서 걸음 흔들림이 생기지 않는다.
+  state.vel = [(state.pos[0] - fromX) / dt, 0, (state.pos[2] - fromZ) / dt];
+}
+
+/** (x, z) 에 설 수 있으면 그 발 위치를, 무언가에 막힌 자리면 null 을 돌려준다 (지도에서 고른 자리로 옮길 때 쓴다) */
+export function standAt(walkable: Walkable, x: number, z: number): Vec3 | null {
+  const y = walkable.groundHeightAt(x, z, 0);
+  return blocked(x, y, z, walkable.colliders) ? null : [x, y, z];
 }

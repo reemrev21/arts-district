@@ -55,6 +55,8 @@ export function createHud(options: {
   onFloor: (floor: number) => void;
   /** 안내에 적힌 일을 한다 (E 키와 같다) */
   onInteract: () => void;
+  /** 오른쪽 위에 놓을 미니맵 */
+  minimap?: HTMLElement;
 }): Hud {
   const root = el('div', 'hud');
   root.hidden = true;
@@ -161,6 +163,7 @@ export function createHud(options: {
   const fps = el('p', 'hud-fps');
   fps.hidden = true;
   root.append(place, floors, bar, hint, room, target, prompt, fps);
+  if (options.minimap) root.append(options.minimap);
 
   const cover = el('div', 'fade');
   document.body.append(root, cover);

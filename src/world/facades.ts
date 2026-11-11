@@ -261,8 +261,20 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
       b.box(bronze, sx, top + 2.6, 0.34, sx + 0.3, top + 3.5, 0.62);
       b.box(mats.lamp, sx + 0.04, top + 2.7, 0.62, sx + 0.26, top + 3.4, 0.64);
     }
-    sign(c, [{ text: 'ARCHIVE', size: 0.95, weight: 600, tracking: 0.55, font: 'serif' }], 22, 1.5, 0.3, top + 11.58, 5.53, '#3b362c');
-    sign(c, [{ text: '03  ·  미국의 역사', size: 0.26, weight: 500, tracking: 0.3, font: 'serif' }], 5.6, 0.5, 0, top + 5.45, 0.37, '#3b362c');
+    // 글씨는 모두 열주 앞쪽 엔타블러처에 둔다. 문 위(열주 뒤)에 두면 비스듬히 볼 때 기둥에 가린다.
+    sign(
+      c,
+      [
+        { text: 'ARCHIVE', size: 0.85, weight: 600, tracking: 0.55, font: 'serif', gap: 0.06 },
+        { text: '03  ·  미국의 역사', size: 0.24, weight: 500, tracking: 0.3, font: 'serif' },
+      ],
+      22,
+      1.8,
+      0.3,
+      top + 11.58,
+      5.53,
+      '#3b362c',
+    );
     return entrance(c, 3.4, 4.9, 0.3, bronze, bronze, mat('metal', 0xb89b62, { roughness: 0.3, metalness: 0.9, bump: 0.1 }));
   },
 
@@ -317,8 +329,8 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     b.add(tile, roof(0));
     b.add(mat('wood', 0x553b26, { roughness: 0.8, doubleSide: true }), roof(0.28));
     b.box(mat('plaster', 0xd6d1c6, { bump: 0.2 }), -10.2, eave + 7.3, zc - 0.32, 10.2, eave + 7.95, zc + 0.32);
-    // 현판
-    b.box(mat('wood', 0x2f2219, { roughness: 0.6 }), -3, top + 4.25, 0.1, 3, top + 5.95, 0.24);
+    // 현판: 기둥 앞, 처마 도리 바로 아래에 건다. 벽에 붙이면 비스듬히 볼 때 기둥이 글씨를 가린다.
+    b.box(mat('wood', 0x2f2219, { roughness: 0.6 }), -3, top + 4.8, 1.8, 3, top + 6.5, 1.94);
     sign(
       c,
       [
@@ -328,8 +340,8 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
       5.6,
       1.5,
       0,
-      top + 5.1,
-      0.26,
+      top + 5.65,
+      1.96,
       '#f3e6c8',
     );
     for (const sx of [-2.5, 2.3]) b.box(mats.lamp, sx, top + 2.4, 0.15, sx + 0.2, top + 2.9, 0.3);

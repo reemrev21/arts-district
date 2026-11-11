@@ -20,7 +20,10 @@ export interface MapData {
   road: Rect;
   plaza: Rect;
   pool: Rect;
-  sites: { id: MuseumId; rect: Rect; round: boolean }[];
+  /** door: 문이 있는 자리 (미니맵에 표시한다) */
+  sites: { id: MuseumId; rect: Rect; round: boolean; door?: [number, number] }[];
+  /** 잔디밭 (미니맵에 그린다) */
+  lawns?: Rect[];
 }
 export interface GuideRoom {
   id: string;

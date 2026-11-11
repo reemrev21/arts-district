@@ -13,10 +13,12 @@ import { MUSEUMS, assignArtifacts, museumById, museumOf, type MuseumDef, type Mu
 import { TAP_DISTANCE, createExhibits } from './exhibits/exhibits';
 import { createInspect } from './inspect/inspect';
 import { createControls } from './player/controls';
+import { standAt } from './player/stepPlayer';
 import './style.css';
 import { renderCredits } from './ui/credits';
 import { createHud, floorFromKey } from './ui/hud';
-import { createMenu, type GuideRoom, type MenuTab } from './ui/menu';
+import { createMenu, type GuideRoom, type MapData, type MenuTab } from './ui/menu';
+import { createMinimap } from './ui/minimap';
 import { loadSettings, saveSettings, type Settings } from './ui/settings';
 import { createStart } from './ui/start';
 import { PALETTES, applyPageTheme, loadTheme, saveTheme, type Theme } from './ui/theme';
@@ -93,6 +95,7 @@ function run(renderer: THREE.WebGLRenderer) {
   renderer.info.autoReset = false;
   const controls = createControls(camera, canvas);
   const exhibits = createExhibits(scene, catalog);
+  exhibits.uploadTexture = (texture) => renderer.initTexture(texture);
   const audio = createAudio();
   const assignItems = catalog.map((info) => ({ id: info.id, floor: info.floor, room: info.room, title: info.title }));
 
@@ -142,6 +145,8 @@ function run(renderer: THREE.WebGLRenderer) {
   });
 
   const showPlace = () => {
+    // 미니맵은 거리의 지도라서 박물관 안에서는 숨긴다.
+    minimap.setVisible(!inside);
     hud.setPlace(inside?.museum ?? null, floor);
     menu.setPlace(inside?.museum ?? null, floor, inside?.rooms ?? []);
   };
@@ -179,7 +184,30 @@ function run(renderer: THREE.WebGLRenderer) {
     return [at[0], at[2]];
   };
 
+  const siteRect = (id: MuseumId): Rect => {
+    const site = SITES[id];
+    const all = site.footprint.map((rect) => placeRect(site.placement, rect));
+    return [Math.min(...all.map((r) => r[0])), Math.min(...all.map((r) => r[1])), Math.max(...all.map((r) => r[2])), Math.max(...all.map((r) => r[3]))];
+  };
+  const mapData: MapData = {
+    bounds: BOUNDS,
+    road: ROAD,
+    plaza: PLAZA,
+    pool: POOL,
+    sites: MUSEUMS.map((museum) => {
+      const { x, z } = SITES[museum.id].placement;
+      return { id: museum.id, rect: siteRect(museum.id), round: museum.id === 'cosmos', door: [x, z] as [number, number] };
+    }),
+    lawns: districtPlan.lawns,
+  };
+  const minimap = createMinimap({
+    map: mapData,
+    onMuseum: (id) => void travel(id),
+    onSpot: (x, z) => void travelTo(x, z),
+  });
+
   const hud = createHud({
+    minimap: minimap.element,
     theme,
     onTheme: (next) => {
       saveTheme(next);
@@ -194,19 +222,8 @@ function run(renderer: THREE.WebGLRenderer) {
     onInteract: () => interact(),
   });
 
-  const siteRect = (id: MuseumId): Rect => {
-    const site = SITES[id];
-    const all = site.footprint.map((rect) => placeRect(site.placement, rect));
-    return [Math.min(...all.map((r) => r[0])), Math.min(...all.map((r) => r[1])), Math.max(...all.map((r) => r[2])), Math.max(...all.map((r) => r[3]))];
-  };
   const menu = createMenu({
-    map: {
-      bounds: BOUNDS,
-      road: ROAD,
-      plaza: PLAZA,
-      pool: POOL,
-      sites: MUSEUMS.map((museum) => ({ id: museum.id, rect: siteRect(museum.id), round: museum.id === 'cosmos' })),
-    },
+    map: mapData,
     counts,
     settings,
     onSettings: applySettings,
@@ -420,6 +437,15 @@ function run(renderer: THREE.WebGLRenderer) {
   async function travel(id: MuseumId) {
     if (busy) return;
     await transit(() => showStreet(id, true));
+  }
+
+  /** 미니맵에서 고른 거리의 한 자리로 간다. 설 수 없는 자리면 가지 않는다. */
+  async function travelTo(x: number, z: number) {
+    if (busy || inside || !entered || !controls.enabled) return;
+    const spot = standAt(districtPlan.walkable, x, z);
+    if (!spot) return;
+    const yaw = controls.yaw;
+    await transit(() => controls.place(...spot, yaw), 260);
   }
 
   async function goToFloor(index: number) {
@@ -644,6 +670,7 @@ function run(renderer: THREE.WebGLRenderer) {
       __museum: {
         enter: (id: MuseumId, walk = false) => enterMuseum(id, walk),
         exit: exitMuseum,
+        /*PROBE*/ dev: { scene, renderer, camera, controls, lighting },
         travel,
         floor: goToFloor,
         room: goToRoom,
@@ -708,6 +735,7 @@ function run(renderer: THREE.WebGLRenderer) {
     }
     controls.update(dt);
     lighting.follow(controls.position);
+    if (!inside) minimap.update(controls.position.x, controls.position.z, controls.yaw);
 
     // 발소리
     const moved = Math.hypot(controls.position.x - lastFeet.x, controls.position.z - lastFeet.z);

@@ -12,6 +12,7 @@ import { textPlane, type TextLine } from '../world/kit';
 import type { InteriorPlan, Slot } from '../world/plan';
 import { fitTransform } from './fitTransform';
 import { prepareModel } from './modelFixes';
+import type { ModelReply, ModelRequest } from './modelWorker';
 
 const LOAD_RADIUS = 24;
 const UNLOAD_RADIUS = 30;
@@ -49,6 +50,8 @@ export interface Exhibits {
   highlight(id: string | null): void;
   /** 텍스처 최대 크기 (품질 단계에 따라) */
   maxTextureSize: number;
+  /** 텍스처를 미리 GPU 에 올리는 함수 (renderer.initTexture). 있으면 모델을 보이기 전에 한 프레임에 한 장씩 올린다 */
+  uploadTexture: ((texture: THREE.Texture) => void) | null;
   /** 유물을 비추는 실제 조명의 수 (0 이면 끔) */
   spots: number;
   /** 화면 모드와 조명 색에 맞춰 유물 밝기를 바꾼다 */
@@ -90,7 +93,100 @@ function disposeObject(object: THREE.Object3D) {
   });
 }
 
-/** 큰 텍스처를 줄여 GPU 메모리를 아낀다 */
+/**
+ * 유물 모델을 화면에 올리기 전의 무거운 계산을 맡는 워커 (modelWorker.ts).
+ *
+ * 텍스처를 기본 로더로 받거나 빠진 법선을 그 자리에서 계산하면 화면을 그리는 스레드가 수십 ms 씩 붙잡혀서,
+ * 걷는 동안 유물이 나타날 때마다 화면이 멈칫하고 가까운 벽과 기둥이 떨려 보였다.
+ */
+function modelWorker() {
+  let worker: Worker | null = null;
+  let nextId = 0;
+  const waiting = new Map<number, { resolve: (reply: ModelReply) => void; reject: (error: unknown) => void }>();
+  const start = () => {
+    const made = new Worker(new URL('./modelWorker.ts', import.meta.url), { type: 'module' });
+    made.onmessage = ({ data }: MessageEvent<ModelReply>) => {
+      const job = waiting.get(data.id);
+      waiting.delete(data.id);
+      if ('error' in data) job?.reject(new Error(data.error));
+      else job?.resolve(data);
+    };
+    made.onerror = () => {
+      for (const job of waiting.values()) job.reject(new Error('모델 워커가 멈췄습니다'));
+      waiting.clear();
+      worker = null;
+    };
+    return made;
+  };
+  const ask = (request: ModelRequest) =>
+    new Promise<ModelReply>((resolve, reject) => {
+      waiting.set(request.id, { resolve, reject });
+      (worker ??= start()).postMessage(request);
+    });
+  return {
+    /** 그림 파일을 풀어 긴 변이 maxSize 이하인 비트맵으로 */
+    async texture(blob: Blob, maxSize: number): Promise<ImageBitmap> {
+      const reply = await ask({ id: nextId++, kind: 'texture', blob, maxSize });
+      if (!('bitmap' in reply)) throw new Error('텍스처를 풀지 못했습니다');
+      return reply.bitmap;
+    },
+    /** 법선이 없는 메시에 법선을 만들어 붙인다. 워커에 맡길 수 없는 형식은 그대로 둔다 (prepareModel 이 마저 한다). */
+    async addNormals(object: THREE.Object3D): Promise<void> {
+      const jobs: Promise<void>[] = [];
+      const seen = new Set<THREE.BufferGeometry>();
+      object.traverse((child) => {
+        const geometry = (child as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+        if (!geometry || seen.has(geometry) || geometry.getAttribute('normal')) return;
+        seen.add(geometry);
+        const position = geometry.getAttribute('position');
+        const index = geometry.getIndex();
+        const indices = index ? index.array : null;
+        if (!(position instanceof THREE.BufferAttribute) || !(position.array instanceof Float32Array) || position.itemSize !== 3) return;
+        if (indices && !(indices instanceof Uint16Array) && !(indices instanceof Uint32Array)) return;
+        jobs.push(
+          ask({ id: nextId++, kind: 'normals', position: position.array, index: indices }).then(
+            (reply) => {
+              if ('normals' in reply) geometry.setAttribute('normal', new THREE.BufferAttribute(reply.normals, 3));
+            },
+            () => {}, // 실패하면 prepareModel 이 그 자리에서 계산한다.
+          ),
+        );
+      });
+      await Promise.all(jobs);
+    },
+  };
+}
+
+/** 유물 텍스처를 받는 로더: 그림을 워커에서 풀고 쓸 크기로 맞춘 뒤 넘겨받는다. */
+function sizedTextureLoader(worker: ReturnType<typeof modelWorker>, maxSize: () => number) {
+  const decode = async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`텍스처를 받지 못했습니다 (${response.status})`);
+    return worker.texture(await response.blob(), maxSize());
+  };
+  return {
+    isImageBitmapLoader: true,
+    load(url: string, onLoad: (image: ImageBitmap) => void, _onProgress: unknown, onError: (error: unknown) => void) {
+      decode(url).then(onLoad, onError);
+    },
+  };
+}
+
+/** 모델의 텍스처를 한 프레임에 한 장씩 GPU 에 올린다 (큰 텍스처 여러 장이 한 프레임에 몰리면 그 프레임이 길어진다). */
+async function uploadTextures(object: THREE.Object3D, upload: (texture: THREE.Texture) => void): Promise<void> {
+  const textures = new Set<THREE.Texture>();
+  object.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+    for (const material of materials) for (const value of Object.values(material)) if (value instanceof THREE.Texture) textures.add(value);
+  });
+  for (const texture of textures) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    upload(texture);
+  }
+}
+
+/** 큰 텍스처를 줄여 GPU 메모리를 아낀다 (비트맵을 못 쓰는 브라우저용. 그 밖에는 받을 때 이미 맞는 크기다) */
 function shrinkTextures(object: THREE.Object3D, maxSize: number) {
   const seen = new Set<THREE.Texture>();
   object.traverse((child) => {
@@ -216,6 +312,13 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
 
   const draco = new DRACOLoader().setDecoderPath('/draco/');
   const loader = new GLTFLoader().setDRACOLoader(draco);
+  const canWork = typeof Worker !== 'undefined';
+  const worker = modelWorker();
+  loader.register((parser) => {
+    const textures = parser as unknown as { textureLoader: { isImageBitmapLoader?: boolean } };
+    if (canWork && textures.textureLoader.isImageBitmapLoader) textures.textureLoader = sizedTextureLoader(worker, () => api.maxTextureSize);
+    return { name: 'MUSEUM_sized_textures' };
+  });
   let active = 0;
   let queue: Slot[] = [];
   let timer = UPDATE_INTERVAL;
@@ -366,15 +469,20 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
       const url = modelUrl(info.model, import.meta.env.VITE_MODEL_BASE_URL);
       loader
         .loadAsync(url)
-        .then((gltf) => {
+        .then(async (gltf) => {
           // 그 사이 멀어졌거나 박물관을 나갔으면 버린다.
-          if (!entry.wanted || owner !== entries) {
+          const dropped = () => {
+            if (entry.wanted && owner === entries) return false;
             disposeObject(gltf.scene);
             if (owner.get(info.id) === entry) owner.delete(info.id);
-            return;
-          }
+            return true;
+          };
+          if (dropped()) return;
+          if (canWork) await worker.addNormals(gltf.scene);
           prepareModel(gltf.scene, info.id);
           shrinkTextures(gltf.scene, api.maxTextureSize);
+          if (api.uploadTexture) await uploadTextures(gltf.scene, api.uploadTexture);
+          if (dropped()) return;
           spotlight(gltf.scene, modelGlow);
           gltf.scene.updateMatrixWorld(true);
           const bounds = new THREE.Box3().setFromObject(gltf.scene);
@@ -431,6 +539,7 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
 
   const api: Exhibits = {
     maxTextureSize: 1024,
+    uploadTexture: null,
     get spots() {
       return spotCount;
     },

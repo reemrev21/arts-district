@@ -60,14 +60,19 @@ export function createInspect(renderer: THREE.WebGLRenderer, onClose: () => void
   closeButton.textContent = '닫기';
   const resetButton = document.createElement('button');
   resetButton.type = 'button';
+  resetButton.className = 'inspect-reset';
   resetButton.textContent = '처음 위치로';
-  bar.append(resetButton, closeButton);
+  bar.append(closeButton);
   const body = document.createElement('div');
   body.className = 'inspect-body';
   const hint = document.createElement('p');
   hint.className = 'inspect-hint';
+  // 모델 아래쪽 가운데: 처음 위치로 버튼과 조작 안내
+  const stage = document.createElement('div');
+  stage.className = 'inspect-stage';
+  stage.append(resetButton, hint);
   side.append(bar, body);
-  overlay.append(hint, side);
+  overlay.append(stage, side);
   document.body.append(overlay);
 
   let model: THREE.Object3D | null = null;
@@ -78,8 +83,8 @@ export function createInspect(renderer: THREE.WebGLRenderer, onClose: () => void
     const width = renderer.domElement.clientWidth || window.innerWidth;
     const height = renderer.domElement.clientHeight || window.innerHeight;
     camera.aspect = width / height;
-    // 정보 패널이 가리는 만큼 모델을 반대쪽으로 민다.
-    if (open && width > NARROW) camera.setViewOffset(width, height, side.offsetWidth / 2, 0, width, height);
+    // 정보 패널(왼쪽)이 가리는 만큼 모델을 오른쪽으로 민다.
+    if (open && width > NARROW) camera.setViewOffset(width, height, -side.offsetWidth / 2, 0, width, height);
     else if (open) camera.setViewOffset(width, height, 0, side.offsetHeight / 2, width, height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();

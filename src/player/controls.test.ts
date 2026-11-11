@@ -36,6 +36,19 @@ describe('stepPlayer', () => {
     expect(Math.abs(state.pos[0])).toBeGreaterThan(5);
   });
 
+  it('벽에 막혀 못 움직이면 속도는 0 이다 (제자리에서 걸음 흔들림이 생기지 않게)', () => {
+    const state = fresh();
+    walk(state, { forward: 1 }, 2, [wall]);
+    expect(Math.hypot(state.vel[0], state.vel[2])).toBeLessThan(1e-6);
+  });
+
+  it('벽을 따라 미끄러질 때의 속도는 실제로 움직인 만큼이다', () => {
+    const state = fresh();
+    walk(state, { forward: 1, yaw: Math.PI / 4 }, 3, [wall]);
+    expect(state.vel[2]).toBeCloseTo(0, 6);
+    expect(Math.abs(state.vel[0])).toBeCloseTo(4 * Math.SQRT1_2, 3);
+  });
+
   it('입력이 없으면 멈춘다', () => {
     const state: PlayerState = { pos: [1, 0, 2], vel: [3, 0, 3] };
     walk(state, {}, 0.5, [wall]);

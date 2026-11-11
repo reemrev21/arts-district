@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MapData } from './menu';
+import { TRAIL_MAX, createMinimap, extendTrail, pickDestination, pointOnMap, type Trail } from './minimap';
+
+const map: MapData = {
+  bounds: [-92, -70, 92, 98],
+  road: [-170, 30, 170, 39],
+  plaza: [-30, -20, 30, 26],
+  pool: [-6, -2, 6, 10],
+  sites: [
+    { id: 'atelier', rect: [-22, -66, 22, -28], round: false },
+    { id: 'heritage', rect: [12, 56, 56, 96], round: false },
+  ],
+};
+
+describe('pointOnMap', () => {
+  const box = { left: 100, top: 20, width: 184, height: 168 };
+
+  it('지도 상자의 왼쪽 위 모서리는 지구의 북서쪽 끝이다', () => {
+    expect(pointOnMap(map.bounds, box, 100, 20)).toEqual([-92, -70]);
+  });
+
+  it('지도 상자의 크기에 맞춰 거리 좌표로 늘린다', () => {
+    const half = { left: 0, top: 0, width: 92, height: 84 };
+    expect(pointOnMap(map.bounds, half, 46, 42)).toEqual([0, 14]);
+  });
+});
+
+describe('pickDestination', () => {
+  it('박물관 자리를 누르면 그 박물관이다', () => {
+    expect(pickDestination(map, 30, 70)).toEqual({ kind: 'museum', id: 'heritage' });
+  });
+
+  it('박물관이 아닌 곳을 누르면 그 자리다', () => {
+    expect(pickDestination(map, -20, 10)).toEqual({ kind: 'spot', x: -20, z: 10 });
+  });
+});
+
+describe('extendTrail', () => {
+  it('처음 자리를 길의 시작으로 남긴다', () => {
+    const trail: Trail = [];
+    expect(extendTrail(trail, 0, 21)).toBe(true);
+    expect(trail).toEqual([[[0, 21]]]);
+  });
+
+  it('조금 움직인 것은 남기지 않는다', () => {
+    const trail: Trail = [[[0, 21]]];
+    expect(extendTrail(trail, 0.4, 21)).toBe(false);
+    expect(trail).toEqual([[[0, 21]]]);
+  });
+
+  it('한 걸음 넘게 걸으면 길을 잇는다', () => {
+    const trail: Trail = [[[0, 21]]];
+    expect(extendTrail(trail, 0, 19)).toBe(true);
+    expect(trail).toEqual([
+      [
+        [0, 21],
+        [0, 19],
+      ],
+    ]);
+  });
+
+  it('순간이동하면 길을 끊고 새로 시작한다', () => {
+    const trail: Trail = [[[0, 21]]];
+    extendTrail(trail, 60, -20);
+    expect(trail).toEqual([[[0, 21]], [[60, -20]]]);
+  });
+
+  it('오래된 길은 지워서 정해진 길이를 넘지 않는다', () => {
+    const trail: Trail = [];
+    for (let i = 0; i < TRAIL_MAX + 50; i++) extendTrail(trail, i * 2, 0);
+    expect(trail.flat()).toHaveLength(TRAIL_MAX);
+    expect(trail.flat().at(-1)).toEqual([(TRAIL_MAX + 49) * 2, 0]);
+  });
+});
+
+describe('createMinimap', () => {
+  const make = () => {
+    const onMuseum = vi.fn();
+    const onSpot = vi.fn();
+    const minimap = createMinimap({ map, onMuseum, onSpot });
+    document.body.append(minimap.element);
+    const chart = minimap.element.querySelector('svg')!;
+    // jsdom 은 배치를 하지 않으므로 지도가 화면에 놓인 자리를 정해 준다 (1 px = 1 m).
+    chart.getBoundingClientRect = () => ({ left: 0, top: 0, width: 184, height: 168 }) as DOMRect;
+    const clickAt = (x: number, z: number) => chart.dispatchEvent(new MouseEvent('click', { clientX: x + 92, clientY: z + 70, bubbles: true }));
+    return { minimap, onMuseum, onSpot, clickAt };
+  };
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('박물관을 누르면 그 박물관으로 가자고 알린다', () => {
+    const { onMuseum, onSpot, clickAt } = make();
+    clickAt(0, -40);
+    expect(onMuseum).toHaveBeenCalledWith('atelier');
+    expect(onSpot).not.toHaveBeenCalled();
+  });
+
+  it('길을 누르면 그 자리로 가자고 알린다', () => {
+    const { onMuseum, onSpot, clickAt } = make();
+    clickAt(-40, 34);
+    expect(onSpot).toHaveBeenCalledWith(-40, 34);
+    expect(onMuseum).not.toHaveBeenCalled();
+  });
+
+  it('내 표시는 지금 자리에 놓이고 보는 쪽으로 돈다', () => {
+    const { minimap } = make();
+    // yaw 90° 는 서쪽을 본다: 북쪽이 위인 지도에서는 시계 반대 방향으로 90° 돈다.
+    minimap.update(-38, -14, Math.PI / 2);
+    expect(minimap.element.querySelector('.minimap-me')!.getAttribute('transform')).toBe('translate(-38 -14) rotate(-90)');
+  });
+
+  it('걸어온 길을 선으로 그린다', () => {
+    const { minimap } = make();
+    minimap.update(0, 21, 0);
+    minimap.update(0, 18, 0);
+    minimap.update(50, 18, 0);
+    expect(minimap.element.querySelector('.minimap-trail')!.getAttribute('d')).toBe('M0 21L0 18M50 18');
+  });
+
+  it('박물관 자리에는 번호가 아니라 이름을 적는다', () => {
+    const { minimap } = make();
+    const names = [...minimap.element.querySelectorAll('.minimap-name')].map((node) => node.textContent);
+    expect(names).toEqual(['ATELIER', 'HERITAGE']);
+  });
+
+  it('박물관마다 문이 있는 쪽을 표시한다', () => {
+    const onMuseum = vi.fn();
+    const withDoors: MapData = { ...map, sites: map.sites.map((site) => ({ ...site, door: [0, site.rect[3]] as [number, number] })) };
+    const minimap = createMinimap({ map: withDoors, onMuseum, onSpot: vi.fn() });
+    expect(minimap.element.querySelectorAll('.minimap-door')).toHaveLength(2);
+  });
+
+  it('숨기면 보이지 않는다', () => {
+    const { minimap } = make();
+    minimap.setVisible(false);
+    expect(minimap.element.hidden).toBe(true);
+  });
+});
