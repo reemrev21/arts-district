@@ -1,14 +1,16 @@
-// Smithsonian Open Access 에서 CC0 3D 유물의 메타데이터와 GLB 를 받는다.
+// Smithsonian Open Access 에서 CC0 3D 유물의 메타데이터와 GLB 를 받고, GLB 는 용량을 줄여 둔다.
 //   node scripts/collect/smithsonian.mjs [--refresh]
 //   --refresh: 받아 둔 응답을 쓰지 않고 이용조건을 다시 확인한다.
 // 환경변수 SI_API_KEY (api.data.gov 키). 없으면 DEMO_KEY 를 쓴다(시간당 한도가 낮음).
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { curateNatural, pickCc0Glb, rightsProblem, toArtifact, verifiedDate } from './lib.mjs';
+import { optimizeGlb } from './optimize.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const RAW_DIR = new URL('data/raw/', ROOT);
 const MODEL_DIR = new URL('public/models/si/', ROOT);
+const WORK_DIR = new URL('data/raw/si-work/', ROOT);
 const MANIFEST = new URL('data/manifest.json', ROOT);
 const API = 'https://api.si.edu/openaccess/api/v1.0/search';
 const PAGE = 1000;
@@ -21,6 +23,7 @@ const fetchedAt = [];
 
 mkdirSync(RAW_DIR, { recursive: true });
 mkdirSync(MODEL_DIR, { recursive: true });
+mkdirSync(WORK_DIR, { recursive: true });
 
 async function fetchPage(start) {
   const cache = new URL(`oa_${start}.json`, RAW_DIR);
@@ -60,11 +63,14 @@ function isGlb(path) {
 /** @returns {Promise<boolean>} 사용할 수 있는 GLB 가 준비됐는지 */
 async function download(artifact) {
   const target = fileURLToPath(new URL(`${artifact.id.slice(3)}.glb`, MODEL_DIR));
+  // 이미 받은 파일은 다시 받지 않는다. 압축 전에 받아 둔 파일은 `npm run optimize` 로 줄인다.
   if (isGlb(target)) return true;
   // 용량을 모르는 파일(downloadSize 가 매우 큼)은 응답 헤더로 다시 확인한다.
   const sizeKnown = artifact.downloadSize < Number.MAX_SAFE_INTEGER;
   if (sizeKnown && artifact.downloadSize > MAX_BYTES) return false;
-  const temp = `${target}.part`;
+  const name = `${artifact.id.slice(3)}.glb`;
+  const temp = fileURLToPath(new URL(`download-${name}`, WORK_DIR));
+  const packed = fileURLToPath(new URL(`packed-${name}`, WORK_DIR));
   let lastError = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -78,11 +84,15 @@ async function download(artifact) {
       if (bytes.length > MAX_BYTES) return false;
       writeFileSync(temp, bytes);
       if (!isGlb(temp)) throw new Error('glb 형식이 아님');
-      renameSync(temp, target);
+      await optimizeGlb(temp, packed);
+      if (!isGlb(packed)) throw new Error('압축 결과가 glb 형식이 아님');
+      renameSync(packed, target);
+      rmSync(temp, { force: true });
       return true;
     } catch (error) {
       rmSync(temp, { force: true });
-      lastError = error.message;
+      rmSync(packed, { force: true });
+      lastError = String(error.message).split('\n')[0];
     }
   }
   console.warn(`  받지 못함: ${artifact.id} (${lastError})`);

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cleanText, curateNatural, floorFor, khsResultUsable, pickCc0Glb, rightsProblem, toArtifact, verifiedDate } from './lib.mjs';
+import { cleanText, curateNatural, floorFor, glbGenerator, khsResultUsable, pickCc0Glb, rightsProblem, toArtifact, verifiedDate } from './lib.mjs';
 
 const load = () => JSON.parse(readFileSync(new URL('./fixtures/record.json', import.meta.url), 'utf8'));
 const media = (record) => record.content.descriptiveNonRepeating.online_media.media;
@@ -180,5 +180,28 @@ describe('khsResultUsable', () => {
     expect(khsResultUsable([{ id: 'khs-1' }], 'fetch failed')).toBe(false);
     expect(khsResultUsable([], '')).toBe(false);
     expect(khsResultUsable([{ id: 'khs-1' }], '')).toBe(true);
+  });
+});
+
+describe('glbGenerator', () => {
+  const glb = (json) => {
+    const body = Buffer.from(JSON.stringify(json));
+    const head = Buffer.alloc(20);
+    head.write('glTF', 0, 'latin1');
+    head.writeUInt32LE(2, 4);
+    head.writeUInt32LE(20 + body.length, 8);
+    head.writeUInt32LE(body.length, 12);
+    head.write('JSON', 16, 'latin1');
+    return Buffer.concat([head, body]);
+  };
+
+  it('GLB 를 만든 도구 이름을 읽는다', () => {
+    expect(glbGenerator(glb({ asset: { version: '2.0', generator: 'glTF-Transform v4.5.1' } }))).toBe('glTF-Transform v4.5.1');
+  });
+
+  it('도구 이름이 없거나 GLB 가 아니면 빈 문자열', () => {
+    expect(glbGenerator(glb({ asset: { version: '2.0' } }))).toBe('');
+    expect(glbGenerator(Buffer.from('<html>오류</html>'))).toBe('');
+    expect(glbGenerator(glb({}).subarray(0, 30))).toBe('');
   });
 });

@@ -20,11 +20,11 @@ Node 22 이상이 필요합니다.
 
 ```bash
 npm install
-npm run collect   # 3D 모델 내려받기 (처음 한 번, 약 1GB, 시간이 걸립니다)
+npm run collect   # 3D 모델 내려받기 (처음 한 번, 시간이 걸립니다)
 npm run dev       # 안내되는 주소를 브라우저로 엽니다
 ```
 
-3D 모델 파일은 용량이 커서 저장소에 넣지 않습니다(`public/models/`, `data/raw/`). `npm run collect` 는 중간에 멈춰도 받은 파일부터 이어서 진행합니다.
+3D 모델 파일은 용량이 커서 저장소에 넣지 않습니다(`public/models/`, `data/raw/`). `npm run collect` 는 중간에 멈춰도 받은 파일부터 이어서 진행합니다. 받은 모델은 질감을 2048px WebP 로, 형상을 Draco 로 압축해 둡니다(전체 약 300MB).
 
 ## 조작
 
@@ -58,6 +58,8 @@ npm run dev       # 안내되는 주소를 브라우저로 엽니다
 | `npm run build` | 매니페스트 검증, 타입 검사, 빌드 |
 | `npm test` | 테스트 |
 | `npm run collect` | 스미스소니언·국가유산청 모델을 받고 `data/manifest.json` 을 씁니다 |
+| `npm run optimize` | 압축 전에 받아 둔 스미스소니언 모델을 압축합니다(원본은 `data/raw/si-original/` 로 옮깁니다) |
+| `npm run upload` | 모델을 Vercel Blob 저장소에 올립니다(`BLOB_READ_WRITE_TOKEN` 필요) |
 | `npm run validate` | 모든 유물에 라이선스와 출처 표기가 있는지 검사합니다 |
 | `npm run credits` | `data/manifest.json` 으로 `CREDITS.md` 를 다시 만듭니다 |
 
@@ -66,7 +68,7 @@ npm run dev       # 안내되는 주소를 브라우저로 엽니다
 - **싣는 기준**: 3D 파일의 이용조건이 CC0 로 표시된 스미스소니언 자료와, 공공데이터포털에 공공누리 제1유형(출처표시)으로 개방된 국가유산청 자료만 싣습니다. 이용조건이 없거나 권리 표기에 제한이 있는 자료는 수집 단계에서 뺍니다.
 - **표기 위치**: 유물마다 살펴보기 화면에 소장처·출처·라이선스·원본 링크가 나오고, 전체 목록은 사이트의 "출처와 라이선스" 화면과 [CREDITS.md](CREDITS.md) 에 있습니다.
 - **검사**: `npm run validate` 가 라이선스·출처 표기·근거가 빠진 유물이 하나라도 있으면 실패하며, 빌드 전에 항상 실행됩니다.
-- **변경 사항**: 국가유산청 모델은 화면에 맞게 형식(GLB)과 용량을 바꿨습니다. 유물 설명의 한국어는 원문을 옮긴 것이며, 원문 제목을 함께 보여 줍니다.
+- **변경 사항**: 국가유산청 모델은 화면에 맞게 형식(GLB)과 용량을 바꿨고, 스미스소니언 모델은 질감 크기와 압축 방식만 바꿔 용량을 줄였습니다. 유물 설명의 한국어는 원문을 옮긴 것이며, 원문 제목을 함께 보여 줍니다.
 - **공개 배포 전에**: 이 저장소는 내 컴퓨터에서 실행하는 것을 전제로 합니다. 외부에 공개하려면 각 출처의 이용조건이 그사이 바뀌지 않았는지 다시 확인하세요. `npm run collect` 는 받아 둔 응답을 재사용하므로, 다시 확인하려면 `node scripts/collect/smithsonian.mjs --refresh && node scripts/collect/khs.mjs --refresh` 를 실행한 뒤 `npm run credits` 로 목록을 갱신합니다. 유물마다 표시되는 확인일은 이용조건을 실제로 조회한 날짜입니다.
 
 소프트웨어는 [three.js](https://threejs.org) (MIT) 를 씁니다.

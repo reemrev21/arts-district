@@ -218,3 +218,14 @@ export function curateNatural(artifacts, perRoom) {
   }
   return kept;
 }
+
+/** GLB 를 만든 도구 이름(asset.generator). GLB 가 아니거나 읽을 수 없으면 ''. */
+export function glbGenerator(bytes) {
+  if (bytes.length < 20 || bytes.toString('latin1', 0, 4) !== 'glTF' || bytes.toString('latin1', 16, 20) !== 'JSON') return '';
+  try {
+    const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    return String(json?.asset?.generator ?? '');
+  } catch {
+    return '';
+  }
+}

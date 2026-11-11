@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ExhibitInfo } from '../data/catalog';
+import { modelUrl } from '../data/modelUrl';
 import type { MuseumId } from '../data/museums';
 import { PALETTES, type Theme } from '../ui/theme';
 import type { InteriorStyle } from '../world/interior';
@@ -362,8 +363,9 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
       const owner = entries;
       owner.set(info.id, entry);
       active++;
+      const url = modelUrl(info.model, import.meta.env.VITE_MODEL_BASE_URL);
       loader
-        .loadAsync(info.model)
+        .loadAsync(url)
         .then((gltf) => {
           // 그 사이 멀어졌거나 박물관을 나갔으면 버린다.
           if (!entry.wanted || owner !== entries) {
@@ -392,7 +394,7 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
         })
         .catch((error) => {
           // 실패한 전시대는 비워 두고 다시 시도하지 않는다.
-          console.warn(`유물 모델을 불러오지 못했습니다: ${info.id} (${info.model})`, error);
+          console.warn(`유물 모델을 불러오지 못했습니다: ${info.id} (${url})`, error);
           entry.state = 'failed';
         })
         .finally(() => {
