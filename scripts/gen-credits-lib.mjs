@@ -12,7 +12,30 @@ const LICENSE_LABELS = { CC0: 'CC0 (퍼블릭 도메인)', 'KOGL-1': '공공누�
 
 const escape = (text) => String(text).replace(/\s+/g, ' ').replace(/([\\|\[\]<>*_`])/g, '\\$1');
 
-export function creditsMarkdown(manifest) {
+const DISTRICT = '다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다.';
+const NAMES = '박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.';
+
+/**
+ * street: data/street-sources.json 의 sources (예술의 거리에 쓴 외부 공개 자료). 없으면 그 항목을 쓰지 않는다.
+ * 거리 자료의 줄은 "* " 로 시작해, 유물의 "- " 줄과 섞이지 않는다.
+ */
+export function creditsMarkdown(manifest, street = []) {
+  const built = street.length
+    ? `박물관 지구의 거리와 ${DISTRICT} 예술의 거리는 직접 만든 모델에 CC0 로 공개된 재질을 함께 썼고, 쓴 자료는 아래 '거리에 쓴 공개 자료'에 적었습니다. ${NAMES}`
+    : `거리와 ${DISTRICT} 외부 이미지·음원·건축 모델은 쓰지 않았고, ${NAMES}`;
+  const streetLines = street.length
+    ? [
+        '## 거리에 쓴 공개 자료',
+        '',
+        '예술의 거리의 바닥·벽·나무·지붕 재질에 쓴 자료입니다. 모두 CC0 로 공개된 것만 썼고, 화면에 맞게 크기를 줄이고 WebP 로 바꿨습니다. CC0 자료는 출처표시 의무가 없지만 이 사이트는 자료 이름과 주소를 함께 적습니다.',
+        '',
+        ...street.map(
+          (one) =>
+            `* **${escape(one.name)}** / ${LICENSE_LABELS[one.license] ?? escape(one.license)} / 자료 <${one.pageUrl}> / 이용조건 <${one.licenseEvidenceUrl}> / 확인일 ${one.verifiedAt}`,
+        ),
+        '',
+      ]
+    : [];
   const out = [
     '# 출처와 라이선스',
     '',
@@ -30,8 +53,9 @@ export function creditsMarkdown(manifest) {
     '',
     '## 건물과 거리, 소리',
     '',
-    '거리와 다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다. 외부 이미지·음원·건축 모델은 쓰지 않았고, 박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.',
+    built,
     '',
+    ...streetLines,
     '## 소프트웨어',
     '',
     'three.js (MIT 라이선스): <https://github.com/mrdoob/three.js/blob/dev/LICENSE>',

@@ -87,9 +87,29 @@ describe('renderCredits', () => {
   });
 
   it('건물·거리·소리는 직접 만든 것이고 박물관 이름이 지은 이름임을 밝힌다', () => {
-    const text = renderCredits([khs]).textContent!;
+    const text = renderCredits([khs], []).textContent!;
     expect(text).toContain('외부 이미지·음원·건축 모델은 쓰지 않았고');
     expect(text).toContain('실제 기관과 관계가 없습니다');
+  });
+
+  it('거리에 쓴 공개 자료가 있으면 자료마다 이름과 자료 페이지 링크, CC0, 확인한 날짜를 싣고 안내 문구를 바꾼다', () => {
+    const street = [{ id: 'cobble_a', name: 'Cobble A', pageUrl: 'https://example.org/cobble_a', license: 'CC0', licenseEvidenceUrl: 'https://example.org/license', verifiedAt: '2026-11-12' }];
+    const el = renderCredits([khs], street);
+    const section = [...el.querySelectorAll('.credits-source')].find((one) => one.querySelector('h3')!.textContent === '거리에 쓴 공개 자료')!;
+    expect(section).toBeTruthy();
+    expect(section.textContent).toContain('Cobble A');
+    expect(section.textContent).toContain('CC0');
+    expect(section.textContent).toContain('2026-11-12');
+    const hrefs = [...section.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(expect.arrayContaining(['https://example.org/cobble_a', 'https://example.org/license']));
+    expect(el.textContent).toContain('예술의 거리는 직접 만든 모델에 CC0 로 공개된 재질을 함께 썼고');
+    expect(el.textContent).not.toContain('외부 이미지·음원·건축 모델은 쓰지 않았고');
+    expect(el.textContent).toContain('실제 기관과 관계가 없습니다');
+  });
+
+  it('거리에 쓴 공개 자료가 없으면 그 항목이 없다', () => {
+    const heads = [...renderCredits([khs], []).querySelectorAll('.credits-source h3')].map((one) => one.textContent);
+    expect(heads).not.toContain('거리에 쓴 공개 자료');
   });
 
   it('페이지에는 제목과 사이트로 돌아가는 링크, 출처 목록이 함께 있다', () => {

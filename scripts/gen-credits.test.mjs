@@ -46,4 +46,49 @@ describe('creditsMarkdown', () => {
   it('제목의 마크다운 기호는 글자로 남긴다', () => {
     expect(text).toContain('A \\| B \\[x\\]');
   });
+
+  describe('거리에 쓴 공개 자료', () => {
+    const street = [
+      { id: 'cobble_a', name: 'Cobble A', pageUrl: 'https://example.org/cobble_a', license: 'CC0', licenseEvidenceUrl: 'https://example.org/license', verifiedAt: '2026-11-12' },
+      { id: 'wall_b', name: 'Wall [B]', pageUrl: 'https://example.org/wall_b', license: 'CC0', licenseEvidenceUrl: 'https://example.org/license', verifiedAt: '2026-11-12' },
+    ];
+    const withStreet = creditsMarkdown([item({})], street);
+
+    it('거리의 외부 자료가 있으면 "거리에 쓴 공개 자료" 항목에 자료마다 이름·페이지 링크·CC0·확인한 날짜가 실린다', () => {
+      expect(withStreet).toContain('## 거리에 쓴 공개 자료');
+      const lines = withStreet.split('\n').filter((line) => line.startsWith('* '));
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toContain('Cobble A');
+      expect(lines[0]).toContain('<https://example.org/cobble_a>');
+      expect(lines[0]).toContain('CC0 (퍼블릭 도메인)');
+      expect(lines[0]).toContain('확인일 2026-11-12');
+      expect(lines[1]).toContain('Wall \\[B\\]');
+      expect(withStreet).toContain('<https://example.org/license>');
+    });
+
+    it('거리 자료의 줄은 유물의 "- " 줄 수를 바꾸지 않는다', () => {
+      expect(withStreet.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(1);
+    });
+
+    it('거리의 외부 자료가 없으면 그 항목을 쓰지 않는다', () => {
+      expect(text).not.toContain('거리에 쓴 공개 자료');
+      expect(creditsMarkdown([item({})], [])).not.toContain('거리에 쓴 공개 자료');
+    });
+
+    it('안내 문구는 박물관 지구는 직접 만들었고 예술의 거리는 CC0 공개 자료를 함께 썼다고 말한다', () => {
+      expect(withStreet).toContain('박물관 지구의 거리와 다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다.');
+      expect(withStreet).toContain("예술의 거리는 직접 만든 모델에 CC0 로 공개된 재질을 함께 썼고, 쓴 자료는 아래 '거리에 쓴 공개 자료'에 적었습니다.");
+      expect(withStreet).not.toContain('외부 이미지·음원·건축 모델은 쓰지 않았고');
+      expect(withStreet).toContain('실제 기관과 관계가 없습니다');
+    });
+
+    it('거리 자료가 없을 때는 예술의 거리를 말하지 않는다', () => {
+      expect(text).not.toContain('예술의 거리');
+      expect(text).toContain('외부 이미지·음원·건축 모델은 쓰지 않았고');
+    });
+
+    it('스미스소니언·국가유산청의 공식 서비스가 아니라는 문구가 그대로 있다', () => {
+      expect(withStreet).toContain('스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.');
+    });
+  });
 });

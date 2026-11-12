@@ -11,6 +11,18 @@ export const DOCENT_NOTE =
 export const CREDITS_URL = '/credits/';
 export const CREDITS_TITLE = '출처와 라이선스';
 
+/** 예술의 거리에 쓴 외부 공개 자료 한 건 (data/street-sources.json 의 sources) */
+export interface StreetSource {
+  name: string;
+  pageUrl: string;
+  license: string;
+  licenseEvidenceUrl: string;
+  verifiedAt: string;
+}
+
+const DISTRICT = '다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 사이트의 코드로 직접 만들었습니다.';
+const NAMES = '박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.';
+
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -41,7 +53,26 @@ function source(title: string, body: string, links: [string, string][]) {
   return section;
 }
 
-export function renderCredits(catalog: ExhibitInfo[]): HTMLElement {
+/** 거리에 쓴 공개 자료: 자료마다 이름·라이선스·확인한 날짜와 자료 페이지 링크를 싣는다. */
+function streetSection(street: StreetSource[]): HTMLElement {
+  const section = el('section', 'credits-source');
+  section.append(
+    el('h3', '', '거리에 쓴 공개 자료'),
+    el('p', '', '예술의 거리의 바닥·벽·나무·지붕 재질에 쓴 자료입니다. 모두 CC0 로 공개된 것만 썼고, 화면에 맞게 크기를 줄이고 WebP 로 바꿨습니다. CC0 자료는 출처표시 의무가 없지만 이 사이트는 자료 이름과 주소를 함께 적습니다.'),
+  );
+  const list = el('ul');
+  for (const one of street) {
+    const li = el('li', 'credits-item');
+    li.append(el('strong', '', one.name), el('span', 'credits-license', `${one.license === 'CC0' ? 'CC0 (퍼블릭 도메인)' : one.license} · 확인일 ${one.verifiedAt}`));
+    if (isHttp(one.pageUrl)) li.append(link(one.pageUrl, '자료 페이지 열기'));
+    if (isHttp(one.licenseEvidenceUrl)) li.append(link(one.licenseEvidenceUrl, '이용조건 안내'));
+    list.append(li);
+  }
+  section.append(list);
+  return section;
+}
+
+export function renderCredits(catalog: ExhibitInfo[], street: StreetSource[] = []): HTMLElement {
   const root = el('div', 'credits');
   root.append(el('h1', '', CREDITS_TITLE), el('p', 'credits-disclaimer', DISCLAIMER));
 
@@ -69,9 +100,12 @@ export function renderCredits(catalog: ExhibitInfo[]): HTMLElement {
     ),
     source(
       '건물과 거리, 소리',
-      '거리와 다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 사이트의 코드로 직접 만들었습니다. 외부 이미지·음원·건축 모델은 쓰지 않았고, 박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.',
+      street.length
+        ? `박물관 지구의 거리와 ${DISTRICT} 예술의 거리는 직접 만든 모델에 CC0 로 공개된 재질을 함께 썼고, 쓴 자료는 아래 '거리에 쓴 공개 자료'에 적었습니다. ${NAMES}`
+        : `거리와 ${DISTRICT} 외부 이미지·음원·건축 모델은 쓰지 않았고, ${NAMES}`,
       [],
     ),
+    ...(street.length ? [streetSection(street)] : []),
     source('소프트웨어', '화면은 three.js (MIT 라이선스)로 그립니다.', [
       ['https://github.com/mrdoob/three.js/blob/dev/LICENSE', 'three.js 라이선스'],
     ]),
@@ -99,13 +133,13 @@ export function renderCredits(catalog: ExhibitInfo[]): HTMLElement {
 }
 
 /** 페이지 전체: 위에 사이트로 돌아가는 링크를 두고, 그 아래에 출처 목록을 싣는다. */
-export function renderCreditsPage(catalog: ExhibitInfo[]): HTMLElement {
+export function renderCreditsPage(catalog: ExhibitInfo[], street: StreetSource[] = []): HTMLElement {
   const root = el('main', 'credits-page');
   const nav = el('nav', 'credits-nav');
   nav.setAttribute('aria-label', '사이트');
   const home = el('a', 'credits-home', 'Museum District 로 돌아가기');
   home.href = '/';
   nav.append(home);
-  root.append(nav, renderCredits(catalog));
+  root.append(nav, renderCredits(catalog, street));
   return root;
 }

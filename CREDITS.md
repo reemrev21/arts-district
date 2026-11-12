@@ -14,7 +14,18 @@
 
 ## 건물과 거리, 소리
 
-거리와 다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다. 외부 이미지·음원·건축 모델은 쓰지 않았고, 박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.
+박물관 지구의 거리와 다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다. 예술의 거리는 직접 만든 모델에 CC0 로 공개된 재질을 함께 썼고, 쓴 자료는 아래 '거리에 쓴 공개 자료'에 적었습니다. 박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.
+
+## 거리에 쓴 공개 자료
+
+예술의 거리의 바닥·벽·나무·지붕 재질에 쓴 자료입니다. 모두 CC0 로 공개된 것만 썼고, 화면에 맞게 크기를 줄이고 WebP 로 바꿨습니다. CC0 자료는 출처표시 의무가 없지만 이 사이트는 자료 이름과 주소를 함께 적습니다.
+
+* **Cobblestone Floor 08** / CC0 (퍼블릭 도메인) / 자료 <https://polyhaven.com/a/cobblestone_floor_08> / 이용조건 <https://polyhaven.com/license> / 확인일 2026-11-12
+* **Stone Tiles 02** / CC0 (퍼블릭 도메인) / 자료 <https://polyhaven.com/a/stone_tiles_02> / 이용조건 <https://polyhaven.com/license> / 확인일 2026-11-12
+* **Painted Plaster Wall** / CC0 (퍼블릭 도메인) / 자료 <https://polyhaven.com/a/painted_plaster_wall> / 이용조건 <https://polyhaven.com/license> / 확인일 2026-11-12
+* **Large Sandstone Blocks** / CC0 (퍼블릭 도메인) / 자료 <https://polyhaven.com/a/large_sandstone_blocks> / 이용조건 <https://polyhaven.com/license> / 확인일 2026-11-12
+* **Black Painted Planks** / CC0 (퍼블릭 도메인) / 자료 <https://polyhaven.com/a/black_painted_planks> / 이용조건 <https://polyhaven.com/license> / 확인일 2026-11-12
+* **Grey Roof Tiles 02** / CC0 (퍼블릭 도메인) / 자료 <https://polyhaven.com/a/grey_roof_tiles_02> / 이용조건 <https://polyhaven.com/license> / 확인일 2026-11-12
 
 ## 소프트웨어
 
