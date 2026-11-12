@@ -314,7 +314,7 @@ export function createMenu(options: {
     });
     return input;
   };
-  field('위아래 뒤집기', toggle('invertLook'));
+  field('시점 상하 반전',toggle('invertLook'), '켜면 화면을 끄는 쪽으로 시선이 움직입니다.');
   field('항상 달리기', toggle('autoRun'), 'Shift 를 누르면 걷습니다.');
   field('걸을 때 화면 흔들림', toggle('bob'));
 
