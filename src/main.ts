@@ -408,6 +408,7 @@ function run(renderer: THREE.WebGLRenderer) {
         return { done, stop };
       },
       openInspect: (id) => openInspect(id),
+      closeInspect: () => inspect.close(),
       inspecting: () => inspect.isOpen,
       inspected: () => (inspect.isOpen ? inspectedId : null),
       duck: (on) => audio.setDucked(on),

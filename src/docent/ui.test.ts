@@ -308,7 +308,11 @@ describe('살펴보기 중', () => {
     expect(visible('.docent-offer')).toBe(false);
     q('.docent-chip-listen')!.click();
     expect(onListen).toHaveBeenCalledTimes(1);
+    // 살펴보는 중에 멈춘 띠에도 듣기 버튼을 둘 수 있고, offer 가 없으면 감춘다
     ui.render(state({ phase: 'paused' }), info, 1, false, false, { inspect: true, offer: true });
+    expect(visible('.docent-chip-listen')).toBe(true);
+    expect(visible('.docent-resume:not(.docent-chip-listen)')).toBe(true);
+    ui.render(state({ phase: 'paused' }), info, 1, false, false, { inspect: true });
     expect(visible('.docent-chip-listen')).toBe(false);
   });
 

@@ -119,6 +119,9 @@ function setup(options: { missingVoice?: boolean; defaultNarrator?: boolean } = 
       return { done: new Promise<void>(() => {}), stop };
     }),
     openInspect: vi.fn(),
+    closeInspect: vi.fn(() => {
+      world.inspecting = false;
+    }),
     inspecting: () => world.inspecting,
     inspected: () => (world.inspecting ? world.inspected : null),
     duck: vi.fn(),
@@ -746,6 +749,52 @@ describe('멈춤', () => {
     expect(spoken()).toContain('a 첫 문장');
     expect(host.jump).not.toHaveBeenCalled();
     expect(host.walkTo).not.toHaveBeenCalled();
+  });
+
+  it('해설하는 유물을 살펴보다 멈추면 멈춤 띠가 남고, 이어서 보기로 그 자리에서 다시 읽는다', async () => {
+    const { docent, host, world, q, spoken } = setup();
+    world.room = 'r0';
+    docent.start();
+    await flush(SPEAK_MS);
+    await until(() => docent.state?.artifactId === 'a' && docent.state.phase === 'speaking');
+    world.inspecting = true;
+    world.inspected = 'a';
+    docent.refresh();
+    q('.docent-toggle').click();
+    await flush(50);
+    expect(docent.state).toMatchObject({ phase: 'paused', artifactId: 'a' });
+    // 투어가 끝난 것처럼 보이지 않게 멈춤 띠를 보인다. 같은 유물이라 따로 듣기 버튼은 두지 않는다
+    expect(q('.docent-chip').hidden).toBe(false);
+    expect(q('.docent-resume').hidden).toBe(false);
+    expect(q('.docent-chip-listen').hidden).toBe(true);
+    expect(q('.docent-offer').hidden).toBe(true);
+    // 대본이 있는 다른 유물을 살펴보면 그 유물의 해설도 들을 수 있다
+    world.inspected = 'b';
+    docent.refresh();
+    expect(q('.docent-chip-listen').hidden).toBe(false);
+    // 멈춘 유물을 살펴보는 중이면 살펴보기를 닫지 않고 그 자리에서 이어 읽는다
+    world.inspected = 'a';
+    docent.refresh();
+    const before = spoken().length;
+    q('.docent-resume').click();
+    await until(() => docent.state?.phase === 'speaking');
+    expect(host.closeInspect).not.toHaveBeenCalled();
+    expect(docent.state).toMatchObject({ phase: 'speaking', artifactId: 'a' });
+    expect(spoken().length).toBeGreaterThan(before);
+    expect(q('.docent-bar').hidden).toBe(false);
+    // 다른 유물을 살펴보는 중에 이어 보면, 기다린다는 띠 대신 살펴보기를 닫고 대본 순서대로 이어 간다
+    q('.docent-toggle').click();
+    await flush(50);
+    world.inspected = 'b';
+    docent.refresh();
+    const mid = spoken().length;
+    q('.docent-resume').click();
+    expect(host.closeInspect).toHaveBeenCalledTimes(1);
+    await until(() => docent.state?.phase === 'speaking');
+    expect(docent.state).toMatchObject({ phase: 'speaking', artifactId: 'a' });
+    expect(spoken().length).toBeGreaterThan(mid);
+    expect(docent.root.classList.contains('is-inspect')).toBe(false);
+    expect(q('.docent-chip').hidden).toBe(true);
   });
 
   it('살펴보는 유물에 해설이 있으면 그 해설만 들을 수 있고, 다 들으면 다시 들을 수 있다', async () => {

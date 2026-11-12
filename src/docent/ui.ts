@@ -236,7 +236,7 @@ export function createDocentUi(handlers: {
       if (!shown || !state) return;
 
       resume.hidden = waiting;
-      chipListen.hidden = !(waiting && mode.offer);
+      chipListen.hidden = !((waiting || phase === 'paused') && mode.offer && !mode.solo);
       if (waiting) {
         // 좁은 화면에서는 가운뎃점 대신 줄을 바꿔 두 줄로 보인다
         const [head, tail] = WAITING_NOTE.split(' · ');

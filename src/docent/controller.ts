@@ -39,6 +39,8 @@ export interface DocentHost {
   /** seconds 동안 매 프레임 step(0..1)을 부른다. 반환값을 부르면 그 자리에서 멈춘다 */
   tween(seconds: number, step: (k: number) => void): { done: Promise<void>; stop(): void };
   openInspect(id: string): void;
+  /** 살펴보기를 닫는다(닫혀 있으면 아무 일도 없다) */
+  closeInspect(): void;
   inspecting(): boolean;
   /** 지금 살펴보는 유물. 살펴보기가 닫혀 있으면 null */
   inspected(): string | null;
@@ -343,14 +345,18 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
       ui.render(state, host.info(state.artifactId ?? ''), prefs.rate, false, voice.voiced, { inspect, solo: true });
       return;
     }
-    if (inspect && !isRunning(state?.phase)) {
-      // 코스 투어가 멈춰 있거나 꺼져 있다: 살펴보는 유물에 해설이 있으면 들을 수 있게 한다
+    const paused = state?.phase === 'paused';
+    if (inspect && !paused && !isRunning(state?.phase)) {
+      // 코스 투어가 꺼져 있다: 살펴보는 유물에 해설이 있으면 들을 수 있게 한다
       ui.render(null, null, prefs.rate, false, voice.voiced, { inspect, offer: !!inspected && !!stopOf(inspected) });
       return;
     }
     // 정류장의 해설이 끝나고 살펴보기가 닫히기를 기다리는 중: 살펴보는 유물에 해설이 있으면 그것을 들을 수 있게 한다
     const waiting = inspect && state?.phase === 'moving';
-    const offer = waiting && !!inspected && !!stopOf(inspected);
+    // 살펴보는 중에 멈췄으면 멈춤 띠를 그대로 보여 이어 볼 수 있게 한다(띠가 없으면 투어가 끝난 것처럼 보인다).
+    // 멈춘 정류장이 아닌 다른 유물을 살펴보고 있으면 그 유물의 해설도 들을 수 있게 한다
+    const offer =
+      !!inspected && !!stopOf(inspected) && (waiting || (inspect && paused && inspected !== state?.artifactId));
     const other = inspect && state?.phase === 'speaking' && !!state.artifactId && inspected !== state.artifactId;
     const info = state?.artifactId ? host.info(state.artifactId) : null;
     ui.render(state, info, prefs.rate, false, voice.voiced, { inspect, waiting, offer, other });
@@ -404,6 +410,17 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
     next.start();
   };
 
+  /**
+   * 멈춘 코스 투어를 이어 간다. 멈춘 정류장이 아닌 다른 유물을 살펴보는 중이면 살펴보기를 닫고 대본 순서대로 이어 간다
+   * (열어 둔 채로는 도슨트가 자리를 옮길 수 없어, 이어 보기를 눌러도 기다리기만 하게 된다)
+   */
+  const resumeTour = () => {
+    if (tour?.state.phase !== 'paused') return;
+    dropSolo();
+    if (host.inspecting() && host.inspected() !== tour.state.artifactId) host.closeInspect();
+    tour.resume();
+  };
+
   const begin = () => {
     // 살펴보기 중에는 자리를 옮길 수 없어 코스 투어를 시작하지 않는다
     if (host.inspecting()) return;
@@ -437,7 +454,10 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
       saveInvited();
       closeInvite();
     },
-    onToggle: () => live()?.toggle(),
+    onToggle() {
+      if (!solo && tour?.state.phase === 'paused') resumeTour();
+      else live()?.toggle();
+    },
     onPrev: () => tour?.prev(),
     onNext: () => tour?.next(),
     onRate() {
@@ -485,7 +505,7 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
       dropSolo();
       const phase = tour?.state.phase;
       if (isRunning(phase)) tour?.pause();
-      else if (phase === 'paused') tour?.resume();
+      else if (phase === 'paused') resumeTour();
       else begin();
     },
     touched() {
@@ -508,7 +528,8 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
       // keydown 에서 바꾸면 keyup 의 click 이 한 번 더 바꾸는 브라우저가 있어서다. 다른 버튼은 keydown 을 막으면 click 이 없다.
       const docentButton = target instanceof Element && (ui.root.contains(target) || !!target.closest(DOCENT_BUTTONS));
       if (docentButton) return false;
-      tour.toggle();
+      if (tour.state.phase === 'paused') resumeTour();
+      else tour.toggle();
       return true;
     },
     refresh() {
