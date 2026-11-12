@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExhibitInfo } from '../data/catalog';
 import type { TourState } from './tour';
 import { CREDITS_URL } from '../ui/credits';
-import { UNOFFICIAL_LABEL, UNOFFICIAL_NOTE, createDocentUi } from './ui';
+import { UNOFFICIAL_LABEL, UNOFFICIAL_NOTE, WAITING_NOTE, createDocentUi } from './ui';
 
 const info = {
   title: 'Nefertiti Bust',
@@ -18,7 +18,7 @@ const made: { hideInvite(): void }[] = [];
 const make = () => {
   const handlers = {
     onJoin: vi.fn(), onSolo: vi.fn(), onToggle: vi.fn(), onPrev: vi.fn(), onNext: vi.fn(),
-    onRate: vi.fn(), onInspect: vi.fn(), onEnd: vi.fn(), onSource: vi.fn(),
+    onRate: vi.fn(), onInspect: vi.fn(), onListen: vi.fn(), onEnd: vi.fn(), onSource: vi.fn(),
   };
   const ui = createDocentUi(handlers);
   document.body.append(ui.root);
@@ -230,6 +230,68 @@ describe('도슨트 줄', () => {
     ui.render(state(), info, 1);
     expect(q('.docent-source')).not.toBeNull();
     expect(q('.docent-inspect')).not.toBeNull();
+  });
+});
+
+describe('살펴보기 중', () => {
+  it('줄을 위쪽 모양으로 바꾸고 자리를 옮기는 버튼을 빼되, 출처와 비공식 표시는 남긴다', () => {
+    const { ui } = make();
+    const height = window.innerHeight;
+    q('.docent-bar')!.getBoundingClientRect = () => ({ top: height - 120 }) as DOMRect;
+    ui.render(state(), info, 1, false, false, { inspect: true });
+    expect(ui.root.classList.contains('is-inspect')).toBe(true);
+    expect(visible('.docent-bar')).toBe(true);
+    expect(q('.docent-prev')!.hidden).toBe(true);
+    expect(q('.docent-next')!.hidden).toBe(true);
+    expect(q('.docent-inspect')).toBeNull();
+    expect(q('.docent-source')!.textContent).toBe(info.attribution);
+    expect(q('.docent-unofficial')!.textContent).toBe(UNOFFICIAL_LABEL);
+    // 위쪽에 놓인 줄로는 화면 아래의 덮는 몫을 재지 않는다
+    expect(ui.cover()).toBe(0);
+    ui.render(state(), info, 1);
+    expect(ui.root.classList.contains('is-inspect')).toBe(false);
+    expect(q('.docent-prev')!.hidden).toBe(false);
+    expect(q('.docent-inspect')).not.toBeNull();
+    expect(ui.cover()).toBeCloseTo(120 / height, 9);
+  });
+
+  it('듣기 버튼은 줄과 띠가 없고 offer 일 때만 보이고, 누르면 onListen 을 부른다', () => {
+    const { ui, onListen } = make();
+    expect(visible('.docent-offer')).toBe(false);
+    ui.render(null, null, 1, false, false, { inspect: true, offer: true });
+    expect(visible('.docent-offer')).toBe(true);
+    q('.docent-offer')!.click();
+    expect(onListen).toHaveBeenCalledTimes(1);
+    ui.render(state(), info, 1, false, false, { inspect: true, offer: true });
+    expect(visible('.docent-offer')).toBe(false);
+    ui.render(state({ phase: 'paused' }), info, 1, false, false, { inspect: true, offer: true });
+    expect(visible('.docent-offer')).toBe(false);
+    ui.render(null, null, 1, false, false, { inspect: true });
+    expect(visible('.docent-offer')).toBe(false);
+  });
+
+  it('유물 하나의 해설에서는 몇 번째인지와 진행 띠를 빼고, 멈춤 띠의 글도 바뀐다', () => {
+    const { ui } = make();
+    ui.render(state(), info, 1, false, false, { inspect: true, solo: true });
+    expect(ui.root.classList.contains('is-solo')).toBe(true);
+    expect(q('.docent-count')!.hidden).toBe(true);
+    expect(q('.docent-progress')!.hidden).toBe(true);
+    expect(q('.docent-source')!.textContent).toBe(info.attribution);
+    ui.render(state({ phase: 'paused' }), info, 1, false, false, { inspect: true, solo: true });
+    expect(q('.docent-chip-text')!.textContent).toBe('해설을 멈췄습니다');
+    expect(q('.docent-resume')!.textContent).toBe('이어서 듣기');
+    ui.render(state(), info, 1);
+    expect(q('.docent-count')!.hidden).toBe(false);
+    expect(q('.docent-progress')!.hidden).toBe(false);
+  });
+
+  it('살펴보기가 닫히기를 기다리는 동안에는 안내 문장을 보이고 다음 유물의 이름과 출처는 미리 보이지 않는다', () => {
+    const { ui } = make();
+    ui.render(state({ phase: 'moving', text: '' }), info, 1, false, false, { inspect: true, waiting: true });
+    expect(q('.docent-caption')!.textContent).toBe(WAITING_NOTE);
+    expect(q('.docent-name')!.textContent).toBe('도슨트');
+    expect(q('.docent-source')).toBeNull();
+    expect(q('.docent-unofficial')).not.toBeNull();
   });
 });
 

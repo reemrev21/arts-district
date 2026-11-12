@@ -40,6 +40,8 @@ export interface DocentHost {
   tween(seconds: number, step: (k: number) => void): { done: Promise<void>; stop(): void };
   openInspect(id: string): void;
   inspecting(): boolean;
+  /** 지금 살펴보는 유물. 살펴보기가 닫혀 있으면 null */
+  inspected(): string | null;
   /** 해설 중 배경 음악을 줄인다 */
   duck(on: boolean): void;
   audible(): boolean;
@@ -60,8 +62,13 @@ export interface Docent {
   left(): void;
   /** 상단 버튼: 꺼져 있으면 시작, 진행 중이면 멈춤, 멈춰 있으면 이어서 */
   press(): void;
-  /** 관람객이 손을 댔다(조작, 메뉴·지도·전시 안내, 살펴보기, 자리 옮기기, 탭 가려짐) */
+  /** 관람객이 다른 일을 시작했다(메뉴·지도·전시 안내, 층·방 옮기기, 탭 가려짐): 투어를 멈춘다 */
   touched(): void;
+  /**
+   * 관람객이 스스로 움직였다(걷기·둘러보기·앉기·살펴보기 열기). 해설을 읽는 중이면 끊지 않고 이어 읽고,
+   * 도슨트가 자리를 옮기는 중이면 투어를 멈춘다
+   */
+  moved(): void;
   /**
    * 스페이스바. 투어 중이면 true(기본 동작을 막아야 함). target 은 키를 받은 요소로,
    * 도슨트 버튼(상단 버튼, 도슨트 줄)이면 그 버튼이 스페이스바를 받도록 false 를 돌려준다
@@ -147,6 +154,10 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
   /** 도슨트 자신의 jump 가 아직 끝나지 않았다(끊겨도 끝까지 간다) */
   let jumping = false;
   let voiceNoticed = false;
+  /** 살펴보는 유물 하나의 해설만 읽는 투어. 코스 투어와 따로 두어, 끝나면 멈춰 둔 코스 투어로 돌아간다 */
+  let solo: Tour | null = null;
+  /** 이 정류장에서 관람객이 스스로 움직였다(모델이 불러와져도 다시 다가가지 않는다) */
+  let roamed = false;
   const timers = new Set<ReturnType<typeof setTimeout>>();
 
   const sleep = (job: Job, ms: number) =>
@@ -239,6 +250,19 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
     // 앞 정류장에서 다시 잡던 다가가기가 남아 있으면 멈춘다(이번 이동과 함께 자리를 옮기지 않게)
     approach?.stop();
     approach = null;
+    roamed = false;
+    // 그 유물을 살펴보는 중이면 옮기지 않고 그 자리에서 해설한다
+    if (host.inspected() === id) return true;
+    // 다른 것을 살펴보는 중이면 닫힐 때까지 기다린다(살펴보기 뒤에서 자리를 옮기지 않는다)
+    if (host.inspecting()) {
+      render();
+      while (host.inspecting()) {
+        if (!current.live) return false;
+        await sleep(current, REFIT_MS);
+      }
+      if (!current.live) return false;
+      render();
+    }
     const slot = host.slotOf(id);
     if (!slot || !(await settled(current))) return false;
     const { fov, aspect } = host.camera();
@@ -269,7 +293,7 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
   const refit = async (current: Job, id: string, spotNow: () => ViewSpot) => {
     const here = () => current.live && tour?.state.artifactId === id && isRunning(tour.state.phase);
     while (here() && !host.bounds(id)) await sleep(current, REFIT_MS);
-    if (!here() || host.busy() || host.inspecting()) return;
+    if (!here() || roamed || host.busy() || host.inspecting()) return;
     await closeIn(current, spotNow());
   };
 
@@ -302,31 +326,80 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
     },
   };
 
-  const render = (state: TourState | null = tour?.state ?? null) => {
+  /** 지금 박물관 코스에서 그 유물의 정류장 */
+  const stopOf = (id: string) => {
+    const museum = host.museum();
+    return (museum ? script[museum] : undefined)?.stops.find((stop) => stop.id === id) ?? null;
+  };
+
+  /** 지금 조작을 받는 투어: 유물 하나의 해설을 듣는 중이면 그것, 아니면 코스 투어 */
+  const live = () => solo ?? tour;
+
+  const render = () => {
+    const inspected = host.inspected();
+    const inspect = host.inspecting();
+    const state = live()?.state ?? null;
+    if (solo && state) {
+      ui.render(state, host.info(state.artifactId ?? ''), prefs.rate, false, voice.voiced, { inspect, solo: true });
+      return;
+    }
+    if (inspect && !isRunning(state?.phase)) {
+      // 코스 투어가 멈춰 있거나 꺼져 있다: 살펴보는 유물에 해설이 있으면 들을 수 있게 한다
+      ui.render(null, null, prefs.rate, false, voice.voiced, { inspect, offer: !!inspected && !!stopOf(inspected) });
+      return;
+    }
+    const waiting = inspect && state?.phase === 'moving';
     const info = state?.artifactId ? host.info(state.artifactId) : null;
-    ui.render(state, info, prefs.rate, host.inspecting(), voice.voiced);
+    ui.render(state, info, prefs.rate, false, voice.voiced, { inspect, waiting });
   };
 
   /** 목소리로 읽을 때만 음악을 줄인다(자막으로만 진행하면 줄일 까닭이 없다) */
-  const duck = (state: TourState | null) => host.duck(state?.phase === 'speaking' && voice.voiced);
+  const duck = (state: TourState | null = live()?.state ?? null) =>
+    host.duck(state?.phase === 'speaking' && voice.voiced);
 
   const changed = (state: TourState) => {
     const active = isActive(state.phase);
     host.setButton(state.phase === 'paused' ? 'paused' : active ? 'on' : 'off');
     // 멈춘 동안에는 관람객이 스스로 둘러보므로 평소의 안내를 다시 보인다.
     host.setQuiet(isRunning(state.phase));
-    duck(state);
-    render(state);
+    duck();
+    render();
+  };
+
+  /** 유물 하나의 해설을 화면에 알리지 않고 끝낸다 */
+  const dropSolo = () => {
+    const old = solo;
+    solo = null;
+    old?.end();
   };
 
   /** 지금 투어를 화면에 알리지 않고 끝낸다(그 뒤의 정리는 부른 쪽이 한다) */
   const drop = () => {
+    dropSolo();
     const old = tour;
     tour = null;
     old?.end();
   };
 
+  /** 살펴보는 유물의 해설만 읽는다. 코스 투어가 진행 중이면 그 해설이 이어지므로 시작하지 않는다 */
+  const listen = () => {
+    const id = host.inspected();
+    const stop = id ? stopOf(id) : null;
+    if (!stop || isRunning(tour?.state.phase)) return;
+    dropSolo();
+    const next: Tour = createTour({ intro: [], stops: [stop], outro: [] }, driver, (state) => {
+      if (solo !== next) return;
+      if (state.phase === 'done') solo = null;
+      duck();
+      render();
+    });
+    solo = next;
+    next.start();
+  };
+
   const begin = () => {
+    // 살펴보기 중에는 자리를 옮길 수 없어 코스 투어를 시작하지 않는다
+    if (host.inspecting()) return;
     const museum = host.museum();
     const course = museum ? script[museum] : undefined;
     if (!course) return;
@@ -357,22 +430,24 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
       saveInvited();
       closeInvite();
     },
-    onToggle: () => tour?.toggle(),
+    onToggle: () => live()?.toggle(),
     onPrev: () => tour?.prev(),
     onNext: () => tour?.next(),
     onRate() {
-      // 읽던 문장은 그대로 두고, 말하기가 다음 문장을 읽을 때 새 속도를 읽어 간다.
       prefs.rate = nextRate(prefs.rate);
       saveDocentPrefs(prefs);
+      // 읽던 문장도 새 속도로 이어 읽는다
+      voice.retune();
       render();
     },
     onInspect() {
+      // 해설은 끊지 않고 살펴보기만 연다
       const id = tour?.state.artifactId;
-      tour?.pause();
       if (id) host.openInspect(id);
     },
-    onEnd: () => tour?.end(),
-    onSource: () => tour?.pause(),
+    onListen: () => listen(),
+    onEnd: () => live()?.end(),
+    onSource: () => live()?.pause(),
   });
 
   return {
@@ -382,7 +457,7 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
       host.setButton('off');
       host.setQuiet(false);
       host.duck(false);
-      render(null);
+      render();
       const museum = host.museum();
       const course = museum ? script[museum] : undefined;
       if (invite && !prefs.invited && course && course.stops.length > 0) {
@@ -395,17 +470,30 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
       host.setButton('hidden');
       host.setQuiet(false);
       host.duck(false);
-      render(null);
+      render();
     },
     press() {
       if (ui.inviteOpen) return;
+      // 코스 투어를 다시 움직이면 유물 하나의 해설은 끝낸다(두 해설이 겹쳐 읽히지 않게)
+      dropSolo();
       const phase = tour?.state.phase;
       if (isRunning(phase)) tour?.pause();
       else if (phase === 'paused') tour?.resume();
       else begin();
     },
     touched() {
-      if (isRunning(tour?.state.phase)) tour?.pause();
+      const now = live();
+      if (isRunning(now?.state.phase)) now?.pause();
+    },
+    moved() {
+      const phase = tour?.state.phase;
+      if (phase === 'moving') tour?.pause();
+      else if (phase === 'speaking') {
+        // 해설은 이어 읽고, 자리를 다시 잡던 다가가기만 그만둔다
+        roamed = true;
+        approach?.stop();
+        approach = null;
+      }
     },
     key(code, target) {
       if (code !== 'Space' || !tour || !isActive(tour.state.phase)) return false;
@@ -416,11 +504,16 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
       tour.toggle();
       return true;
     },
-    refresh: () => render(),
+    refresh() {
+      // 살펴보기가 닫혔거나 다른 유물로 바뀌면 그 유물의 해설을 끝낸다
+      if (solo && host.inspected() !== solo.state.artifactId) dropSolo();
+      duck();
+      render();
+    },
     soundChanged() {
       if (!host.audible()) voice.silence();
-      if (!tour) return;
-      duck(tour.state);
+      if (!live()) return;
+      duck();
       render();
     },
     get inviteOpen() {

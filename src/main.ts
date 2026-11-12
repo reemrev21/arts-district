@@ -334,6 +334,8 @@ function run(renderer: THREE.WebGLRenderer) {
   // 도슨트: 투어 로직은 src/docent 에 있고, 여기서는 이동·전환·살펴보기·소리와 잇기만 한다.
   /** 도슨트가 말하는 동안 "○○ 살펴보기" 안내와 조작 도움말을 숨긴다 */
   let quiet = false;
+  /** 살펴보기에 열어 둔 유물 */
+  let inspectedId: string | null = null;
   const look = new THREE.Euler(0, 0, 0, 'YXZ');
   const modelBox = new THREE.Box3();
   /** 불러온 유물 모델의 실제 경계(월드 좌표). 아직 없으면 null */
@@ -380,6 +382,7 @@ function run(renderer: THREE.WebGLRenderer) {
       },
       openInspect: (id) => openInspect(id),
       inspecting: () => inspect.isOpen,
+      inspected: () => (inspect.isOpen ? inspectedId : null),
       duck: (on) => audio.setDucked(on),
       audible: () => audible(),
       volume: () => settings.volume,
@@ -676,9 +679,11 @@ function run(renderer: THREE.WebGLRenderer) {
   };
 
   const openInspect = (id: string) => {
-    docent.touched();
+    // 해설을 읽는 중이면 끊지 않고, 살펴보면서 이어 듣게 한다
+    docent.moved();
     const info = catalog.find((one) => one.id === id);
     if (!info) return;
+    inspectedId = id;
     controls.enabled = false;
     hud.setVisible(false);
     hud.setHint(false);
@@ -692,7 +697,7 @@ function run(renderer: THREE.WebGLRenderer) {
     if (thing.kind === 'enter' && thing.museum) void enterMuseum(thing.museum as MuseumId, true);
     else if (thing.kind === 'exit') void exitMuseum();
     else if (thing.kind === 'bench' && thing.seat) {
-      docent.touched();
+      docent.moved();
       controls.sit(thing.seat);
       marker.visible = false;
     } else if (thing.kind === 'elevator') openMenu('guide');
@@ -740,11 +745,11 @@ function run(renderer: THREE.WebGLRenderer) {
     }
   };
 
-  controls.onUserInput(() => docent.touched());
+  controls.onUserInput(() => docent.moved());
   controls.onTap((point) => {
     if (inspect.isOpen || busy) return;
     // 걷기·앉기 목표를 정하기 전에 도슨트가 시킨 걷기를 먼저 지우게 한다.
-    docent.touched();
+    docent.moved();
     const { info, wall } = lookAt(point);
     if (info) {
       openInspect(info.id);

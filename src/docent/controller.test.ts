@@ -8,6 +8,7 @@ import { ARRIVE, WALK_LIMIT, WALK_TIMEOUT, createDocent, type DocentHost } from 
 import type { DocentCourse, DocentScript } from './script';
 import type { Narrator } from './speech';
 import { loadDocentPrefs } from './store';
+import { WAITING_NOTE } from './ui';
 import { viewSpot, type ModelBounds, type ViewSpot } from './view';
 
 const course: DocentCourse = {
@@ -50,6 +51,7 @@ function setup(options: { missingVoice?: boolean; defaultNarrator?: boolean } = 
     busy: false,
     walking: false,
     inspecting: false,
+    inspected: null as string | null,
     reduced: false,
     /** 소리 버튼이 켜져 있고 음량이 0 이 아닌지 */
     audible: true,
@@ -118,6 +120,7 @@ function setup(options: { missingVoice?: boolean; defaultNarrator?: boolean } = 
     }),
     openInspect: vi.fn(),
     inspecting: () => world.inspecting,
+    inspected: () => (world.inspecting ? world.inspected : null),
     duck: vi.fn(),
     audible: () => world.audible,
     volume: () => 1,
@@ -130,6 +133,7 @@ function setup(options: { missingVoice?: boolean; defaultNarrator?: boolean } = 
     speak: vi.fn(() => new Promise<void>((resolve) => setTimeout(resolve, SPEAK_MS))),
     cancel: vi.fn(),
     silence: vi.fn(),
+    retune: vi.fn(),
     voiced: !options.missingVoice,
     missingVoice: !!options.missingVoice,
   } satisfies Narrator;
@@ -141,6 +145,10 @@ function setup(options: { missingVoice?: boolean; defaultNarrator?: boolean } = 
 }
 
 const flush = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+/** 조건이 맞을 때까지(길어도 60초) 시간을 흘려보낸다 */
+const until = async (met: () => boolean) => {
+  for (let i = 0; i < 600 && !met(); i++) await flush(100);
+};
 const spotOf = (s: Slot) => viewSpot(s, FOV, ASPECT);
 const lastCall = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.calls.at(-1);
 
@@ -622,25 +630,152 @@ describe('멈춤', () => {
     expect(host.setQuiet).toHaveBeenLastCalledWith(false);
   });
 
-  it('살펴보기 버튼은 투어를 멈추고 host.openInspect 를 부른다', async () => {
-    const { docent, host, world, q } = setup();
+  it('살펴보기 버튼은 해설을 끊지 않고 host.openInspect 를 부르며, 살펴보는 동안에도 자막 줄이 보인다', async () => {
+    const { docent, host, world, narrator, q } = setup();
     world.room = 'r0';
     docent.start();
     await flush(SPEAK_MS);
-    expect(docent.state?.artifactId).toBe('a');
-    let phaseAtOpen = '';
-    (host.openInspect as ReturnType<typeof vi.fn>).mockImplementation(() => (phaseAtOpen = docent.state!.phase));
+    await until(() => docent.state?.artifactId === 'a' && docent.state.phase === 'speaking');
     q('.docent-inspect').click();
     expect(host.openInspect).toHaveBeenCalledWith('a');
-    expect(phaseAtOpen).toBe('paused');
-    // 살펴보기가 열린 동안에는 도슨트 줄을 숨기고, 닫혀도 이어지지 않는다
+    expect(docent.state?.phase).toBe('speaking');
+    expect(narrator.cancel).not.toHaveBeenCalled();
     world.inspecting = true;
+    world.inspected = 'a';
+    docent.moved();
     docent.refresh();
-    expect(q('.docent-chip').hidden).toBe(true);
+    expect(docent.state?.phase).toBe('speaking');
+    expect(q('.docent-bar').hidden).toBe(false);
+    expect(docent.root.classList.contains('is-inspect')).toBe(true);
+    expect(q('.docent-next').hidden).toBe(true);
+    expect(q('.docent-caption').textContent).toBe('a 첫 문장');
+    expect(q('.docent-source').textContent).toBe('출처 a, CC0');
     world.inspecting = false;
     docent.refresh();
-    expect(q('.docent-chip').hidden).toBe(false);
+    expect(docent.root.classList.contains('is-inspect')).toBe(false);
+    expect(q('.docent-next').hidden).toBe(false);
+  });
+
+  it('moved 는 해설을 읽는 중이면 끊지 않고, 도슨트가 자리를 옮기는 중이면 멈춘다', async () => {
+    const { docent, narrator } = setup();
+    docent.start();
+    await flush();
+    expect(docent.state?.phase).toBe('speaking');
+    docent.moved();
+    expect(docent.state?.phase).toBe('speaking');
+    expect(narrator.cancel).not.toHaveBeenCalled();
+    await flush(SPEAK_MS);
+    expect(docent.state?.phase).toBe('moving');
+    docent.moved();
     expect(docent.state?.phase).toBe('paused');
+  });
+
+  it('살펴보는 동안 정류장 해설이 끝나면 닫힐 때까지 다음 유물로 옮기지 않는다', async () => {
+    const { docent, host, world, q, spoken } = setup();
+    world.room = 'r0';
+    docent.start();
+    await flush(SPEAK_MS);
+    await until(() => docent.state?.artifactId === 'a' && docent.state.phase === 'speaking');
+    world.inspecting = true;
+    world.inspected = 'a';
+    docent.refresh();
+    const jumps = (host.jump as ReturnType<typeof vi.fn>).mock.calls.length;
+    await until(() => docent.state?.artifactId === 'b');
+    await flush(5000);
+    expect(spoken()).toContain('a 둘째 문장');
+    expect(spoken()).not.toContain('b 문장');
+    expect(docent.state?.phase).toBe('moving');
+    expect(q('.docent-bar').hidden).toBe(false);
+    expect(q('.docent-caption').textContent).toBe(WAITING_NOTE);
+    expect((host.jump as ReturnType<typeof vi.fn>).mock.calls.length).toBe(jumps);
+    world.inspecting = false;
+    docent.refresh();
+    await until(() => spoken().includes('b 문장'));
+    expect(spoken()).toContain('b 문장');
+    expect((host.jump as ReturnType<typeof vi.fn>).mock.calls.length).toBe(jumps + 1);
+  });
+
+  it('살펴보는 유물이 지금 정류장이면 자리를 옮기지 않고 그 자리에서 해설한다', async () => {
+    const { docent, host, world, spoken } = setup();
+    world.room = 'r0';
+    docent.start();
+    await flush();
+    world.inspecting = true;
+    world.inspected = 'a';
+    docent.refresh();
+    await until(() => spoken().includes('a 첫 문장'));
+    expect(spoken()).toContain('a 첫 문장');
+    expect(host.jump).not.toHaveBeenCalled();
+    expect(host.walkTo).not.toHaveBeenCalled();
+  });
+
+  it('살펴보는 유물에 해설이 있으면 그 해설만 들을 수 있고, 다 들으면 다시 들을 수 있다', async () => {
+    const { docent, host, world, q, spoken } = setup();
+    world.inspecting = true;
+    world.inspected = 'b';
+    docent.refresh();
+    expect(q('.docent-offer').hidden).toBe(false);
+    q('.docent-offer').click();
+    await flush(50);
+    expect(spoken()).toEqual(['b 문장']);
+    expect(host.walkTo).not.toHaveBeenCalled();
+    expect(host.jump).not.toHaveBeenCalled();
+    expect(q('.docent-offer').hidden).toBe(true);
+    expect(q('.docent-bar').hidden).toBe(false);
+    expect(docent.root.classList.contains('is-solo')).toBe(true);
+    expect(q('.docent-caption').textContent).toBe('b 문장');
+    expect(q('.docent-source').textContent).toBe('출처 b, CC0');
+    expect(host.duck).toHaveBeenLastCalledWith(true);
+    // 코스 투어와 상단 버튼은 건드리지 않는다
+    expect(docent.state).toBeNull();
+    expect(host.setButton).not.toHaveBeenCalled();
+    await until(() => !q('.docent-offer').hidden);
+    expect(q('.docent-bar').hidden).toBe(true);
+    expect(q('.docent-offer').hidden).toBe(false);
+    expect(spoken()).toEqual(['b 문장']);
+    expect(host.duck).toHaveBeenLastCalledWith(false);
+  });
+
+  it('해설이 없는 유물이면 듣기 버튼이 없고, 살펴보기를 닫으면 듣던 해설을 끝낸다', async () => {
+    const { docent, world, narrator, q } = setup();
+    world.inspecting = true;
+    world.inspected = 'zzz';
+    docent.refresh();
+    expect(q('.docent-offer').hidden).toBe(true);
+    world.inspected = 'a';
+    docent.refresh();
+    q('.docent-offer').click();
+    await flush(50);
+    expect(q('.docent-bar').hidden).toBe(false);
+    world.inspecting = false;
+    docent.refresh();
+    expect(narrator.cancel).toHaveBeenCalled();
+    expect(q('.docent-bar').hidden).toBe(true);
+    expect(q('.docent-offer').hidden).toBe(true);
+    const speaks = narrator.speak.mock.calls.length;
+    await flush(20000);
+    expect(narrator.speak.mock.calls.length).toBe(speaks);
+  });
+
+  it('멈춰 둔 코스 투어는 유물 하나의 해설을 들은 뒤에도 그 자리에 남는다', async () => {
+    const { docent, world, q } = setup();
+    world.room = 'r0';
+    docent.start();
+    await flush(SPEAK_MS);
+    await until(() => docent.state?.artifactId === 'a' && docent.state.phase === 'speaking');
+    docent.touched();
+    expect(docent.state?.phase).toBe('paused');
+    world.inspecting = true;
+    world.inspected = 'b';
+    docent.refresh();
+    q('.docent-offer').click();
+    await flush(50);
+    expect(q('.docent-caption').textContent).toBe('b 문장');
+    await until(() => !q('.docent-offer').hidden);
+    world.inspecting = false;
+    docent.refresh();
+    expect(docent.state).toMatchObject({ phase: 'paused', artifactId: 'a' });
+    expect(q('.docent-chip').hidden).toBe(false);
   });
 
   it('출처 링크를 누르면 투어를 멈춘다', async () => {
@@ -767,11 +902,13 @@ describe('박물관과 화면', () => {
     q('.docent-rate').click();
     expect(docent.state?.phase).toBe('speaking');
     expect(narrator.cancel).not.toHaveBeenCalled();
+    // 읽던 문장도 새 속도로 이어 읽게 한다
+    expect(narrator.retune).toHaveBeenCalledTimes(1);
     expect(loadDocentPrefs().rate).toBe(1.25);
     expect(q('.docent-rate').textContent).toBe('1.25×');
   });
 
-  it('기본 narrator 로도 바꾼 속도가 지금 문장이 아니라 다음 문장부터 적용된다', async () => {
+  it('기본 narrator 로는 속도를 바꾸면 읽던 문장을 새 속도로 다시 읽고, 다음 문장도 그 속도로 읽는다', async () => {
     const said: { text: string; rate: number; onend: (() => void) | null }[] = [];
     vi.stubGlobal('speechSynthesis', {
       getVoices: () => [{ lang: 'ko-KR', name: 'Yuna', default: true }],
@@ -796,8 +933,12 @@ describe('박물관과 화면', () => {
     expect(said.map((u) => u.text)).toEqual(['어서 오세요.']);
     expect(said[0].rate).toBe(1);
     q('.docent-rate').click();
-    expect(said[0].rate).toBe(1);
-    said[0].onend!();
+    await flush(100);
+    // 낱말 자리를 알려 오지 않았으므로 문장 처음부터 다시 읽는다
+    expect(said.map((u) => u.text)).toEqual(['어서 오세요.', '어서 오세요.']);
+    expect(said[1].rate).toBe(1.25);
+    expect(docent.state?.phase).toBe('speaking');
+    said[1].onend!();
     await flush(50);
     expect(said.at(-1)!.text).toBe('a 첫 문장');
     expect(said.at(-1)!.rate).toBe(1.25);

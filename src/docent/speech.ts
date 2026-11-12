@@ -7,6 +7,8 @@ export interface Narrator {
   cancel(): void;
   /** 읽던 목소리만 멈춘다(음량을 0 으로 내림 등). 그 문장은 자막 시간 중 남은 만큼 기다린 뒤 끝난다 */
   silence(): void;
+  /** 속도가 바뀌었다: 읽던 문장을 마지막으로 읽은 낱말부터 새 속도로 다시 읽는다(낱말 자리를 알려 주지 않는 목소리는 문장 처음부터) */
+  retune(): void;
   /** 지금 소리로 읽을 수 있는지(한국어 목소리가 있고 소리가 켜져 있음) */
   readonly voiced: boolean;
   /** 음성 합성은 되는데 한국어 목소리가 없는지(안내용) */
@@ -55,7 +57,12 @@ interface Pending {
   utterance?: SpeechSynthesisUtterance;
   /** 소리로 읽는 중일 때만 있다: 목소리를 떼어 내고 자막의 남은 시간만큼 기다리게 바꾼다 */
   mute?: () => void;
+  /** 끝나지 않은 문장을 새 속도로 이어 읽는다 */
+  retune?: () => void;
 }
+
+/** 속도를 바꿔 다시 읽기 전의 쉼(ms) */
+const RETUNE_GAP_MS = 60;
 
 export function createNarrator(options: Options): Narrator {
   const synth = options.synth ?? (typeof window !== 'undefined' ? window.speechSynthesis : undefined);
@@ -96,20 +103,22 @@ export function createNarrator(options: Options): Narrator {
     if (synth && (synth.speaking || synth.pending)) synth.cancel();
     finishCurrent();
     refreshVoice();
-    const rate = options.rate();
-    const subtitleMs = lineSeconds(text, rate) * 1000;
 
     return new Promise<void>((resolve) => {
       const timers = new Set<ReturnType<typeof setTimeout>>();
       let done = false;
+      const clear = () => {
+        timers.forEach(clearTimeout);
+        timers.clear();
+      };
       const pending: Pending = {
         finish: () => {
           if (done) return;
           done = true;
-          timers.forEach(clearTimeout);
-          timers.clear();
+          clear();
           pending.utterance = undefined;
           pending.mute = undefined;
+          pending.retune = undefined;
           if (current === pending) current = null;
           resolve();
         },
@@ -119,58 +128,111 @@ export function createNarrator(options: Options): Narrator {
       };
       current = pending;
 
-      if (!synth || !Utterance || !voice || !options.audible()) {
-        wait(subtitleMs);
-        return;
-      }
+      /** 지금 읽는 조각이 문장의 몇 번째 글자에서 시작했는지 */
+      let from = 0;
+      /** 목소리가 마지막으로 알려 온 낱말의 자리(문장 기준) */
+      let spoken = 0;
+      let startedAt = 0;
+      let subtitleMs = 0;
+      const remaining = () => Math.max(0, subtitleMs - (Date.now() - startedAt));
 
-      const startedAt = Date.now();
-      const u = new Utterance(text);
-      pending.utterance = u;
-      u.lang = 'ko-KR';
-      u.voice = voice;
-      u.rate = rate;
-      u.volume = options.volume();
-      u.onend = () => pending.finish();
-      pending.mute = () => {
+      /** 문장의 at 번째 글자부터 지금 속도로 읽는다(또는 그만큼의 자막 시간을 기다린다) */
+      const start = (at: number) => {
+        clear();
+        from = spoken = at;
+        const rest = text.slice(at);
+        const rate = options.rate();
+        startedAt = Date.now();
+        subtitleMs = lineSeconds(rest, rate) * 1000;
+        pending.utterance = undefined;
         pending.mute = undefined;
-        u.onend = null;
-        u.onerror = null;
-        timers.forEach(clearTimeout);
-        timers.clear();
-        wait(Math.max(0, subtitleMs - (Date.now() - startedAt)));
-      };
-      u.onerror = (e) => {
-        if (done) return;
-        // 소리를 꺼서 끊긴 것이면 아래처럼 자막을 남은 시간만큼 더 보여 준다.
-        if ((e.error === 'interrupted' || e.error === 'canceled') && options.audible()) {
-          pending.finish();
+
+        if (!synth || !Utterance || !voice || !options.audible()) {
+          wait(subtitleMs);
           return;
         }
-        // 읽기에 실패하면 자막 시간 중 남은 만큼만 기다린다.
-        timers.forEach(clearTimeout);
-        timers.clear();
-        wait(Math.max(0, subtitleMs - (Date.now() - startedAt)));
-      };
-      // 감시 타이머: end 가 끝내 오지 않는 브라우저에서 도슨트가 멈추지 않게 한다.
-      timers.add(
-        setTimeout(
-          () => {
-            if (done) return;
-            synth.cancel();
+
+        const u = new Utterance(rest);
+        pending.utterance = u;
+        u.lang = 'ko-KR';
+        u.voice = voice;
+        u.rate = rate;
+        u.volume = options.volume();
+        u.onend = () => pending.finish();
+        u.onboundary = (e) => {
+          if (pending.utterance === u && typeof e.charIndex === 'number') spoken = at + e.charIndex;
+        };
+        const detach = () => {
+          u.onend = null;
+          u.onerror = null;
+          u.onboundary = null;
+        };
+        pending.mute = () => {
+          pending.mute = undefined;
+          pending.utterance = undefined;
+          detach();
+          clear();
+          wait(remaining());
+        };
+        u.onerror = (e) => {
+          if (done) return;
+          // 소리를 꺼서 끊긴 것이면 아래처럼 자막을 남은 시간만큼 더 보여 준다.
+          if ((e.error === 'interrupted' || e.error === 'canceled') && options.audible()) {
             pending.finish();
-          },
-          (lineSeconds(text, rate) * 2.5 + 3) * 1000,
-        ),
-      );
-      synth.speak(u);
+            return;
+          }
+          // 읽기에 실패하면 자막 시간 중 남은 만큼만 기다린다.
+          clear();
+          wait(remaining());
+        };
+        // 감시 타이머: end 가 끝내 오지 않는 브라우저에서 도슨트가 멈추지 않게 한다.
+        timers.add(
+          setTimeout(
+            () => {
+              if (done) return;
+              synth.cancel();
+              pending.finish();
+            },
+            (lineSeconds(rest, rate) * 2.5 + 3) * 1000,
+          ),
+        );
+        synth.speak(u);
+      };
+
+      pending.retune = () => {
+        if (done) return;
+        const u = pending.utterance;
+        if (!u) {
+          // 자막으로만 진행 중: 지나간 시간만큼 읽은 것으로 보고 남은 글을 새 속도로 기다린다
+          const rest = text.length - from;
+          const read = subtitleMs > 0 ? Math.min(1, (Date.now() - startedAt) / subtitleMs) : 1;
+          start(from + Math.floor(rest * read));
+          return;
+        }
+        // 읽던 발화의 콜백을 떼어 낸 뒤 비워야 interrupted 가 문장을 끝내지 않는다
+        u.onend = null;
+        u.onerror = null;
+        u.onboundary = null;
+        pending.utterance = undefined;
+        pending.mute = undefined;
+        clear();
+        synth?.cancel();
+        const at = spoken;
+        // 비우자마자 이어 읽으면 버리는 브라우저가 있어 한 박자 쉰다
+        timers.add(setTimeout(() => start(at), RETUNE_GAP_MS));
+      };
+
+      start(0);
     });
   };
+
+  const retune = () => current?.retune?.();
 
   return {
     speak,
     cancel,
     silence,
+    retune,
     get voiced() {
       return !!synth && !!Utterance && voice !== null && options.audible();
     },

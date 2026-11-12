@@ -66,13 +66,40 @@ body:has(.docent-bar:not([hidden])) .hud-hint { display: none; }
 
 /* 멈춤 띠 */
 .docent-chip {
-  bottom: 16px; display: flex; align-items: center; gap: 0 1.2rem; width: auto; max-width: calc(100vw - 24px); padding: 0 0.6rem 0 1.2rem;
+  bottom: 16px; display: flex; align-items: center; width: auto; max-width: calc(100vw - 24px); padding: 0 0 0 1.2rem;
 }
-.docent-chip-text { font-size: 0.84rem; color: var(--paper); padding: 0.4rem 0; }
-.docent-resume { padding: 0 0.9rem; font-size: 0.84rem; color: var(--ink); background: var(--paper); }
+.docent-chip-text { margin-right: 1.2rem; font-size: 0.84rem; color: var(--paper); padding: 0.4rem 0; }
+/* 두 버튼은 띠의 높이를 다 채우고 글을 한가운데에 둔다. 끝내기는 좌우 여백이 같아 이어서 보기와 띠 끝 사이의 가운데에 놓인다 */
+.docent-resume, .docent-chip-end {
+  align-self: stretch; display: inline-flex; align-items: center; justify-content: center; font-size: 0.84rem; line-height: 1;
+}
+.docent-resume { padding: 0 0.9rem; color: var(--ink); background: var(--paper); }
 .docent-resume:hover, .docent-resume:focus-visible { color: var(--ink); background: var(--paper-strong); }
-.docent-chip-end { padding: 0 0.7rem; font-size: 0.82rem; color: var(--paper-dim); }
+.docent-chip-end { padding: 0 1.1rem; color: var(--paper-dim); }
 .docent-chip-end:hover, .docent-chip-end:focus-visible { color: var(--paper-strong); }
+
+/* 살펴보기 중: 살펴보기 화면(z-index 25) 위, 모델이 보이는 영역의 위쪽 가운데에 작게 둔다 */
+.docent.is-inspect { z-index: 26; --inspect-side: min(580px, 46vw); }
+.docent.is-inspect .docent-bar, .docent.is-inspect .docent-chip, .docent-offer {
+  top: 20px; bottom: auto; left: calc(var(--inspect-side) + (100vw - var(--inspect-side)) / 2);
+}
+.docent.is-inspect .docent-bar { width: min(560px, calc(100vw - var(--inspect-side) - 48px)); padding: 0.8rem 1.1rem 0.3rem; }
+.docent.is-inspect .docent-caption { min-height: 3.2em; font-size: 0.95rem; line-height: 1.6; }
+.docent.is-inspect .docent-title { display: none; }
+.docent.is-inspect .docent-meta { margin-top: 0.4rem; }
+/* 살펴보는 유물의 해설 듣기 */
+.docent-offer {
+  position: absolute; transform: translateX(-50%); padding: 0 1.3rem; font-size: 0.84rem; color: var(--paper); white-space: nowrap;
+  background: rgba(var(--ink-rgb), 0.62); border: 1px solid var(--line);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background 150ms, color 150ms;
+}
+.docent-offer:hover, .docent-offer:focus-visible { background: rgba(var(--ink-rgb), 0.86); color: var(--paper-strong); }
+/* 좁은 화면의 살펴보기는 정보가 아래쪽 절반을 차지한다: 줄을 화면 맨 위에 둔다 */
+@media (max-width: 760px) {
+  .docent.is-inspect .docent-bar, .docent.is-inspect .docent-chip, .docent-offer { top: 8px; left: 50%; }
+  .docent.is-inspect .docent-bar { width: calc(100vw - 16px); }
+  .docent.is-inspect .docent-caption { min-height: 0; max-height: 5em; overflow-y: auto; }
+}
 
 /* 상단 버튼: 전시 안내 버튼과 같은 모양. 숨겨 두었다가 도슨트를 쓸 수 있을 때 보인다 */
 .hud-docent {
@@ -119,7 +146,9 @@ body:has(.docent-bar:not([hidden])) .hud-hint { display: none; }
   .docent-count { margin-left: 0; }
   .docent-controls { margin: 0.2rem -0.4rem 0; gap: 0; }
   .docent-btn { padding: 0 0.55rem; font-size: 0.78rem; }
-  .docent-chip { flex-wrap: wrap; padding: 0.3rem 0.6rem 0.3rem 0.9rem; gap: 0 0.6rem; }
+  .docent-chip { flex-wrap: wrap; padding: 0.3rem 0 0.3rem 0.9rem; }
+  .docent-chip-text { margin-right: 0.6rem; }
+  .docent-chip-end { padding: 0 0.9rem; }
   .docent-invite { padding: 0; align-items: end; }
   .docent-invite-card { width: 100%; padding: 1.5rem 1.2rem 1.2rem; border-width: 1px 0 0; }
   .docent-invite-actions .primary { flex: 1; min-height: 44px; }
@@ -127,5 +156,5 @@ body:has(.docent-bar:not([hidden])) .hud-hint { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .docent-invite { animation: none; }
-  .docent-progress span, .docent-btn, .hud-docent { transition: none; }
+  .docent-progress span, .docent-btn, .docent-offer, .hud-docent { transition: none; }
 }

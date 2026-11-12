@@ -17,16 +17,30 @@ export interface DocentUi {
   hideInvite(): void;
   readonly inviteOpen: boolean;
   /**
-   * 투어 상태를 그린다. null 이거나 idle/done 이면 숨긴다. hidden 이 true 면(살펴보기가 열림) 통째로 숨긴다.
-   * voiced 가 true 면(목소리로 읽는 중) 자막을 화면 낭독기에 다시 알리지 않는다
+   * 투어 상태를 그린다. null 이거나 idle/done 이면 숨긴다. hidden 이 true 면 통째로 숨긴다.
+   * voiced 가 true 면(목소리로 읽는 중) 자막을 화면 낭독기에 다시 알리지 않는다.
+   * mode 는 살펴보기 중의 자리와 모양, 유물 하나의 해설, 듣기 버튼을 정한다
    */
-  render(state: TourState | null, info: ExhibitInfo | null, rate: Rate, hidden?: boolean, voiced?: boolean): void;
+  render(state: TourState | null, info: ExhibitInfo | null, rate: Rate, hidden?: boolean, voiced?: boolean, mode?: DocentMode): void;
   /** 자막 위에 잠깐 보이는 알림(목소리 없음 등). 4초 뒤 사라진다 */
   notice(text: string): void;
   /** 화면 아래쪽에서 도슨트 줄이 덮는 몫(0..1). 줄이 숨어 있으면 마지막으로 잰 값, 잰 적이 없으면 0 */
   cover(): number;
 }
 
+/** 도슨트 줄이 놓이는 자리와 모양 */
+export interface DocentMode {
+  /** 살펴보기가 열려 있다: 줄을 모델 위쪽에 작게 두고, 자리를 옮기는 버튼(이전·다음·살펴보기)을 뺀다 */
+  inspect?: boolean;
+  /** 유물 하나의 해설만 듣는 중: 몇 번째인지와 진행 띠를 뺀다 */
+  solo?: boolean;
+  /** 살펴보는 유물의 해설을 들을 수 있다: 줄이 숨어 있을 때 "도슨트 해설 듣기" 버튼을 보인다 */
+  offer?: boolean;
+  /** 해설이 끝났고 살펴보기가 닫히기를 기다리는 중 */
+  waiting?: boolean;
+}
+
+export const WAITING_NOTE = '이 유물의 해설이 끝났습니다. 살펴보기를 닫으면 다음 유물로 안내합니다.';
 const NOTICE_MS = 4000;
 /** 자막이 빈 동안(이동 중) 줄 높이를 잴 때 잠깐 넣는 가장 긴 문장 길이의 글. 좁은 화면에서는 자막 칸이 글만큼 자란다 */
 const SAMPLE_LINE = '가나다라마 '.repeat(Math.ceil(MAX_LINE / 6)).slice(0, MAX_LINE);
@@ -55,6 +69,8 @@ export function createDocentUi(handlers: {
   onNext(): void;
   onRate(): void;
   onInspect(): void;
+  /** 살펴보는 유물의 해설 듣기 */
+  onListen(): void;
   onEnd(): void;
   /** 출처 링크를 눌렀다(투어를 멈춰야 한다) */
   onSource(): void;
@@ -159,7 +175,11 @@ export function createDocentUi(handlers: {
   const chipEnd = button('docent-chip-end', '끝내기', () => handlers.onEnd());
   chip.append(chipText, resume, chipEnd);
 
-  root.append(invite, bar, chip);
+  // 살펴보는 유물의 해설 듣기
+  const offer = button('docent-offer', '도슨트 해설 듣기', () => handlers.onListen());
+  offer.hidden = true;
+
+  root.append(invite, bar, chip, offer);
 
   let noticeTimer = 0;
   /** 마지막으로 잰, 도슨트 줄이 덮는 화면 몫 */
@@ -195,24 +215,31 @@ export function createDocentUi(handlers: {
       }
       opener = null;
     },
-    render(state, info, rate, hidden = false, voiced = false) {
+    render(state, info, rate, hidden = false, voiced = false, mode = {}) {
       const phase = state?.phase;
       const shown = !hidden && !!state && (phase === 'moving' || phase === 'speaking' || phase === 'paused');
       bar.hidden = !(shown && phase !== 'paused');
       chip.hidden = !(shown && phase === 'paused');
+      offer.hidden = hidden || shown || !mode.offer;
       notice.hidden = notice.hidden || !shown;
+      root.classList.toggle('is-inspect', !!mode.inspect);
+      root.classList.toggle('is-solo', !!mode.solo);
       if (!shown || !state) return;
 
       const total = `${state.stopNumber} / ${state.stopCount}`;
       if (phase === 'paused') {
-        chipText.textContent = `도슨트가 기다리고 있습니다 · ${total}`;
+        chipText.textContent = mode.solo ? '해설을 멈췄습니다' : `도슨트가 기다리고 있습니다 · ${total}`;
+        resume.textContent = mode.solo ? '이어서 듣기' : '이어서 보기';
         return;
       }
 
-      const exhibit = state.artifactId && info ? info : null;
+      // 살펴보기가 닫히기를 기다리는 동안은 다음 유물의 이름·출처를 미리 보이지 않는다
+      const exhibit = state.artifactId && info && !mode.waiting ? info : null;
       // 목소리로 읽는 중이면 낭독기가 같은 말을 겹쳐 읽지 않게 한다
       caption.setAttribute('aria-live', voiced ? 'off' : 'polite');
-      caption.textContent = state.text;
+      caption.textContent = mode.waiting ? WAITING_NOTE : state.text;
+      prev.hidden = next.hidden = !!mode.inspect;
+      count.hidden = progress.hidden = !!mode.solo;
       name.textContent = exhibit ? exhibit.titleKo : '도슨트';
       original?.remove();
       original = null;
@@ -230,7 +257,7 @@ export function createDocentUi(handlers: {
         source.addEventListener('click', () => handlers.onSource());
         sourceSlot.prepend(source);
       }
-      if (exhibit) controls.insertBefore(inspect, end);
+      if (exhibit && !mode.inspect) controls.insertBefore(inspect, end);
       else inspect.remove();
       count.textContent = total;
       progressFill.style.width = `${state.stopCount > 0 ? Math.round((state.stopNumber / state.stopCount) * 100) : 0}%`;
@@ -246,7 +273,8 @@ export function createDocentUi(handlers: {
     },
     cover() {
       const height = window.innerHeight;
-      if (!bar.hidden && height > 0) {
+      // 살펴보기 중에는 줄이 위쪽에 있어 재지 않는다
+      if (!bar.hidden && height > 0 && !root.classList.contains('is-inspect')) {
         // 이동 중에는 자막이 비어 있다. 좁은 화면에서는 자막 칸이 글만큼 자라므로, 곧 찰 자막만큼 채워 잰다
         const empty = caption.textContent === '';
         if (empty) caption.textContent = SAMPLE_LINE;

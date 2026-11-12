@@ -13,6 +13,7 @@ class FakeUtterance {
   volume = 1;
   onend: (() => void) | null = null;
   onerror: ((e: { error: string }) => void) | null = null;
+  onboundary: ((e: { charIndex: number }) => void) | null = null;
   constructor(text: string) {
     this.text = text;
   }
@@ -330,6 +331,83 @@ describe('createNarrator', () => {
     await vi.advanceTimersByTimeAsync(10);
     await p;
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('retune 은 읽던 문장을 마지막으로 읽은 낱말부터 새 속도로 다시 읽는다', async () => {
+    const synth = fakeSynth();
+    const over = { rate: 1 };
+    const n = make(synth, over);
+    const p = n.speak(text);
+    const first = synth.spoken[0];
+    const at = text.indexOf('함께');
+    first.onboundary!({ charIndex: at });
+    over.rate = 1.5;
+    n.retune();
+    expect(synth.cancel).toHaveBeenCalledTimes(1);
+    // 앞 발화의 늦은 콜백은 문장을 끝내지 못한다
+    expect(first.onend).toBeNull();
+    expect(first.onerror).toBeNull();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(synth.spoken).toHaveLength(2);
+    expect(synth.spoken[1].text).toBe(text.slice(at));
+    expect(synth.spoken[1].rate).toBe(1.5);
+    expect(await settled(p)).toBe(false);
+    // 이어 읽는 조각의 낱말 자리는 문장 기준으로 더해진다
+    synth.spoken[1].onboundary!({ charIndex: 3 });
+    over.rate = 2;
+    n.retune();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(synth.spoken[2].text).toBe(text.slice(at + 3));
+    expect(synth.spoken[2].rate).toBe(2);
+    synth.spoken[2].onend!();
+    expect(await settled(p)).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('낱말 자리를 알려 주지 않는 목소리는 retune 때 문장 처음부터 다시 읽는다', async () => {
+    const synth = fakeSynth();
+    const over = { rate: 1 };
+    const n = make(synth, over);
+    const p = n.speak(text);
+    over.rate = 0.75;
+    n.retune();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(synth.spoken[1].text).toBe(text);
+    expect(synth.spoken[1].rate).toBe(0.75);
+    n.cancel();
+    expect(await settled(p)).toBe(true);
+  });
+
+  it('retune 뒤 다시 읽기 전에 cancel 하면 다시 읽지 않고, 읽는 문장이 없을 때의 retune 은 아무것도 하지 않는다', async () => {
+    const synth = fakeSynth();
+    const n = make(synth);
+    const p = n.speak(text);
+    n.retune();
+    n.cancel();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(synth.spoken).toHaveLength(1);
+    expect(await settled(p)).toBe(true);
+    n.retune();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(synth.spoken).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('자막으로만 진행할 때 retune 은 남은 글만큼을 새 속도로 기다린다', async () => {
+    const over = { audible: false, rate: 1 };
+    const n = make(fakeSynth(), over);
+    const p = n.speak(text);
+    const full = lineSeconds(text, 1) * 1000;
+    const half = Math.round(full / 2);
+    await vi.advanceTimersByTimeAsync(half);
+    over.rate = 2;
+    n.retune();
+    const left = lineSeconds(text.slice(Math.floor(text.length * (half / full))), 2) * 1000;
+    expect(left).toBeLessThan(full - half);
+    await vi.advanceTimersByTimeAsync(left - 50);
+    expect(await settled(p)).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await settled(p)).toBe(true);
   });
 
   it('getVoices 가 처음엔 비어 있다가 나중에 채워지면 그때부터 소리로 읽는다', async () => {
