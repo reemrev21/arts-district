@@ -180,6 +180,32 @@ describe('소리', () => {
   });
 });
 
+describe('전체 화면', () => {
+  const button = () => document.querySelector<HTMLButtonElement>('.hud-fullscreen')!;
+
+  it('onFullscreen 을 주지 않으면(못 쓰는 브라우저) 버튼이 숨는다', () => {
+    make();
+    expect(button().hidden).toBe(true);
+  });
+
+  it('버튼을 누르면 onFullscreen 을 부르고, setFullscreen 에 따라 이름이 바뀐다', () => {
+    const onFullscreen = vi.fn();
+    const counts = Object.fromEntries(MUSEUMS.map((museum) => [museum.id, 1])) as Record<MuseumId, number>;
+    const noop = () => {};
+    const hud = createHud({ theme: 'dark', onTheme: noop, sound: true, onSound: noop, onFullscreen, onMenu: noop, onMap: noop, onGuide: noop, onInteract: noop, counts, onEnter: noop, onTravel: noop, onExit: noop });
+    expect(button().hidden).toBe(false);
+    expect(button().getAttribute('aria-label')).toBe('전체 화면');
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+    button().click();
+    expect(onFullscreen).toHaveBeenCalledOnce();
+    hud.setFullscreen(true);
+    expect(button().getAttribute('aria-label')).toBe('전체 화면 끝내기');
+    expect(button().getAttribute('aria-pressed')).toBe('true');
+    hud.setFullscreen(false);
+    expect(button().textContent).toBe('전체 화면');
+  });
+});
+
 describe('화면 모드', () => {
   it('걷는 화면의 버튼은 바꿀 모드 이름을 보여 주고, 누르면 그 모드로 onTheme 을 부른다', () => {
     const { onTheme } = make();

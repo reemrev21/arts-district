@@ -650,6 +650,7 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .hud-bar { left: 8px; right: 8px; transform: none; justify-content: space-between; }
   .hud-nav-name { display: none; }
   .hud-guide { display: none; }
+  .hud-fullscreen { display: none; }
   .hud-place-guide { display: block; min-height: 40px; }
   .hud-street { display: none; }
   .hud-place-street { display: block; min-height: 40px; }

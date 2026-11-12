@@ -21,6 +21,7 @@ import { createControls } from './player/controls';
 import { standAt } from './player/stepPlayer';
 import './style.css';
 import { createFloorMap } from './ui/floorMap';
+import { createFullscreen, isFullscreenKey } from './ui/fullscreen';
 import { createHud, floorFromKey } from './ui/hud';
 import { createMenu, type GuideRoom, type MapData, type MenuTab } from './ui/menu';
 import { createMapNudge } from './ui/mapNudge';
@@ -297,7 +298,10 @@ function run(renderer: THREE.WebGLRenderer) {
     onFloor: (index) => void goToFloor(index),
   });
 
+  // 전체 화면: 상단 버튼과 F 키로 켜고 끈다. Esc 나 브라우저 메뉴로 끝나도 버튼이 따라 바뀐다.
+  const fullscreen = createFullscreen((active) => hud.setFullscreen(active));
   const hud = createHud({
+    onFullscreen: fullscreen.supported ? () => fullscreen.toggle() : undefined,
     minimap: minimap.element,
     floorMap: floorMap.element,
     theme,
@@ -934,6 +938,13 @@ function run(renderer: THREE.WebGLRenderer) {
     if (onFloor) marker.position.set(x, y + 0.03, z);
     hud.setHint(false);
     controls.walkTo(x, z);
+  });
+
+  // 전체 화면은 살펴보기나 메뉴가 열려 있어도 바꿀 수 있어서 따로 받는다.
+  window.addEventListener('keydown', (event) => {
+    if (!entered || event.defaultPrevented || !fullscreen.supported || !isFullscreenKey(event)) return;
+    event.preventDefault();
+    fullscreen.toggle();
   });
 
   window.addEventListener('keydown', (event) => {
