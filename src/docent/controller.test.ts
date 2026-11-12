@@ -685,14 +685,53 @@ describe('멈춤', () => {
     expect(spoken()).toContain('a 둘째 문장');
     expect(spoken()).not.toContain('b 문장');
     expect(docent.state?.phase).toBe('moving');
-    expect(q('.docent-bar').hidden).toBe(false);
-    expect(q('.docent-caption').textContent).toBe(WAITING_NOTE);
+    // 줄 대신 작은 띠로 기다린다고 알린다. 살펴보는 a 는 방금 들은 유물이지만 대본이 있어 다시 들을 수 있다
+    expect(q('.docent-bar').hidden).toBe(true);
+    expect(q('.docent-chip').hidden).toBe(false);
+    expect(q('.docent-chip-text').textContent).toBe(WAITING_NOTE);
     expect((host.jump as ReturnType<typeof vi.fn>).mock.calls.length).toBe(jumps);
     world.inspecting = false;
     docent.refresh();
     await until(() => spoken().includes('b 문장'));
     expect(spoken()).toContain('b 문장');
     expect((host.jump as ReturnType<typeof vi.fn>).mock.calls.length).toBe(jumps + 1);
+  });
+
+  it('다른 유물을 살펴보는 동안에는 누구의 해설인지 이름을 보이고, 해설이 끝나 기다릴 때 살펴보는 유물의 해설로 넘어갈 수 있다', async () => {
+    const { docent, world, q, spoken } = setup();
+    world.slots.c = slot('c', 'r1', 5, 0);
+    world.room = 'r0';
+    docent.start();
+    await flush(SPEAK_MS);
+    await until(() => docent.state?.artifactId === 'a' && docent.state.phase === 'speaking');
+    world.inspecting = true;
+    world.inspected = 'b';
+    docent.refresh();
+    expect(docent.root.classList.contains('is-other')).toBe(true);
+    expect(q('.docent-name').textContent).toBe('유물 a 해설 중');
+    expect(q('.docent-source').textContent).toBe('출처 a, CC0');
+    // 대본이 없는 유물을 살펴보면 기다리는 띠에 듣기 버튼이 없다
+    world.inspected = 'c';
+    docent.refresh();
+    await until(() => docent.state?.artifactId === 'b');
+    expect(q('.docent-chip').hidden).toBe(false);
+    expect(q('.docent-chip-listen').hidden).toBe(true);
+    world.inspected = 'b';
+    docent.refresh();
+    expect(q('.docent-chip-listen').hidden).toBe(false);
+    q('.docent-chip-listen').click();
+    await flush(50);
+    // 코스 투어는 멈춰 두고 살펴보는 유물의 해설을 읽는다
+    expect(docent.state).toMatchObject({ phase: 'paused', artifactId: 'b' });
+    expect(spoken().at(-1)).toBe('b 문장');
+    expect(docent.root.classList.contains('is-solo')).toBe(true);
+    expect(q('.docent-caption').textContent).toBe('b 문장');
+    await until(() => !q('.docent-offer').hidden);
+    world.inspecting = false;
+    docent.refresh();
+    expect(q('.docent-chip').hidden).toBe(false);
+    expect(q('.docent-chip-text').textContent).toContain('도슨트가 기다리고 있습니다');
+    expect(q('.docent-resume').hidden).toBe(false);
   });
 
   it('살펴보는 유물이 지금 정류장이면 자리를 옮기지 않고 그 자리에서 해설한다', async () => {

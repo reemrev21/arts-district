@@ -85,7 +85,9 @@ body:has(.docent-bar:not([hidden])) .hud-hint { display: none; }
 }
 .docent.is-inspect .docent-bar { width: min(560px, calc(100vw - var(--inspect-side) - 48px)); padding: 0.8rem 1.1rem 0.3rem; }
 .docent.is-inspect .docent-caption { min-height: 3.2em; font-size: 0.95rem; line-height: 1.6; }
-.docent.is-inspect .docent-title { display: none; }
+/* 살펴보는 유물의 해설이면 이름은 옆 정보에 있어 뺀다. 다른 유물의 해설이면 누구의 해설인지 이름을 남긴다 */
+.docent.is-inspect:not(.is-other) .docent-title, .docent.is-inspect .docent-original { display: none; }
+.docent.is-inspect .docent-chip { flex-wrap: wrap; max-width: calc(100vw - var(--inspect-side) - 48px); }
 .docent.is-inspect .docent-meta { margin-top: 0.4rem; }
 /* 살펴보는 유물의 해설 듣기 */
 .docent-offer {
@@ -98,6 +100,7 @@ body:has(.docent-bar:not([hidden])) .hud-hint { display: none; }
 @media (max-width: 760px) {
   .docent.is-inspect .docent-bar, .docent.is-inspect .docent-chip, .docent-offer { top: 8px; left: 50%; }
   .docent.is-inspect .docent-bar { width: calc(100vw - 16px); }
+  .docent.is-inspect .docent-chip { max-width: calc(100vw - 16px); }
   .docent.is-inspect .docent-caption { min-height: 0; max-height: 5em; overflow-y: auto; }
 }
 

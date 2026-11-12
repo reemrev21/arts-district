@@ -36,11 +36,15 @@ export interface DocentMode {
   solo?: boolean;
   /** 살펴보는 유물의 해설을 들을 수 있다: 줄이 숨어 있을 때 "도슨트 해설 듣기" 버튼을 보인다 */
   offer?: boolean;
-  /** 해설이 끝났고 살펴보기가 닫히기를 기다리는 중 */
+  /** 정류장의 해설이 끝났고 살펴보기가 닫히기를 기다리는 중: 줄 대신 작은 띠로 알린다(offer 면 띠에 듣기 버튼을 둔다) */
   waiting?: boolean;
+  /** 해설하는 유물이 아닌 다른 유물을 살펴보는 중: 누구의 해설인지 이름을 보인다 */
+  other?: boolean;
 }
 
-export const WAITING_NOTE = '이 유물의 해설이 끝났습니다. 살펴보기를 닫으면 다음 유물로 안내합니다.';
+export const WAITING_NOTE = '도슨트가 기다리고 있습니다 · 살펴보기를 닫으면 다음 유물로 안내합니다';
+/** 다른 유물을 살펴보는 동안 해설하는 유물 이름 뒤에 붙이는 말 */
+export const NARRATING = '해설 중';
 const NOTICE_MS = 4000;
 /** 자막이 빈 동안(이동 중) 줄 높이를 잴 때 잠깐 넣는 가장 긴 문장 길이의 글. 좁은 화면에서는 자막 칸이 글만큼 자란다 */
 const SAMPLE_LINE = '가나다라마 '.repeat(Math.ceil(MAX_LINE / 6)).slice(0, MAX_LINE);
@@ -173,7 +177,10 @@ export function createDocentUi(handlers: {
   const chipText = el('span', 'docent-chip-text');
   const resume = button('docent-resume', '이어서 보기', () => handlers.onToggle());
   const chipEnd = button('docent-chip-end', '끝내기', () => handlers.onEnd());
-  chip.append(chipText, resume, chipEnd);
+  // 기다리는 동안 살펴보는 유물의 해설로 넘어가는 버튼
+  const chipListen = button('docent-resume docent-chip-listen', '이 유물 해설 듣기', () => handlers.onListen());
+  chipListen.hidden = true;
+  chip.append(chipText, resume, chipListen, chipEnd);
 
   // 살펴보는 유물의 해설 듣기
   const offer = button('docent-offer', '도슨트 해설 듣기', () => handlers.onListen());
@@ -218,13 +225,22 @@ export function createDocentUi(handlers: {
     render(state, info, rate, hidden = false, voiced = false, mode = {}) {
       const phase = state?.phase;
       const shown = !hidden && !!state && (phase === 'moving' || phase === 'speaking' || phase === 'paused');
-      bar.hidden = !(shown && phase !== 'paused');
-      chip.hidden = !(shown && phase === 'paused');
+      const waiting = shown && phase !== 'paused' && !!mode.waiting;
+      bar.hidden = !(shown && phase !== 'paused' && !waiting);
+      chip.hidden = !(shown && (phase === 'paused' || waiting));
       offer.hidden = hidden || shown || !mode.offer;
       notice.hidden = notice.hidden || !shown;
       root.classList.toggle('is-inspect', !!mode.inspect);
       root.classList.toggle('is-solo', !!mode.solo);
+      root.classList.toggle('is-other', !!mode.other);
       if (!shown || !state) return;
+
+      resume.hidden = waiting;
+      chipListen.hidden = !(waiting && mode.offer);
+      if (waiting) {
+        chipText.textContent = WAITING_NOTE;
+        return;
+      }
 
       const total = `${state.stopNumber} / ${state.stopCount}`;
       if (phase === 'paused') {
@@ -233,14 +249,13 @@ export function createDocentUi(handlers: {
         return;
       }
 
-      // 살펴보기가 닫히기를 기다리는 동안은 다음 유물의 이름·출처를 미리 보이지 않는다
-      const exhibit = state.artifactId && info && !mode.waiting ? info : null;
+      const exhibit = state.artifactId && info ? info : null;
       // 목소리로 읽는 중이면 낭독기가 같은 말을 겹쳐 읽지 않게 한다
       caption.setAttribute('aria-live', voiced ? 'off' : 'polite');
-      caption.textContent = mode.waiting ? WAITING_NOTE : state.text;
+      caption.textContent = state.text;
       prev.hidden = next.hidden = !!mode.inspect;
       count.hidden = progress.hidden = !!mode.solo;
-      name.textContent = exhibit ? exhibit.titleKo : '도슨트';
+      name.textContent = exhibit ? (mode.other ? `${exhibit.titleKo} ${NARRATING}` : exhibit.titleKo) : '도슨트';
       original?.remove();
       original = null;
       if (exhibit && exhibit.title !== exhibit.titleKo) {

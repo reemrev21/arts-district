@@ -7,7 +7,10 @@ export interface Narrator {
   cancel(): void;
   /** 읽던 목소리만 멈춘다(음량을 0 으로 내림 등). 그 문장은 자막 시간 중 남은 만큼 기다린 뒤 끝난다 */
   silence(): void;
-  /** 속도가 바뀌었다: 읽던 문장을 마지막으로 읽은 낱말부터 새 속도로 다시 읽는다(낱말 자리를 알려 주지 않는 목소리는 문장 처음부터) */
+  /**
+   * 속도가 바뀌었다: 읽던 문장을 마지막으로 읽은 낱말부터 새 속도로 이어 읽는다.
+   * 낱말 자리를 알려 주지 않는 목소리는 지나간 시간으로 읽은 자리를 어림해 그 낱말의 처음부터 읽는다
+   */
   retune(): void;
   /** 지금 소리로 읽을 수 있는지(한국어 목소리가 있고 소리가 켜져 있음) */
   readonly voiced: boolean;
@@ -132,6 +135,10 @@ export function createNarrator(options: Options): Narrator {
       let from = 0;
       /** 목소리가 마지막으로 알려 온 낱말의 자리(문장 기준) */
       let spoken = 0;
+      /** 지금 조각에서 목소리가 낱말 자리를 한 번이라도 알려 왔는지 */
+      let bounded = false;
+      /** 목소리가 실제로 소리를 내기 시작한 때(아직이면 0) */
+      let voicedAt = 0;
       let startedAt = 0;
       let subtitleMs = 0;
       const remaining = () => Math.max(0, subtitleMs - (Date.now() - startedAt));
@@ -140,6 +147,8 @@ export function createNarrator(options: Options): Narrator {
       const start = (at: number) => {
         clear();
         from = spoken = at;
+        bounded = false;
+        voicedAt = 0;
         const rest = text.slice(at);
         const rate = options.rate();
         startedAt = Date.now();
@@ -159,10 +168,16 @@ export function createNarrator(options: Options): Narrator {
         u.rate = rate;
         u.volume = options.volume();
         u.onend = () => pending.finish();
+        u.onstart = () => {
+          if (pending.utterance === u) voicedAt = Date.now();
+        };
         u.onboundary = (e) => {
-          if (pending.utterance === u && typeof e.charIndex === 'number') spoken = at + e.charIndex;
+          if (pending.utterance !== u || typeof e.charIndex !== 'number') return;
+          bounded = true;
+          spoken = at + e.charIndex;
         };
         const detach = () => {
+          u.onstart = null;
           u.onend = null;
           u.onerror = null;
           u.onboundary = null;
@@ -199,6 +214,17 @@ export function createNarrator(options: Options): Narrator {
         synth.speak(u);
       };
 
+      /**
+       * 낱말 자리를 알려 주지 않는 목소리(한국어 목소리 대부분)가 어디까지 읽었는지 지나간 시간으로 어림한다.
+       * 읽던 낱말의 처음으로 물려, 건너뛰기보다 한두 낱말을 다시 듣게 한다
+       */
+      const guess = () => {
+        const since = voicedAt || startedAt;
+        const read = subtitleMs > 0 ? Math.min(1, (Date.now() - since) / subtitleMs) : 0;
+        const reached = Math.min(text.length - 1, from + Math.floor((text.length - from) * read));
+        return Math.max(from, text.lastIndexOf(' ', reached) + 1);
+      };
+
       pending.retune = () => {
         if (done) return;
         const u = pending.utterance;
@@ -210,6 +236,7 @@ export function createNarrator(options: Options): Narrator {
           return;
         }
         // 읽던 발화의 콜백을 떼어 낸 뒤 비워야 interrupted 가 문장을 끝내지 않는다
+        u.onstart = null;
         u.onend = null;
         u.onerror = null;
         u.onboundary = null;
@@ -217,7 +244,7 @@ export function createNarrator(options: Options): Narrator {
         pending.mute = undefined;
         clear();
         synth?.cancel();
-        const at = spoken;
+        const at = bounded ? spoken : guess();
         // 비우자마자 이어 읽으면 버리는 브라우저가 있어 한 박자 쉰다
         timers.add(setTimeout(() => start(at), RETUNE_GAP_MS));
       };

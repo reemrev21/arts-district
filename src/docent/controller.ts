@@ -348,9 +348,12 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
       ui.render(null, null, prefs.rate, false, voice.voiced, { inspect, offer: !!inspected && !!stopOf(inspected) });
       return;
     }
+    // 정류장의 해설이 끝나고 살펴보기가 닫히기를 기다리는 중: 살펴보는 유물에 해설이 있으면 그것을 들을 수 있게 한다
     const waiting = inspect && state?.phase === 'moving';
+    const offer = waiting && !!inspected && !!stopOf(inspected);
+    const other = inspect && state?.phase === 'speaking' && !!state.artifactId && inspected !== state.artifactId;
     const info = state?.artifactId ? host.info(state.artifactId) : null;
-    ui.render(state, info, prefs.rate, false, voice.voiced, { inspect, waiting });
+    ui.render(state, info, prefs.rate, false, voice.voiced, { inspect, waiting, offer, other });
   };
 
   /** 목소리로 읽을 때만 음악을 줄인다(자막으로만 진행하면 줄일 까닭이 없다) */
@@ -381,11 +384,15 @@ export function createDocent(host: DocentHost, script: DocentScript, narrator?: 
     old?.end();
   };
 
-  /** 살펴보는 유물의 해설만 읽는다. 코스 투어가 진행 중이면 그 해설이 이어지므로 시작하지 않는다 */
+  /**
+   * 살펴보는 유물의 해설만 읽는다. 코스 투어가 해설을 읽는 중이면 그 해설이 이어지므로 시작하지 않고,
+   * 살펴보기가 닫히기를 기다리는 중이면 코스 투어를 멈춰 두고 읽는다(닫은 뒤 멈춤 띠에서 이어 볼 수 있다)
+   */
   const listen = () => {
     const id = host.inspected();
     const stop = id ? stopOf(id) : null;
-    if (!stop || isRunning(tour?.state.phase)) return;
+    if (!stop || tour?.state.phase === 'speaking') return;
+    if (tour?.state.phase === 'moving') tour.pause();
     dropSolo();
     const next: Tour = createTour({ intro: [], stops: [stop], outro: [] }, driver, (state) => {
       if (solo !== next) return;

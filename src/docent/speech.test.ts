@@ -378,6 +378,28 @@ describe('createNarrator', () => {
     expect(await settled(p)).toBe(true);
   });
 
+  it('낱말 자리를 알려 주지 않는 목소리는 지나간 시간으로 읽은 자리를 어림해 그 낱말의 처음부터 이어 읽는다', async () => {
+    const synth = fakeSynth();
+    const over = { rate: 1 };
+    const n = make(synth, over);
+    const p = n.speak(text);
+    const full = lineSeconds(text, 1) * 1000;
+    await vi.advanceTimersByTimeAsync(full / 2);
+    over.rate = 1.5;
+    n.retune();
+    await vi.advanceTimersByTimeAsync(100);
+    const rest = synth.spoken[1].text;
+    const at = text.length - rest.length;
+    expect(text.endsWith(rest)).toBe(true);
+    // 문장 처음이 아니라 절반 언저리의 낱말 처음부터 읽고, 어림한 자리를 넘겨 건너뛰지 않는다
+    expect(at).toBeGreaterThan(0);
+    expect(at).toBeLessThanOrEqual(Math.floor(text.length / 2));
+    expect(at === 0 || text[at - 1] === ' ').toBe(true);
+    expect(synth.spoken[1].rate).toBe(1.5);
+    synth.spoken[1].onend!();
+    await p;
+  });
+
   it('retune 뒤 다시 읽기 전에 cancel 하면 다시 읽지 않고, 읽는 문장이 없을 때의 retune 은 아무것도 하지 않는다', async () => {
     const synth = fakeSynth();
     const n = make(synth);

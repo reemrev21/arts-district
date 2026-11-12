@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExhibitInfo } from '../data/catalog';
 import type { TourState } from './tour';
 import { CREDITS_URL } from '../ui/credits';
-import { UNOFFICIAL_LABEL, UNOFFICIAL_NOTE, WAITING_NOTE, createDocentUi } from './ui';
+import { NARRATING, UNOFFICIAL_LABEL, UNOFFICIAL_NOTE, WAITING_NOTE, createDocentUi } from './ui';
 
 const info = {
   title: 'Nefertiti Bust',
@@ -285,13 +285,42 @@ describe('살펴보기 중', () => {
     expect(q('.docent-progress')!.hidden).toBe(false);
   });
 
-  it('살펴보기가 닫히기를 기다리는 동안에는 안내 문장을 보이고 다음 유물의 이름과 출처는 미리 보이지 않는다', () => {
-    const { ui } = make();
+  it('살펴보기가 닫히기를 기다리는 동안에는 줄 대신 작은 띠로 알리고, 이어서 보기 버튼은 없다', () => {
+    const { ui, onEnd } = make();
     ui.render(state({ phase: 'moving', text: '' }), info, 1, false, false, { inspect: true, waiting: true });
-    expect(q('.docent-caption')!.textContent).toBe(WAITING_NOTE);
-    expect(q('.docent-name')!.textContent).toBe('도슨트');
-    expect(q('.docent-source')).toBeNull();
-    expect(q('.docent-unofficial')).not.toBeNull();
+    expect(visible('.docent-bar')).toBe(false);
+    expect(visible('.docent-chip')).toBe(true);
+    expect(q('.docent-chip-text')!.textContent).toBe(WAITING_NOTE);
+    expect(visible('.docent-resume:not(.docent-chip-listen)')).toBe(false);
+    expect(visible('.docent-chip-listen')).toBe(false);
+    q('.docent-chip-end')!.click();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    // 멈춤 띠로 돌아오면 이어서 보기가 다시 보인다
+    ui.render(state({ phase: 'paused' }), info, 1);
+    expect(visible('.docent-resume:not(.docent-chip-listen)')).toBe(true);
+    expect(q('.docent-chip-text')!.textContent).toContain('3 / 8');
+  });
+
+  it('기다리는 동안 살펴보는 유물에 해설이 있으면 띠에 듣기 버튼을 두고, 누르면 onListen 을 부른다', () => {
+    const { ui, onListen } = make();
+    ui.render(state({ phase: 'moving', text: '' }), info, 1, false, false, { inspect: true, waiting: true, offer: true });
+    expect(visible('.docent-chip-listen')).toBe(true);
+    expect(visible('.docent-offer')).toBe(false);
+    q('.docent-chip-listen')!.click();
+    expect(onListen).toHaveBeenCalledTimes(1);
+    ui.render(state({ phase: 'paused' }), info, 1, false, false, { inspect: true, offer: true });
+    expect(visible('.docent-chip-listen')).toBe(false);
+  });
+
+  it('다른 유물을 살펴보는 동안에는 해설하는 유물의 이름에 "해설 중"을 붙여 보인다', () => {
+    const { ui } = make();
+    ui.render(state(), info, 1, false, false, { inspect: true, other: true });
+    expect(ui.root.classList.contains('is-other')).toBe(true);
+    expect(q('.docent-name')!.textContent).toBe(`네페르티티 흉상 ${NARRATING}`);
+    expect(q('.docent-source')!.textContent).toBe(info.attribution);
+    ui.render(state(), info, 1, false, false, { inspect: true });
+    expect(ui.root.classList.contains('is-other')).toBe(false);
+    expect(q('.docent-name')!.textContent).toBe('네페르티티 흉상');
   });
 });
 
