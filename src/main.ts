@@ -36,6 +36,8 @@ import { loadStreetKit } from './world/streetKit';
 import { setAssetQuality } from './world/kit';
 import { loadSky, pickEnvironment, type Sky } from './world/sky';
 import { createLighting, type Quality } from './world/lighting';
+import type { Environment } from './world/types';
+import { DOOR_TIME, LOBBY_PLANE, STREET_PLANE, SWAP_AT, createPortal, planDoorWalk } from './world/portal';
 import { FLOOR_H, buildInteriorPlan, floorAt, roomAt, type InteriorPlan, type PlanRoom } from './world/plan';
 import { placePoint, placeRect, yawToward, type Interactable, type Rect, type Walkable } from './world/types';
 
@@ -136,6 +138,11 @@ function run(renderer: THREE.WebGLRenderer) {
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.6, 0.92);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+
+  /** 문을 드나드는 동안 문틀 안에 비출 건너편 장소 */
+  const portal = createPortal(floatTarget);
+  let beyond: { toOther: THREE.Matrix4; env: Environment; interior: InteriorView } | null = null;
+  const exhibitGroup = scene.getObjectByName('exhibits')!;
 
   const world = (): Walkable => (inside ? inside.plan.walkable : districtPlan.walkable);
   const worldGroup = (): THREE.Object3D => (inside ? inside.view.group : district.group);
@@ -424,6 +431,7 @@ function run(renderer: THREE.WebGLRenderer) {
     composer.setSize(width, height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    if (beyond) portal.fit(renderer);
     inspect.resize();
   }
   window.addEventListener('resize', resize);
@@ -436,12 +444,16 @@ function run(renderer: THREE.WebGLRenderer) {
   marker.visible = false;
   scene.add(marker);
 
-  const applyEnvironment = () => {
-    const env = environment();
+  /** 빛과 공기만 바꾼다 (문 너머를 따로 그릴 때도 쓴다) */
+  const setLight = (env: Environment) => {
     lighting.setEnvironment(env);
     scene.environment = pickEnvironment(sky, roomEnv, theme, env.indoor);
     // 하늘 환경은 방 환경보다 밝아 세기를 따로 둔다.
     scene.environmentIntensity = env.indoor ? 0.22 : sky ? (theme === 'dark' ? 0.55 : 0.5) : theme === 'dark' ? 0.14 : 0.4;
+  };
+  const applyEnvironment = () => {
+    const env = environment();
+    setLight(env);
     exhibits.setTheme(theme, env.spot, env.spotLevel, env.poolLevel);
     hud.setTone(theme === 'dark' || inside?.museum.id === 'cosmos');
     lighting.follow(controls.position);
@@ -490,26 +502,40 @@ function run(renderer: THREE.WebGLRenderer) {
     room = null;
     floor = 0;
   };
-  const loadInterior = (museum: MuseumDef) => {
-    unloadInterior();
-    district.group.visible = false;
+  /** 실내를 지어 장면에 올리되 아직 보이지 않게 둔다 */
+  const buildInside = (museum: MuseumDef): Inside => {
     const plan = buildInteriorPlan(museum, assignArtifacts(museum, assignItems));
     const view = buildInterior(plan, loadInteriorKit(), loadStreetKit);
+    view.group.visible = false;
     scene.add(view.group);
     const rooms = plan.rooms
       .filter((one) => one.kind !== 'core' && one.title)
       .map((one) => ({ id: one.id, floor: one.floor, title: one.title, subtitle: one.subtitle, count: one.artifactIds.length }));
-    inside = { museum, plan, view, rooms };
     exhibits.setPlan(plan, view.style);
-    controls.setWorld(plan.walkable);
-    controls.place(...plan.spawn.position, plan.spawn.yaw);
-    floor = plan.spawn.floor;
-    room = null;
-    audio.setPlace('indoor', museum.id);
-    applyEnvironment();
+    const env = interiorEnvironment(museum.id, theme);
+    exhibits.setTheme(theme, env.spot, env.spotLevel, env.poolLevel);
     // 새로 올린 재질이 지금 품질(그림자)에 맞게 만들어지도록 한다.
     lighting.setQuality(settings.quality);
     setAssetQuality(settings.quality);
+    return { museum, plan, view, rooms };
+  };
+  /** 지어 둔 실내로 장소를 바꾼다 (서 있는 자리는 부르는 쪽이 정한다) */
+  const goInside = (next: Inside) => {
+    district.group.visible = false;
+    next.view.group.visible = true;
+    exhibitGroup.visible = true;
+    inside = next;
+    controls.setWorld(next.plan.walkable);
+    floor = next.plan.spawn.floor;
+    room = null;
+    audio.setPlace('indoor', next.museum.id);
+    applyEnvironment();
+  };
+  const loadInterior = (museum: MuseumDef) => {
+    unloadInterior();
+    const next = buildInside(museum);
+    goInside(next);
+    controls.place(...next.plan.spawn.position, next.plan.spawn.yaw);
   };
   const showStreet = (id: MuseumId, facingDoor: boolean) => {
     unloadInterior();
@@ -528,45 +554,125 @@ function run(renderer: THREE.WebGLRenderer) {
     applyEnvironment();
   };
 
-  /** 박물관에 들어간다. walk 면 문이 열리고 걸어 들어가는 모습을 보여 준다. */
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+  const point = new THREE.Vector3();
+
+  /**
+   * 문을 걸어서 지난다. 문틀 안에 건너편 장소를 비추고, 문턱(SWAP_AT)에서 swap 으로 장소를 바꾼 뒤 같은 걸음으로 이어 걷는다.
+   * origin·forward: 지금 장소에서 문 판의 가운데(바닥)와 문 안쪽 방향. toOther: 지금 좌표 → 건너편 좌표.
+   */
+  const walkThrough = async (opts: {
+    origin: THREE.Vector3;
+    forward: [number, number];
+    end: number;
+    toOther: THREE.Matrix4;
+    env: Environment;
+    interior: InteriorView;
+    glass: THREE.Mesh;
+    tint: THREE.Color;
+    door: (open: number) => void;
+    /** 걸어가는 쪽 바닥 높이 */
+    ground: (x: number, z: number) => number;
+    /** 건너편에서 설 높이와 볼 방향 */
+    otherY: number;
+    otherYaw: number;
+    swap: () => void;
+  }) => {
+    const { origin, forward, toOther } = opts;
+    const [fx, fz] = forward;
+    const from = controls.position;
+    const s0 = Math.min(-0.05, (from.x - origin.x) * fx + (from.z - origin.z) * fz);
+    const l0 = (from.x - origin.x) * -fz + (from.z - origin.z) * fx;
+    const yawHere = yawToward(fx, fz);
+    const turn0 = wrap(controls.yaw - yawHere);
+    const pitch0 = controls.pitch;
+    const walk = planDoorWalk(s0, l0, opts.end, Math.max(Math.abs(turn0), Math.abs(pitch0) * 2));
+
+    // 문 너머를 비추기 시작한다. 유리는 닫힌 모습에서 차츰 걷힌다.
+    const shown = opts.glass.material;
+    const wasVisible = opts.glass.visible;
+    const here = environment();
+    portal.fit(renderer);
+    portal.setGain(opts.env.exposure / here.exposure);
+    portal.setTint(opts.tint);
+    portal.setReveal(0);
+    opts.glass.material = portal.material;
+    opts.glass.visible = true;
+    beyond = { toOther, env: opts.env, interior: opts.interior };
+    // 건너편이 처음 그려지며 재질이 준비되는 동안의 멈칫거림이 걸음에 섞이지 않게 두 프레임 기다린다.
+    await nextFrame();
+    await nextFrame();
+    audio.door();
+
+    let swapped = false;
+    await tween(walk.duration, (k) => {
+      const t = k * walk.duration;
+      const { s, l, turn } = walk.at(t);
+      opts.door(ease(Math.min(1, t / DOOR_TIME)));
+      portal.setReveal(ease(Math.min(1, t / 0.5)));
+      if (!swapped && s >= SWAP_AT) {
+        swapped = true;
+        beyond = null;
+        opts.glass.material = shown;
+        opts.glass.visible = wasVisible;
+        opts.swap();
+      }
+      point.set(origin.x + fx * s - fz * l, 0, origin.z + fz * s + fx * l);
+      if (swapped) {
+        point.y = origin.y;
+        point.applyMatrix4(toOther);
+        controls.place(point.x, opts.otherY, point.z, opts.otherYaw + turn0 * turn, pitch0 * turn);
+      } else {
+        controls.place(point.x, opts.ground(point.x, point.z), point.z, yawHere + turn0 * turn, pitch0 * turn);
+      }
+    });
+    portal.release();
+  };
+
+  /** 박물관에 들어간다. walk 면 문이 열리고, 문 너머로 보이는 로비로 그대로 걸어 들어간다. */
   async function enterMuseum(id: MuseumId, walk: boolean) {
     const museum = museumById(id);
     if (!museum || busy || inside?.museum.id === id) return;
     docent.left();
-    // 실내로 바뀐 뒤에는 걸어 들어가는 움직임이 더 끼어들지 않게 한다.
-    let arrived = false;
     if (walk && !inside) {
       busy = true;
       controls.enabled = false;
       clearPointing();
-      audio.door();
-      const door = doorOf(id);
-      const from = controls.position.clone();
-      const fromYaw = controls.yaw;
-      const toYaw = yawToward(...door.inward);
-      // 가까운 쪽으로 돈다.
-      const turn = Math.atan2(Math.sin(toYaw - fromYaw), Math.cos(toYaw - fromYaw));
-      void tween(1.5, (k) => {
-        if (!arrived) district.setDoor(id, ease(Math.min(1, k * 1.6)));
+      const next = buildInside(museum);
+      exhibitGroup.visible = false;
+      const { door, matrix, window: glassMat } = district.doorway(id);
+      const [fx, fz] = doorOf(id).inward;
+      const origin = new THREE.Vector3(0, door.y, door.z).applyMatrix4(matrix);
+      // 건물 문의 유리판이 로비의 LOBBY_PLANE 에 오도록 겹친다. 그 앞(출구 문과 벽)은 잘라 낸다.
+      const toOther = new THREE.Matrix4().makeTranslation(0, -door.y, LOBBY_PLANE - door.z).multiply(matrix.clone().invert());
+      portal.clip.set(new THREE.Vector3(0, 0, -1), LOBBY_PLANE);
+      const spawn = next.plan.spawn;
+      await walkThrough({
+        origin,
+        forward: [fx, fz],
+        end: LOBBY_PLANE - spawn.position[2],
+        toOther,
+        env: interiorEnvironment(id, theme),
+        interior: next.view,
+        glass: door.glass,
+        tint: (glassMat as THREE.MeshStandardMaterial).color.clone().multiplyScalar(0.35),
+        door: (open) => district.setDoor(id, open),
+        // 문턱 가까이는 건물 바닥(기단 윗면)으로 친다.
+        ground: (x, z) => Math.max(districtPlan.walkable.groundHeightAt(x, z, controls.position.y + 0.5), (x - origin.x) * fx + (z - origin.z) * fz > -1.2 ? door.y : -Infinity),
+        otherY: spawn.position[1],
+        otherYaw: spawn.yaw,
+        swap: () => {
+          goInside(next);
+          district.setDoor(id, 0);
+          showPlace();
+        },
       });
-      void tween(1.5, (k) => {
-        if (arrived) return;
-        const e = ease(k);
-        const reach = 0.82; // 문턱 바로 앞까지
-        controls.place(
-          from.x + (door.position[0] - from.x) * e * reach,
-          from.y + (door.position[1] - from.y) * e,
-          from.z + (door.position[2] - from.z) * e * reach,
-          fromYaw + turn * Math.min(1, e * 1.8),
-        );
-      });
-      await new Promise((resolve) => window.setTimeout(resolve, 950));
+      busy = false;
+      controls.enabled = free();
+    } else {
+      await transit(() => loadInterior(museum), 520);
     }
-    await transit(() => {
-      arrived = true;
-      loadInterior(museum);
-      district.setDoor(id, 0);
-    }, 520);
     const first = roomAt(inside!.plan, controls.position.x, controls.position.z, controls.position.y);
     hud.showRoom(`${museum.no} ${museum.name}`, `${museum.title} · ${museum.theme}`);
     room = first;
@@ -574,16 +680,52 @@ function run(renderer: THREE.WebGLRenderer) {
     controls.enabled = free();
   }
 
-  async function exitMuseum() {
+  /** 거리로 나간다. walk 면 출구가 열리고, 문 너머로 보이는 거리로 그대로 걸어 나간다. */
+  async function exitMuseum(walk = false) {
     if (!inside || busy) return;
     docent.left();
     const id = inside.museum.id;
-    audio.door();
-    await transit(() => {
-      showStreet(id, false);
-      district.setDoor(id, 1);
-    }, 520);
-    void tween(1.4, (k) => district.setDoor(id, 1 - ease(k)));
+    if (!walk || floor !== 0) {
+      audio.door();
+      await transit(() => {
+        showStreet(id, false);
+        district.setDoor(id, 1);
+      }, 520);
+      void tween(1.4, (k) => district.setDoor(id, 1 - ease(k)));
+      return;
+    }
+    busy = true;
+    controls.enabled = false;
+    clearPointing();
+    const { view } = inside;
+    const { door, matrix } = district.doorway(id);
+    const out = door.z + STREET_PLANE;
+    // 출구 뒤의 판이 건물 문 앞 STREET_PLANE 에 오도록 겹친다. 그 뒤(건물 벽과 문)는 잘라 낸다.
+    const toOther = matrix.clone().multiply(new THREE.Matrix4().makeTranslation(0, door.y, out - view.exit.z));
+    portal.clip.set(new THREE.Vector3(0, 0, 1), -out).applyMatrix4(matrix);
+    const at = arrival(id);
+    const [ax, az] = [at.position[0], at.position[2]];
+    const here = new THREE.Vector3(0, door.y, out).applyMatrix4(matrix);
+    await walkThrough({
+      origin: new THREE.Vector3(0, 0, view.exit.z),
+      forward: [0, 1],
+      end: Math.max(1.6, Math.hypot(ax - here.x, az - here.z)),
+      toOther,
+      env: districtEnvironment(theme),
+      interior: view,
+      glass: view.exit.glass,
+      tint: new THREE.Color(0xdfe9f2).multiplyScalar(0.82),
+      door: (open) => view.exit.setOpen(open),
+      ground: () => 0,
+      otherY: at.position[1],
+      otherYaw: at.yaw,
+      swap: () => {
+        showStreet(id, false);
+        showPlace();
+      },
+    });
+    busy = false;
+    controls.enabled = free();
   }
 
   /** 지도에서 고른 박물관 앞으로 간다 */
@@ -690,7 +832,7 @@ function run(renderer: THREE.WebGLRenderer) {
   const use = (thing: Interactable) => {
     hud.setHint(false);
     if (thing.kind === 'enter' && thing.museum) void enterMuseum(thing.museum as MuseumId, true);
-    else if (thing.kind === 'exit') void exitMuseum();
+    else if (thing.kind === 'exit') void exitMuseum(true);
     else if (thing.kind === 'bench' && thing.seat) {
       docent.touched();
       controls.sit(thing.seat);
@@ -872,7 +1014,7 @@ function run(renderer: THREE.WebGLRenderer) {
     Object.assign(window, {
       __museum: {
         enter: (id: MuseumId, walk = false) => enterMuseum(id, walk),
-        exit: exitMuseum,
+        exit: (walk = false) => exitMuseum(walk),
         travel,
         floor: goToFloor,
         room: goToRoom,
@@ -1021,6 +1163,27 @@ function run(renderer: THREE.WebGLRenderer) {
       openInspect(pendingOpen);
       pendingOpen = null;
       return;
+    }
+    if (beyond) {
+      // 건너편 장소를 같은 눈으로 따로 그려 둔다 (문틀의 판이 이 그림을 비춘다).
+      const indoors = Boolean(inside);
+      const here = environment();
+      portal.aim(camera, beyond.toOther);
+      district.group.visible = indoors;
+      beyond.interior.group.visible = !indoors;
+      exhibitGroup.visible = !indoors;
+      if (!indoors) exhibits.update(portal.camera.position, dt);
+      setLight(beyond.env);
+      lighting.follow(portal.camera.position);
+      renderer.setRenderTarget(portal.target);
+      renderer.clear();
+      renderer.render(scene, portal.camera);
+      renderer.setRenderTarget(null);
+      district.group.visible = !indoors;
+      beyond.interior.group.visible = indoors;
+      exhibitGroup.visible = indoors;
+      setLight(here);
+      lighting.follow(controls.position);
     }
     const glow = lighting.bloom;
     gtao.enabled = lighting.ao;

@@ -21,12 +21,24 @@ export interface Facade {
   group: Group;
   /** 문짝 두 장: 0(닫힘) – 1(열림) */
   setDoor(open: number): void;
+  /** 문틀을 채운 유리판. 걸어 들어갈 때 이 판에 문 너머 로비를 비춘다. */
+  door: Doorway;
   /** Blender 로 만든 부품(기둥머리, 돌림띠 …)을 얹고, 그 자리에 있던 민 덩어리를 숨긴다. 두 번 불러도 한 번만 얹는다. */
   addDetails(kit: FacadeKit): void;
   /** 옥상 화단에 관목을 심을 자리 (거리 좌표) */
   beds: Bed[];
   /** 거리 모델의 관목이 심기면 참으로: 그 자리의 둥근 덩어리를 숨긴다. */
   setPlanted(planted: boolean): void;
+}
+/** 문틀 안쪽: 유리판과, 그 판이 놓인 자리 (건물 기준 좌표) */
+export interface Doorway {
+  glass: Mesh;
+  /** 유리판의 z (앞이 +z) */
+  z: number;
+  /** 문턱 높이 */
+  y: number;
+  width: number;
+  height: number;
 }
 /** 관목 한 그루의 자리: 흙 윗면의 가운데와 크기 */
 export interface Bed {
@@ -51,6 +63,8 @@ interface Ctx {
   museum: MuseumDef;
   /** 기단 윗면 높이 */
   top: number;
+  /** entrance() 가 채운다 */
+  door?: Doorway;
 }
 
 /** 기단, 계단, 낮은 담 */
@@ -74,7 +88,10 @@ function entrance(c: Ctx, width: number, height: number, z: number, frame: Mater
   b.box(frame, -width / 2 - 0.16, top, z, -width / 2, top + height + 0.16, z + 0.22);
   b.box(frame, width / 2, top, z, width / 2 + 0.16, top + height + 0.16, z + 0.22);
   b.box(frame, -width / 2, top + height, z, width / 2, top + height + 0.16, z + 0.22);
-  b.add(c.mats.window, new PlaneGeometry(width, height).translate(0, top + height / 2, z + 0.02), false);
+  // 문 뒤를 막는 유리판. 따로 두어, 걸어 들어갈 때 재질을 바꿔 문 너머 로비를 비춘다.
+  const glass = new Mesh(new PlaneGeometry(width, height).translate(0, top + height / 2, z + 0.02), c.mats.window);
+  glass.name = 'door-glass';
+  c.door = { glass, z: z + 0.02, y: top, width, height };
   return [-1, 1].map((side) => {
     const pivot = new Object3D();
     pivot.position.set((side * width) / 2, top, z + 0.12);
@@ -241,7 +258,8 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     }
     // 유리 입구와 나무 캐노피
     b.add(c.mats.window, new PlaneGeometry(10.4, 5.2).translate(0, top + 2.6, -0.97), false);
-    for (let x = -5.2; x <= 5.2; x += 2.6) upright(b, woodDark, x - 0.06, top, -0.99, x + 0.06, top + 5.2, -0.9);
+    // 가운데 살은 문틀 위에서 시작한다. 바닥부터 세우면 열린 문 한가운데를 막는다.
+    for (let x = -5.2; x <= 5.2; x += 2.6) upright(b, woodDark, x - 0.06, Math.abs(x) < 2 ? top + 3.66 : top, -0.99, x + 0.06, top + 5.2, -0.9);
     b.box(wood, -6.6, top + 3.95, -1, 6.6, top + 4.2, 4.4);
     for (let x = -6; x <= 6; x += 1.5) b.box(woodDark, x - 0.09, top + 3.65, -1, x + 0.09, top + 3.95, 4.3);
     for (const [px, pz] of c.site.pillars) b.cylinder(woodDark, px, top, pz, 0.2, 3.7, 12);
@@ -352,7 +370,9 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     b.box(smooth, -15.4, top + 12.5, 0, 15.4, top + 13.4, 5.5);
     plain.box(smooth, -16.1, top + 12.5, 0, 16.1, top + 13.4, 6.2);
     cornice(c, 'archive_cornice', smooth, [[-15.4, 0], [-15.4, 5.5], [15.4, 5.5], [15.4, 0]], top + 12.5, false);
-    b.box(smooth, -3, top, 0, 3, top + 5.9, 0.34);
+    // 문 둘레의 돌 테: 문 자리는 비워 둔다 (막으면 열린 문 뒤로 돌 면이 보인다).
+    for (const side of [-1, 1]) b.box(smooth, side > 0 ? 1.7 : -3, top, 0, side > 0 ? 3 : -1.7, top + 5.9, 0.34);
+    b.box(smooth, -1.7, top + 4.9, 0, 1.7, top + 5.9, 0.34);
     for (const sx of [-3.7, 3.4]) {
       b.box(bronze, sx, top + 2.6, 0.34, sx + 0.3, top + 3.5, 0.62);
       b.box(mats.lamp, sx + 0.04, top + 2.7, 0.62, sx + 0.26, top + 3.4, 0.64);
@@ -385,7 +405,8 @@ const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
     base(c, granite, granite);
     b.box(plaster, -22, 0, -40, 22, eave, 0);
     for (const y of [top, top + 3.5, eave - 0.45]) b.box(wood, -22.1, y, -40.1, 22.1, y + 0.3, 0.1);
-    for (let x = -21; x <= 21.01; x += 3) upright(b, wood, x - 0.16, top, 0, x + 0.16, eave, 0.14);
+    // 문 자리(가운데)의 기둥은 문틀 위에서 시작한다. 바닥부터 세우면 열린 문 한가운데를 막는다.
+    for (let x = -21; x <= 21.01; x += 3) upright(b, wood, x - 0.16, Math.abs(x) < 1.8 ? top + 3.76 : top, 0, x + 0.16, eave, 0.14);
     for (let z = -40; z <= 0.01; z += 4) for (const x of [-22.14, 22]) upright(b, wood, x, top, z - 0.16, x + 0.14, eave, z + 0.16);
     // 창살
     for (let x = -19.5; x <= 19.51; x += 3) {
@@ -488,10 +509,12 @@ export function buildFacade(site: Site, mats: FacadeMaterials): Facade {
   const beds: Bed[] = [];
   const blobs = new Batcher();
   const labels = new Group();
-  const leaves = BUILD[site.id]({ b, plain, details, beds, blobs, labels, mats, site, museum, top: PAVE + site.podium.height });
+  const ctx: Ctx = { b, plain, details, beds, blobs, labels, mats, site, museum, top: PAVE + site.podium.height };
+  const leaves = BUILD[site.id](ctx);
+  const door = ctx.door!;
   const plainGroup = plain.build({ cast: true, name: 'facade-plain' });
   const blobGroup = blobs.build({ cast: true, name: 'facade-blobs' });
-  group.add(b.build({ cast: true, name: 'facade' }), plainGroup, blobGroup, labels, ...leaves);
+  group.add(b.build({ cast: true, name: 'facade' }), plainGroup, blobGroup, labels, door.glass, ...leaves);
   group.position.set(site.placement.x, 0, site.placement.z);
   group.rotation.y = site.placement.flip ? Math.PI : 0;
   group.updateMatrixWorld(true);
@@ -499,6 +522,7 @@ export function buildFacade(site: Site, mats: FacadeMaterials): Facade {
   return {
     id: site.id,
     group,
+    door,
     setDoor(open) {
       for (const leaf of leaves) leaf.rotation.y = leaf.userData.side * open * 1.45;
     },
