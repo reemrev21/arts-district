@@ -58,6 +58,12 @@ describe('예술의 거리 토막의 계획', () => {
     for (const one of [...(layout.tables ?? []), ...(layout.planters ?? [])]) expect(blocked(one.x, one.z), `${one.x},${one.z}`).toBe(true);
   });
 
+  it('길에 세운 이젤과 안내판 자리는 막혀 있다', () => {
+    expect(layout.easels?.length).toBeGreaterThan(0);
+    expect(layout.boards?.length).toBeGreaterThan(0);
+    for (const one of [...(layout.easels ?? []), ...(layout.boards ?? [])]) expect(blocked(one.x, one.z), `${one.x},${one.z}`).toBe(true);
+  });
+
   it('테이블 옆 의자 자리(x ± 0.6)도 막혀 있다', () => {
     for (const table of layout.tables ?? []) for (const dx of [-0.6, 0.6]) expect(blocked(table.x + dx, table.z)).toBe(true);
   });

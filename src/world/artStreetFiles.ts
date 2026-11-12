@@ -75,7 +75,7 @@ export function filesFor(list: LoadList, quality: Quality, maxTextureSize: numbe
 }
 
 /** 건물마다 다른 회벽의 색(재질 그림에 곱한다). scripts/blender/artstreet_slice.py 의 TINTS 와 맞춘다. */
-export const ART_TINTS: Record<string, number> = { butter: 0xffe2a6, rose: 0xf6c3b6, sky: 0xc3d6e6, cream: 0xfff2d6 };
+export const ART_TINTS: Record<string, number> = { ivory: 0xfff3dc, sand: 0xecd6b0, terracotta: 0xdd9c78, cream: 0xfff2d6, ochre: 0xf0cf8e, rose: 0xf2c4b0 };
 
 /** GLB 의 재질 이름 "그림@색" 을 나눈다. 색이 없거나 모르는 색이면 곱하지 않는다. */
 export function paintOf(name: string): { base: string; tint: number | null } {
@@ -86,17 +86,18 @@ export function paintOf(name: string): { base: string; tint: number | null } {
 /** 구운 빛이 주인공이므로 실시간 빛은 거의 없다. 화면 모드(밝게·어둡게)와 무관하다. */
 export const ART_STREET_ENV: Environment = {
   indoor: false,
-  background: 0x141b33,
-  fog: 0x141b33,
-  fogNear: 25,
-  fogFar: 120,
-  hemiSky: 0x5a6a9a,
-  hemiGround: 0x2a231c,
+  // 해 질 녘의 옅고 따뜻한 연무. 멀리 있는 것이 이 색으로 스며든다.
+  background: 0xf2d3a0,
+  fog: 0xf2d3a0,
+  fogNear: 70,
+  fogFar: 520,
+  hemiSky: 0xbfd0e6,
+  hemiGround: 0x8a7458,
   hemi: 0.1,
   sun: 0xffffff,
   sunIntensity: 0,
   sunDir: [0, 1, 0],
-  exposure: 1.2,
-  bloom: 0.4,
+  exposure: 1.3,
+  bloom: 0.15,
   spot: 0xffe2b8,
 };

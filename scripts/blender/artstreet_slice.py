@@ -1,4 +1,4 @@
-# 예술의 거리 시험 토막(저녁 거리 30m)을 짓고 내보낸다. 모델은 모두 이 스크립트가 만들고,
+# 예술의 거리 시험 토막(해 질 녘 금빛 햇살의 거리 30m)을 짓고 내보낸다. 모델은 모두 이 스크립트가 만들고,
 # 재질 그림만 CC0 자료(data/raw/street, 출처는 data/street-sources.json)를 쓴다.
 #
 #   blender -b -P scripts/blender/artstreet_slice.py -- public/artstreet [--no-bake] [--preview 그림.png [--eye x,y,z,x,y,z]]
@@ -8,6 +8,8 @@
 # 배치 수치는 data/artstreet-layout.json 에서 읽는다. 사이트 좌표(+x 동, +z 남, y 가 위)로 짓고
 # P() 에서 Blender 좌표로 바꾼다. 사람·간판 글자·실재하는 상표는 넣지 않는다.
 # 줄조명·차양·꽃 상자·카페 테이블·화분·발코니·덩굴·벽등·걸이 간판(글자 없는 판)도 모두 이 스크립트가 만든 모양이고 색만 칠한 재질을 쓴다.
+# 길에 세운 이젤·안내판·토분·조형물, 걷는 구간 밖의 배경(서쪽 난간과 아랫마을, 동쪽 작은 광장)도 이 스크립트가 만든 모양이다.
+# 액자와 이젤의 화면은 이 스크립트가 색 면 몇 개로 그린 습작이고, 어디서 가져온 그림이 아니다.
 # 회벽은 건물마다 색이 달라, 재질 이름을 "plaster@색" 으로 내보내고 사이트가 그 색을 그림에 곱한다(TINTS).
 import json
 import math
@@ -73,6 +75,18 @@ class Facade:
 
 
 PARTS = []
+XF = [None]  # 지금 짓는 것을 돌려 놓는 변환 (점, 방향). 없으면 그대로.
+SCALE = [1.0]  # 지금 짓는 것의 빛 그림 촘촘함 배율(배경은 낮춘다)
+
+
+def turned(tx, tz):
+    """북쪽 줄 건물(+z 를 봄)을 서쪽(-x)을 보게 돌려 (tx, tz) 로 옮긴다."""
+    return (lambda p: (tx - p[2], p[1], tz + p[0])), (lambda n: (-n[2], n[1], n[0]))
+
+
+def turned_east(tx, tz):
+    """같은 것을 동쪽(+x)을 보게 돌려 (tx, tz) 로 옮긴다."""
+    return (lambda p: (tx + p[2], p[1], tz - p[0])), (lambda n: (n[2], n[1], -n[0]))
 
 
 def flat(normal):
@@ -89,7 +103,7 @@ class Part:
     빛 그림용 UV 는 면을 '섬'으로 묶어 길이 그대로(m) 펴 두었다가 pack_light() 가 한 장에 놓는다."""
 
     def __init__(self, target, density=1.0, lit=True):
-        self.target, self.density, self.lit = target, density, lit
+        self.target, self.density, self.lit = target, density * SCALE[0], lit
         self.v, self.f, self.uv, self.mi, self.smooth, self.mats = [], [], [], [], [], []
         self.luv, self.islands = [], []
         self.ob = None
@@ -103,6 +117,8 @@ class Part:
         """luv 는 섬 안에서의 자리(m). 없으면 면을 제 평면에 편다. island 가 없으면 이 면 혼자 섬이 된다."""
         pts = [Vector(p) for p in pts]
         n = Vector(normal)
+        if XF[0]:
+            pts, n = [Vector(XF[0][0](q)) for q in pts], Vector(XF[0][1](n))
         if luv is None:
             proj = flat(n)
             luv = [proj(p) for p in pts]
@@ -242,14 +258,38 @@ class Part:
         return self.ob
 
 
+SHARED = {}
+GHOST = [None]
+
+
+def shared(target, like):
+    """여러 건물에 흩어진 같은 종류의 면(꽃과 잎, 습작 화면)을 한 메시로 모은다. 건물마다 재질이 늘면 그리기 호출이 늘기 때문이다."""
+    if GHOST[0]:
+        return GHOST[0]
+    key = (target, like.density)
+    if key not in SHARED:
+        SHARED[key] = Part(target)
+        SHARED[key].density = like.density
+    return SHARED[key]
+
+
+def ghost(fn, *args):
+    """대표 식물로 바꾼 자리에서, 예전 식물이 쓰던 만큼 난수를 쓰고 모양은 버린다. 다른 꾸밈(차양·꽃 색)의 배치가 바뀌지 않게 하려는 것이다."""
+    GHOST[0] = Part('ghost')
+    PARTS.remove(GHOST[0])
+    try:
+        fn(*args)
+    finally:
+        GHOST[0] = None
+
+
 GLASS = Part('window_glass', lit=False)
 GLOW = Part('glow', lit=False)
 G = LAYOUT['ground']
 HALF, KERB = G['half'], G['kerb']
 ROAD = HALF - KERB
-# 건물마다 다른 회벽 색(재질 그림에 곱한다)과 칠한 문틀·덧문의 색. 사이트의 ART_TINTS, PLAIN 과 맞춘다.
-TINTS = {'butter': 0xffe2a6, 'rose': 0xf6c3b6, 'sky': 0xc3d6e6, 'cream': 0xfff2d6}
-PAINTS = {'n1': ('butter', 'paint_navy'), 'n2': ('rose', 'paint_cream'), 's1': ('sky', 'paint_burgundy'), 's2': ('cream', 'paint_grey')}
+# 건물마다 다른 회벽 색(재질 그림에 곱한다). 사이트의 ART_TINTS 와 맞춘다. 건물의 벽 색·문틀 색·차양 색은 배치 수치에 있다.
+TINTS = {'ivory': 0xfff3dc, 'sand': 0xecd6b0, 'terracotta': 0xdd9c78, 'cream': 0xfff2d6, 'ochre': 0xf0cf8e, 'rose': 0xf2c4b0}
 PAINT = {'plaster': 'plaster', 'wood': 'wood'}  # 지금 짓는 건물의 벽과 문틀 재질
 FLOWERS = ['flower_red', 'flower_yellow', 'flower_pink', 'flower_white']
 LIGHTS = []  # (종류, 자리) — 굽거나 미리 볼 때 Blender 조명으로 놓는다.
@@ -290,15 +330,32 @@ def upper_window(part, F, hole, lit, shutters, railing):
         part.wall(F.shifted(0.12), u0 - 0.04, u1 + 0.04, v0 + 0.06, v0 + 0.9,
                   [(a + 0.011, b - 0.011, v0 + 0.095, v0 + 0.865) for a, b in zip(at, at[1:])], 'iron')
 
+ART = ['art_sky', 'art_ochre', 'art_rose', 'art_teal', 'art_ink', 'art_cream']
+
+
+def study(part, F, u0, u1, v0, v1, d):
+    """화면에 그린 습작: 가로 띠 서너 개와 둥근 색 면 하나. 이 스크립트가 고른 색 면일 뿐, 가져온 그림이 아니다."""
+    part = shared('frame', part)
+    quad = lambda a, b, c, e, dd: [F.p(a, c, dd), F.p(b, c, dd), F.p(b, e, dd), F.p(a, e, dd)]
+    colours = rng2.sample(ART, 4)
+    cuts = [v0] + sorted(v0 + (v1 - v0) * (0.2 + 0.6 * rng2.random()) for _ in range(2)) + [v1]
+    for (a, b), colour in zip(zip(cuts, cuts[1:]), colours):
+        if b - a > 1e-3:
+            part.poly(quad(u0, u1, a, b, d), colour, F.n)
+    r = min(u1 - u0, v1 - v0) * (0.12 + 0.1 * rng2.random())
+    cu, cv = u0 + r * 1.3 + (u1 - u0 - r * 2.6) * rng2.random(), v0 + r * 1.3 + (v1 - v0 - r * 2.6) * rng2.random()
+    part.poly([F.p(cu + r * math.cos(k / 10 * math.tau), cv + r * math.sin(k / 10 * math.tau), d + 0.004) for k in range(10)], colours[3], F.n)
+
+
 def easel_and_frame(F, cu, floor_v, fr):
-    """쇼윈도 안의 이젤과 금빛 액자, 빈 화면. 이 화면에 뒤 단계에서 그림이 걸린다."""
+    """쇼윈도 안의 이젤과 금빛 액자, 습작 화면. 뒤 단계에서 이 자리에 그림이 걸린다."""
     part = Part('frame', density=2.0)
     w, h, cy = fr['width'], fr['height'], fr['centerY']
     u0, u1, v0, v1 = cu - w / 2, cu + w / 2, cy - h / 2, cy + h / 2
     b = 0.09
     for a, c, d, e in [(u0, u1, v0, v0 + b), (u0, u1, v1 - b, v1), (u0, u0 + b, v0 + b, v1 - b), (u1 - b, u1, v0 + b, v1 - b)]:
         part.fbox(F, a, c, d, e, 0, 0.05, 'frame_gilt', skip=())
-    part.poly([F.p(u0 + b, v0 + b, 0.02), F.p(u1 - b, v0 + b, 0.02), F.p(u1 - b, v1 - b, 0.02), F.p(u0 + b, v1 - b, 0.02)], 'canvas_blank', F.n)
+    study(part, F, u0 + b, u1 - b, v0 + b, v1 - b, 0.02)
     # 이젤: 앞다리 둘, 받침대, 뒷다리
     for ul in (cu - 0.38, cu + 0.38):
         part.fbox(F, ul - 0.025, ul + 0.025, floor_v, v1 + 0.3, -0.05, 0, 'wood', skip=('bottom',))
@@ -307,9 +364,601 @@ def easel_and_frame(F, cu, floor_v, fr):
     part.fbox(F, cu - 0.025, cu + 0.025, v1 + 0.2, v1 + 0.25, -0.37, -0.05, 'wood', skip=())
 
 
+CELL = 0.08  # 잎 한 장이 구운 빛 그림에서 차지하는 칸(m). 잎마다 따로 밝기를 받는다.
+LEAVES = ['leaf', 'leaf', 'leaf_light', 'leaf_dark']
+
+
+def speck(part, pts, mat, normal):
+    """잎이나 꽃잎처럼 아주 작은 면. 하나하나를 섬으로 두면 빛 그림이 섬 수만 개로 쪼개지므로, 400장씩 한 섬의 바둑판 칸에 나눠 놓는다."""
+    state = getattr(part, 'cells', None)
+    if state is None or state[1] >= 400:
+        state = part.cells = [part.island(), 0]
+    k, n = state[1], len(pts)
+    state[1] += 1
+    cx, cy = (k % 20 + 0.5) * CELL, (k // 20 + 0.5) * CELL
+    luv = [(cx + CELL * 0.44 * math.cos(i / n * math.tau), cy + CELL * 0.44 * math.sin(i / n * math.tau)) for i in range(n)]
+    part.poly(pts, mat, normal, False, state[0], luv)
+
+
+def unit():
+    """아무 방향의 길이 1 벡터."""
+    while True:
+        v = Vector((rng2.random() * 2 - 1, rng2.random() * 2 - 1, rng2.random() * 2 - 1))
+        if 0.05 < v.length < 1:
+            return v.normalized()
+
+
+def clump(part, x, y, z, r, leaf=None, most=64):
+    """잎 무더기. 어두운 속 덩어리 둘레에 끝이 뾰족한 잎을 여러 장, 밖으로 비스듬히 늘어지게 붙인다. 잎은 밝기가 다른 세 가지 초록이다."""
+    part = shared('props', part)
+    leaf = leaf or max(0.05, min(0.15, r * 0.6))
+    c = Vector((x, y, z))
+    k = 0.55 if most > 64 else 1.0  # 큰 나무는 속 덩어리를 작게 해 잎 사이로 덜 보이게 한다.
+    part.lathe(x, z, [(0.0, y - r * 0.5 * k), (r * 0.5 * k, y - r * 0.2 * k), (r * 0.55 * k, y + r * 0.2 * k), (0.0, y + r * 0.56 * k)], 7, 'leaf_dark', rng2.random() * math.tau)
+    count = int(max(8, min(most, 4 * math.pi * r * r / (leaf * leaf * 0.45))) * (1.0 if SCALE[0] >= 1 else 0.4))
+    for i in range(count):
+        d = unit()
+        if d.y < -0.4:
+            d.y = -d.y * 0.5
+            d.normalize()
+        t = unit()
+        t = t - d * t.dot(d)
+        if t.length < 0.1:
+            continue
+        axis = (d * 0.55 + t.normalized() * 0.85 + Vector((0, -0.35, 0))).normalized()
+        side = axis.cross(d)
+        if side.length < 0.05:
+            continue
+        side.normalize()
+        normal = side.cross(axis)
+        if normal.dot(d) < 0:
+            normal = -normal
+        root = c + d * r * ((0.3 if most > 64 else 0.5) + rng2.random() * (0.8 if most > 64 else 0.55))
+        length = leaf * (0.75 + rng2.random() * 0.55)
+        half = length * 0.24
+        mat = rng2.choice(LEAVES)
+        if i % 5 > 1:  # 잎은 다섯 중 둘만 놓는다(용량). 난수는 그대로 써서 다른 꾸밈의 배치가 바뀌지 않는다.
+            continue
+        speck(part, [root, root + axis * length * 0.42 + side * half, root + axis * length, root + axis * length * 0.42 - side * half], mat, normal)
+
+
+def bloom(part, x, y, z, r, mat):
+    """꽃 한 송이: 가운데에서 비스듬히 벌어진 꽃잎 다섯 장과 꽃술."""
+    part = shared('props', part)
+    c = Vector((x, y, z))
+    lean = Vector(((rng2.random() - 0.5) * 0.7, 1, (rng2.random() - 0.5) * 0.7)).normalized()
+    a0 = lean.cross(Vector((1, 0, 0.3))).normalized()
+    b0 = lean.cross(a0)
+    phase = rng2.random() * math.tau
+    for k in range(5):
+        a = phase + k / 5 * math.tau
+        out = a0 * math.cos(a) + b0 * math.sin(a)
+        side = b0 * math.cos(a) - a0 * math.sin(a)
+        d = (out + lean * 0.45).normalized()
+        normal = side.cross(d)
+        if normal.dot(lean) < 0:
+            normal = -normal
+        speck(part, [c, c + d * r * 0.6 + side * r * 0.46, c + d * r * 1.25, c + d * r * 0.6 - side * r * 0.46], mat, normal)
+    core = 'terracotta' if mat == 'flower_yellow' else 'flower_yellow'
+    top = c + lean * r * 0.22
+    speck(part, [top + (a0 * math.cos(q) + b0 * math.sin(q)) * r * 0.3 for q in (0, math.tau / 4, math.tau / 2, math.tau * 3 / 4)], core, lean)
+
+
 def blob(part, x, y, z, r, mat, sides=6):
-    """둥근 덩어리(잎 뭉치, 꽃). (x, y, z) 는 가운데."""
-    part.lathe(x, z, [(0.0, y - r * 0.8), (r * 0.85, y - r * 0.35), (r, y + r * 0.2), (r * 0.6, y + r * 0.75), (0.0, y + r)], sides, mat, rng2.random() * math.tau)
+    """잎이면 잎 무더기, 아니면 꽃 한 송이. (x, y, z) 는 가운데."""
+    if mat == 'leaf':
+        clump(part, x, y, z, r)
+    else:
+        bloom(part, x, y, z, r * 1.1, mat)
+
+
+def limb(part, a, b, r0, r1, mat='wood', sides=5):
+    """a 에서 b 로 가늘어지는 줄기나 가지."""
+    a, b = Vector(a), Vector(b)
+    axis = (b - a).normalized()
+    u = axis.cross(Vector((0.3, 0.1, 1))).normalized()
+    v = axis.cross(u)
+    island, length = part.island(), (b - a).length
+    step = r0 * math.tau / sides
+    for j in range(sides):
+        q0, q1 = j / sides * math.tau, (j + 1) / sides * math.tau
+        n0, n1 = u * math.cos(q0) + v * math.sin(q0), u * math.cos(q1) + v * math.sin(q1)
+        part.poly([a + n0 * r0, a + n1 * r0, b + n1 * r1, b + n0 * r1], mat, n0 + n1, True, island,
+                  [(j * step, 0), ((j + 1) * step, 0), ((j + 1) * step, length), (j * step, length)])
+
+
+def tree(part, x, y, z, height, crown, leaf, big=False):
+    """줄기가 살짝 휜 나무. 가지 끝마다 잎 무더기가 달려 수관을 이룬다. 특정 나무를 본뜬 것이 아니다."""
+    wood = shared('props', part)
+    girth = height * 0.032
+    fork = Vector((x + (rng2.random() - 0.5) * height * 0.08, y + height * 0.5, z + (rng2.random() - 0.5) * height * 0.08))
+    mid = (Vector((x, y, z)) + fork) / 2 + Vector(((rng2.random() - 0.5) * height * 0.05, 0, (rng2.random() - 0.5) * height * 0.05))
+    limb(wood, (x, y, z), mid, girth, girth * 0.8)
+    limb(wood, mid, fork, girth * 0.8, girth * 0.62)
+    centre = Vector((x, y + height * 0.76, z))
+    for k in range(6):
+        a = k / 6 * math.tau + rng2.random() * 0.6
+        tip = centre + Vector((math.cos(a) * crown * 0.62, (rng2.random() - 0.35) * height * 0.22, math.sin(a) * crown * 0.62))
+        limb(wood, fork, tip, girth * 0.45, girth * 0.16)
+        clump(part, tip.x, tip.y, tip.z, crown * ((0.24 if big else 0.42) + rng2.random() * 0.14), leaf, 190 if big else 64)
+    if not big:
+        for _ in range(7):
+            d = unit()
+            clump(part, centre.x + d.x * crown * 0.5, centre.y + abs(d.y) * height * 0.2 + crown * 0.1, centre.z + d.z * crown * 0.5, crown * (0.4 + rng2.random() * 0.16), leaf)
+        return
+    # 큰 나무는 작은 잎 무더기를 수관 가득 채운다. 큰 덩어리 몇 개로는 덩어리가 그대로 보인다.
+    for _ in range(46):
+        d = unit() * (0.35 + rng2.random() * 0.65)
+        clump(part, centre.x + d.x * crown, centre.y + d.y * height * 0.24 + crown * 0.08, centre.z + d.z * crown, crown * (0.2 + rng2.random() * 0.08), leaf, 190)
+
+
+# ── 종마다 제 구조로 자라는 식물 ─────────────────────────────────────────────
+# 덩어리에 잎을 붙이지 않는다. 줄기에서 마디가 나고, 마디에서 잎자루와 잎이 나며, 가지는 자라는 방향(빛·중력·벽)을 따른다.
+rng3 = random.Random(SEED + 2)
+UP = Vector((0, 1, 0))
+# 잎의 오른쪽 반 윤곽: 잎 길이를 1 로 본 (잎맥을 따라 앞으로, 옆으로). 처음과 끝은 잎맥 위에 있다.
+GERANIUM_LEAF = [(0.14, 0), (0.10, 0.19), (0.35, 0.36), (0.60, 0.47), (0.81, 0.29), (0.97, 0.12), (0.93, 0)]  # 둥글고 가장자리가 물결진 잎
+IVY_LEAF = [(0.06, 0), (-0.07, 0.30), (0.19, 0.29), (0.38, 0.47), (0.62, 0.27), (1.0, 0)]  # 다섯 갈래로 갈라진 잎
+OLIVE_LEAF = [(0, 0), (0.45, 0.14), (1.0, 0)]  # 좁고 긴 잎
+WISTERIA_LEAF = [(0, 0), (0.35, 0.2), (1.0, 0)]  # 끝이 뾰족한 달걀꼴 작은 잎
+COUNT = {}  # 종별 잎·꽃 수(기록용)
+
+
+def grow(seed, fn, *args, **kw):
+    """대표 식물 셋의 모양(rng3 의 순서)은 그대로 두고, 나머지 식물은 자리마다 따로 씨앗을 준 난수로 기른다. 그래서 포기마다 모양이 다르다."""
+    global rng3
+    keep, rng3 = rng3, random.Random(f'{SEED}:{seed}')
+    try:
+        fn(*args, **kw)
+    finally:
+        rng3 = keep
+
+
+def frame(d):
+    """d 에 수직인 두 방향."""
+    u = d.cross(UP)
+    if u.length < 0.05:
+        u = d.cross(Vector((1, 0, 0)))
+    u.normalize()
+    return u, u.cross(d)
+
+
+def wisp(part, a, b, w, mat, facing):
+    """아주 가는 풀줄기: facing 을 보는 띠 한 장(잎 재질은 앞뒤가 다 보인다)."""
+    a, b = Vector(a), Vector(b)
+    side = (b - a).cross(facing)
+    if side.length < 1e-6:
+        return
+    side = side.normalized() * w
+    speck(part, [a - side, a + side, b + side * 0.7, b - side * 0.7], mat, facing)
+
+
+def needle(part, base, axis, normal, length, width, mat):
+    """바늘처럼 좁은 잎 한 장(세모)."""
+    side = normal.cross(axis)
+    if side.length < 0.05:
+        return
+    side = side.normalized() * width
+    speck(part, [base - side, base + side, base + axis * length], mat, normal)
+
+
+def jit(k):
+    return Vector(((rng3.random() - 0.5) * 2 * k, (rng3.random() - 0.5) * 2 * k, (rng3.random() - 0.5) * 2 * k))
+
+
+def stalk(part, a, b, r0, r1, mat, sides=3):
+    """가는 줄기 한 마디. 대롱의 면을 잎과 같은 칸에 놓는다(섬을 늘리지 않는다)."""
+    a, b = Vector(a), Vector(b)
+    axis = b - a
+    if axis.length < 1e-5:
+        return
+    axis.normalize()
+    u = axis.cross(Vector((0.31, 0.17, 0.93)))
+    if u.length < 0.05:
+        u = axis.cross(Vector((1, 0, 0)))
+    u.normalize()
+    v = axis.cross(u)
+    ring = [u * math.cos(k / sides * math.tau) + v * math.sin(k / sides * math.tau) for k in range(sides)]
+    for k in range(sides):
+        n0, n1 = ring[k], ring[(k + 1) % sides]
+        speck(part, [a + n0 * r0, a + n1 * r0, b + n1 * r1, b + n0 * r1], mat, n0 + n1)
+
+
+def blade(part, base, axis, normal, length, outline, mat, fold=0.0, droop=0.0):
+    """잎 한 장. fold 가 있으면 가운데 잎맥에서 접힌 두 쪽으로 만들어 잎맥이 빛으로 드러나고, droop 만큼 끝이 처진다."""
+    axis = axis.normalized()
+    side = normal.cross(axis)
+    if side.length < 0.05:
+        return
+    side.normalize()
+    normal = axis.cross(side)
+    c, sn = math.cos(fold), math.sin(fold)
+
+    def at(a, w, sign):
+        return base + axis * (a * length) + side * (sign * w * length * c) + normal * (w * length * sn - droop * a * a * length)
+
+    if not fold:
+        right = [at(a, w, 1) for a, w in outline]
+        left = [at(a, w, -1) for a, w in outline[-2:0:-1]]
+        speck(part, right + left, mat, normal)
+        return
+    for sign in (1, -1):
+        speck(part, [at(a, w, sign) for a, w in outline], mat, normal * c - side * (sign * sn))
+
+
+def floret(part, c, n, r, mat):
+    """작은 꽃 한 송이: 꽃잎 다섯 장이 별 모양으로 벌어진 면."""
+    u = n.cross(Vector((0.3, 0.9, 0.2)))
+    if u.length < 0.05:
+        u = n.cross(Vector((1, 0, 0)))
+    u.normalize()
+    v = n.cross(u)
+    phase = rng3.random() * math.tau
+    pts = []
+    for k in range(10):
+        q, rr = phase + k / 10 * math.tau, r * (1.0 if k % 2 == 0 else 0.5)
+        pts.append(c + (u * math.cos(q) + v * math.sin(q)) * rr - n * (r * 0.25 if k % 2 == 0 else 0))
+    speck(part, pts, mat, n)
+
+
+def geranium(part, x, y, z, light, flower, size=1.0, bloom_rate=0.75, detail=1.0):
+    """제라늄 한 포기. 밑동에서 굵은 줄기 몇 대가 빛 쪽으로 기울어 오르고, 마디마다 긴 잎자루 끝에 둥근 잎이 돌려 난다.
+    줄기 끝에서 꽃대가 잎 위로 솟아 작은 꽃이 공처럼 모여 핀다."""
+    part = shared('props', part)
+    base = Vector((x, y, z))
+    stems = max(3, round(rng3.randint(5, 7) * detail))  # detail: 멀리서 보는 자리는 줄기·잎·꽃 수를 줄이고 잎을 조금 키운다
+    big = 1.0 if detail >= 1 else 1.0 / math.sqrt(max(detail, 0.3))
+    a0 = rng3.random() * math.tau
+    for s in range(stems):
+        a = a0 + s / stems * math.tau + (rng3.random() - 0.5) * 0.9
+        lean = (Vector((math.cos(a), 0, math.sin(a))) * (0.35 + rng3.random() * 0.45) + UP + light * 0.35).normalized()
+        h = (0.08 + rng3.random() * 0.1) * size
+        mid = base + lean * h * 0.55 + jit(0.012)
+        tip = mid + (lean + UP * 0.5).normalized() * h * 0.45
+        stalk(part, base, mid, 0.008, 0.007, 'leaf')
+        stalk(part, mid, tip, 0.007, 0.005, 'leaf')
+        n = max(4, round(rng3.randint(6, 9) * detail))
+        for k in range(n):
+            t = (k + 0.5) / n
+            node = base.lerp(mid, t * 2) if t < 0.5 else mid.lerp(tip, t * 2 - 1)
+            q = a + k * 2.4 + rng3.random() * 0.5  # 잎은 줄기를 돌며 난다
+            out = Vector((math.cos(q), 0, math.sin(q)))
+            reach = (out * (0.95 - 0.35 * t) + UP * (0.2 + 0.65 * t) + light * 0.3).normalized()
+            end = node + reach * (0.05 + rng3.random() * 0.06) * size * (1 - 0.3 * t)
+            stalk(part, node, end, 0.003, 0.0022, 'leaf_light')
+            length = (0.075 + rng3.random() * 0.04) * size * (1 - 0.4 * t) * big
+            axis = (out + light * 0.25 + Vector((0, -0.1 - 0.45 * rng3.random() * (1 - t), 0))).normalized()  # 아래쪽 묵은 잎은 처진다
+            normal = (UP + light * 0.55 + out * 0.2 + jit(0.28)).normalized()  # 잎 앞면은 빛을 본다
+            mat = 'leaf_light' if t > 0.8 and rng3.random() < 0.6 else rng3.choice(['leaf', 'leaf', 'leaf_dark'])
+            blade(part, end - axis * 0.14 * length, axis, normal, length, GERANIUM_LEAF, mat, 0.2 + rng3.random() * 0.22, 0.08 + rng3.random() * 0.22)
+            COUNT['geranium leaf'] = COUNT.get('geranium leaf', 0) + 1
+        if rng3.random() > bloom_rate:
+            continue
+        way = (lean * 0.4 + UP + light * 0.35 + jit(0.2)).normalized()
+        top = tip + way * (0.1 + rng3.random() * 0.08) * size
+        stalk(part, tip, top, 0.004, 0.0032, 'leaf_light')
+        opening = rng3.random() < 0.25  # 덜 핀 꽃송이는 작고 성기다
+        radius = (0.02 if opening else 0.036 + rng3.random() * 0.012) * size
+        for _ in range(round((rng3.randint(5, 7) if opening else rng3.randint(16, 24)) * (1.0 if detail >= 1 else max(0.5, detail)))):
+            d = (way * 0.75 + jit(1.0)).normalized()
+            if d.dot(way) < -0.15:
+                d = -d
+            floret(part, top + d * radius * (0.75 + rng3.random() * 0.35), d, (0.014 + rng3.random() * 0.004) * size * big, flower)
+            COUNT['geranium floret'] = COUNT.get('geranium floret', 0) + 1
+
+
+def ivy(part, at, d, steps, steer, face, size=0.05, branch=0.1, depth=0, woody=True):
+    """아이비 한 줄기. steer 가 자라는 방향(벽을 타거나 아래로 늘어짐)을 정하고, 마디마다 잎이 좌우로 번갈아 난다.
+    잎은 face 가 알려 주는 바깥(빛) 쪽을 보고 끝이 아래로 처지며, 줄기 끝의 어린 잎은 작고 밝다."""
+    part = shared('props', part)
+    turn = 1 if rng3.random() < 0.5 else -1
+    thick = (0.0048 if depth == 0 else 0.003) * (1.0 if woody else 0.6)
+    for i in range(steps):
+        d, nxt = steer(at, d)
+        age = i / max(1, steps - 1)
+        stalk(part, at, nxt, thick * (1 - 0.4 * age), thick * (1 - 0.4 * age), 'bark' if woody and depth == 0 and age < 0.6 else 'leaf_dark')
+        n = face(nxt)
+        lateral = d.cross(n)
+        if lateral.length < 0.05:
+            at = nxt
+            continue
+        lateral = lateral.normalized() * turn
+        turn = -turn
+        if rng3.random() > 0.1:  # 잎이 빠진 마디도 있다
+            reach = (lateral * 0.8 + d * 0.35 + n * 0.4).normalized()
+            end = nxt + reach * (0.016 + rng3.random() * 0.022)
+            speck(part, [nxt - d * 0.0018, nxt + d * 0.0018, end + d * 0.0015, end - d * 0.0015], 'leaf', n)
+            length = size * (0.7 + rng3.random() * 0.55) * (1 - 0.5 * age * age)
+            axis = reach * 0.55 + Vector((0, -1, 0)) * (0.3 + rng3.random() * 0.55) + jit(0.25)
+            axis = axis - n * axis.dot(n) * 0.75
+            if axis.length > 0.05:
+                axis.normalize()
+                mat = 'leaf_light' if age > 0.86 else rng3.choice(['leaf_dark', 'leaf_dark', 'leaf_dark', 'leaf', 'leaf_olive'])
+                blade(part, end - axis * 0.08 * length, axis, (n + jit(0.4)).normalized(), length, IVY_LEAF, mat, 0.1 + rng3.random() * 0.22, rng3.random() * 0.18)
+                COUNT['ivy leaf'] = COUNT.get('ivy leaf', 0) + 1
+        if depth < 2 and steps - i > 7 and rng3.random() < branch:
+            ivy(part, nxt, (d * 0.45 + lateral + jit(0.2)).normalized(), int((steps - i) * (0.35 + rng3.random() * 0.4)), steer, face, size * 0.93, branch * 0.8, depth + 1, woody)
+        at = nxt
+
+
+def olive(part, x, y, z, height=1.5, lush=1.0):
+    """화분에 심은 작은 올리브나무. 뒤틀린 회갈색 줄기에서 굵은 가지가 고르지 않게 갈라지고, 가지에서 잔가지가, 잔가지에는 좁고 긴 잎이 마주 난다.
+    잎은 짙은 올리브빛이고 은빛 뒷면이 드문드문 보인다. 수관은 한쪽이 더 긴 고르지 않은 모양이다."""
+    wood = leaves = shared('props', part)
+    k = height / 1.5
+
+    def twig(a, d):
+        """잔가지: 끝으로 갈수록 처지고, 잎이 두 장씩 마주 난다."""
+        length, at, roll = (0.17 + rng3.random() * 0.16) * k, a, rng3.random() * math.tau
+        segs, done = 3, 0.0
+        for sgi in range(segs):
+            d = (d + Vector((0, -0.16, 0)) + jit(0.12)).normalized()
+            nxt = at + d * length / segs
+            stalk(wood, at, nxt, 0.0026, 0.002, 'bark')
+            side = d.cross(UP)
+            if side.length < 0.05:
+                side = d.cross(Vector((1, 0, 0)))
+            side.normalize()
+            lift = side.cross(d)
+            t = 0.35 if sgi == 0 else 0.0
+            while t < 1.0:
+                q = at.lerp(nxt, t)
+                roll += math.pi / 2 + (rng3.random() - 0.5) * 0.5  # 마주 난 잎은 마디마다 직각으로 돌아간다
+                across = side * math.cos(roll) + lift * math.sin(roll)
+                for sign in (1, -1):
+                    axis = (d * 0.72 + across * sign * 0.7 + jit(0.12)).normalized()
+                    normal = (UP * 0.8 + jit(0.5)).normalized()
+                    mat = 'leaf_sage' if rng3.random() < 0.3 else ('leaf_dark' if rng3.random() < 0.12 else 'leaf_olive')
+                    blade(leaves, q, axis, normal, (0.05 + rng3.random() * 0.025) * k, OLIVE_LEAF, mat)
+                    COUNT['olive leaf'] = COUNT.get('olive leaf', 0) + 1
+                t += (0.024 + rng3.random() * 0.008) * k / (length / segs)
+            at = nxt
+        blade(leaves, at, d, (UP + jit(0.4)).normalized(), 0.05 * k, OLIVE_LEAF, 'leaf_olive')
+
+    def bough(a, d, length, r, level):
+        """가지: 휘어 오르며 자라고, 길이를 따라 다음 가지를 낸다."""
+        bend = (d + UP * 0.35 + jit(0.18)).normalized()
+        mid = a + d * length * 0.5
+        end = mid + bend * length * 0.5
+        if level == 0:
+            limb(wood, a, mid, r, r * 0.75, 'bark', 5)
+            limb(wood, mid, end, r * 0.75, r * 0.5, 'bark', 5)
+        else:
+            stalk(wood, a, mid, r, r * 0.8, 'bark', 4)
+            stalk(wood, mid, end, r * 0.8, r * 0.55, 'bark', 4)
+        children = rng3.randint(3, 4) if level == 0 else max(3, round(rng3.randint(5, 7) * lush))  # lush: 잔가지가 얼마나 많이 났는가
+        turn = rng3.random() * math.tau
+        for c in range(children):
+            t = 0.3 + 0.7 * (c + rng3.random() * 0.6) / children
+            at, along = (a.lerp(mid, t * 2), d) if t < 0.5 else (mid.lerp(end, min(1.0, t * 2 - 1)), bend)
+            turn += 2.2 + rng3.random()
+            u = along.cross(UP)
+            if u.length < 0.05:
+                u = along.cross(Vector((1, 0, 0)))
+            u.normalize()
+            w = u.cross(along)
+            away = (along * 0.55 + (u * math.cos(turn) + w * math.sin(turn)) * 0.9 + UP * 0.15).normalized()
+            if level == 0:
+                bough(at, away, length * (0.45 + rng3.random() * 0.25), r * 0.42, 1)
+            else:
+                twig(at, away)
+        if level == 0:
+            bough(end, bend, length * 0.5, r * 0.45, 1)
+        else:
+            twig(end, bend)
+
+    # 줄기: 조금씩 꺾이며 오르는 뒤틀린 줄기
+    at, r = Vector((x, y, z)), 0.056 * k
+    lean = Vector(((rng3.random() - 0.5) * 0.3, 1, (rng3.random() - 0.5) * 0.3)).normalized()
+    joints = [at]
+    for sgi in range(5):
+        nxt = at + (lean + Vector(((rng3.random() - 0.5) * 0.6, 0, (rng3.random() - 0.5) * 0.6))).normalized() * 0.15 * k
+        limb(wood, at, nxt, r * (1 - 0.09 * sgi), r * (1 - 0.09 * (sgi + 1)), 'bark', 6)
+        joints.append(nxt)
+        at = nxt
+    turn = rng3.random() * math.tau
+    for b, joint in enumerate((3, 4, 4, 5, 5)):
+        turn += 1.1 + rng3.random() * 1.0  # 가지 사이가 고르지 않아 수관 한쪽이 빈다
+        d = (Vector((math.cos(turn), 0, math.sin(turn))) * (0.6 + rng3.random() * 0.45) + UP * (0.7 + rng3.random() * 0.45)).normalized()
+        bough(joints[joint], d, (0.42 + rng3.random() * 0.3) * k, r * 0.42, 0)
+
+
+def lavender(part, x, y, z, size=1.0):
+    """라벤더 한 포기. 밑동에서 가는 줄기 수십 대가 부챗살처럼 올라온다. 아래쪽에는 좁은 회녹색 잎이 마주 나고,
+    잎 위로 곧게 솟은 맨 꽃대 끝에 보라색 꽃이 층층이 돌려 핀다. 꽃이 없는 어린 줄기도 섞여 있다."""
+    part = shared('props', part)
+    base = Vector((x, y, z))
+    for s in range(rng3.randint(26, 34)):
+        a = rng3.random() * math.tau
+        spread = rng3.random() ** 0.7  # 가운데 줄기는 곧고, 가장자리 줄기는 밖으로 눕는다
+        out = Vector((math.cos(a), 0, math.sin(a)))
+        root = base + out * 0.05 * size * spread
+        d = (out * (0.2 + 0.75 * spread) + UP * (1.0 - 0.3 * spread)).normalized()
+        flowering = rng3.random() < 0.66
+        mid = root + d * (0.09 + rng3.random() * 0.08) * size + jit(0.008)
+        wisp(part, root, mid, 0.0028, 'leaf_olive', (out + UP * 0.3).normalized())
+        u, w = frame(d)
+        roll = rng3.random() * math.tau
+        pairs = rng3.randint(3, 5)
+        for k in range(pairs):
+            q = root.lerp(mid, 0.2 + 0.8 * (k + rng3.random() * 0.5) / pairs)
+            roll += math.pi / 2 + (rng3.random() - 0.5) * 0.5
+            across = u * math.cos(roll) + w * math.sin(roll)
+            for sign in (1, -1):
+                axis = (d * 0.85 + across * sign * 0.55 + jit(0.12)).normalized()
+                mat = 'leaf_sage' if rng3.random() < 0.6 else 'leaf_olive'
+                needle(part, q, axis, (out * 0.4 + UP + jit(0.5)).normalized(), (0.034 + rng3.random() * 0.022) * size, 0.0032 * size, mat)
+        COUNT['lavender stem'] = COUNT.get('lavender stem', 0) + 1
+        if not flowering:
+            continue
+        up = (d * 0.55 + UP * 0.7 + jit(0.1)).normalized()  # 꽃대는 해를 향해 곧게 선다
+        top = mid + up * (0.11 + rng3.random() * 0.13) * size
+        spike = (0.05 + rng3.random() * 0.035) * size
+        wisp(part, mid, top + up * spike, 0.0016, 'leaf_sage', (out + UP * 0.3).normalized())
+        u, w = frame(up)
+        whorls = rng3.randint(4, 6)
+        for k in range(whorls):
+            t = k / whorls
+            c = top + up * spike * (t ** 0.8)  # 아래 층은 사이가 뜨고 위로 갈수록 촘촘하다
+            r = 0.0085 * size * (1 - 0.4 * t)
+            phase = rng3.random() * math.tau
+            for j in range(3):
+                q = phase + j * math.tau / 3
+                o = u * math.cos(q) + w * math.sin(q)
+                cross = up.cross(o)
+                speck(part, [c + cross * r * 0.8, c - cross * r * 0.8, c + o * r * 1.3 + up * r * 1.9], 'flower_purple' if rng3.random() < 0.85 else 'flower_white', o)
+        COUNT['lavender spike'] = COUNT.get('lavender spike', 0) + 1
+
+
+def rosemary(part, x, y, z, size=1.0):
+    """로즈메리 한 포기. 나무처럼 굳은 가지가 제멋대로 위로 뻗고 더러는 밖으로 휘어 늘어진다.
+    가지를 따라 바늘 같은 짙은 잎이 빽빽이 돌려 나며, 잎 뒷면의 옅은 빛이 드문드문 섞인다."""
+    part = shared('props', part)
+    base = Vector((x, y, z))
+
+    def shoot(at, d, length, depth):
+        segs = 4 if depth == 0 else 2
+        droop = -0.05 if rng3.random() < 0.7 else 0.3  # 몇 가지는 밖으로 휘어 처진다
+        turn = rng3.random() * math.tau
+        for sgi in range(segs):
+            d = (d + Vector((0, -droop, 0)) + jit(0.14)).normalized()
+            nxt = at + d * length / segs
+            age = sgi / segs
+            stalk(part, at, nxt, 0.0034 * (1 - 0.5 * age), 0.0034 * (1 - 0.5 * (age + 1 / segs)), 'bark' if depth == 0 and age < 0.5 else 'leaf_dark')
+            u, w = frame(d)
+            t = 0.0
+            while t < 1.0:
+                q = at.lerp(nxt, t)
+                turn += 2.4 + (rng3.random() - 0.5) * 0.6
+                for sign in (1, -1):
+                    across = (u * math.cos(turn) + w * math.sin(turn)) * sign
+                    axis = (d * 0.75 + across * 0.7 + jit(0.15)).normalized()
+                    mat = 'leaf_sage' if rng3.random() < 0.14 else rng3.choice(['leaf_dark', 'leaf_dark', 'leaf_olive', 'leaf'])
+                    needle(part, q, axis, (across + UP * 0.6 + jit(0.4)).normalized(), (0.026 + rng3.random() * 0.014) * size, 0.0032 * size, mat)
+                    COUNT['rosemary leaf'] = COUNT.get('rosemary leaf', 0) + 1
+                t += (0.0095 + rng3.random() * 0.004) / (length / segs)
+            if depth == 0 and sgi >= 1 and rng3.random() < 0.55:
+                shoot(nxt, (d * 0.6 + (u * math.cos(turn) + w * math.sin(turn)) * 0.8 + UP * 0.4).normalized(), length * (0.3 + rng3.random() * 0.25), 1)
+            at = nxt
+
+    for s in range(rng3.randint(14, 18)):
+        a = rng3.random() * math.tau
+        out = Vector((math.cos(a), 0, math.sin(a)))
+        lean = rng3.random() ** 0.6
+        shoot(base + out * 0.03 * size * lean, (out * (0.15 + 0.7 * lean) + UP).normalized(), (0.3 + rng3.random() * 0.28) * size * (1 - 0.25 * lean), 0)
+
+
+def raceme(part, top, length, r):
+    """등나무 꽃송이: 가는 꽃대에 작은 꽃이 돌려 달려 아래로 갈수록 가늘어지며 늘어진다."""
+    wisp(part, top + UP * 0.05, top - UP * length, 0.0018, 'leaf_light', Vector((0, 0, 1)))
+    for n in range(17):
+        t = n / 16
+        w = r * (1.0 - 0.72 * t) + 0.012
+        f = w * 0.55  # 꽃 한 송이의 크기
+        for _ in range(3 if t < 0.7 else 2):
+            q = rng3.random() * math.tau
+            out = Vector((math.cos(q), 0, math.sin(q)))
+            across = Vector((-math.sin(q), 0, math.cos(q)))
+            mid = top + out * w * 0.7 - UP * (t * length)
+            colour = 'flower_purple' if rng3.random() > 0.22 else 'flower_white'
+            speck(part, [mid + UP * f * 0.9, mid + across * f * 0.7 + out * f * 0.5, mid - UP * f * 0.9, mid - across * f * 0.7 + out * f * 0.5], colour, out)
+
+
+def wisteria(part, F, u, direction, gh, x0, x1):
+    """등나무. 뒤틀린 굵은 줄기가 화분에서 벽을 타고 올라 돌림띠 위를 따라 옆으로 뻗는다.
+    마디마다 작은 잎이 깃처럼 마주 달린 겹잎이 나와 밖으로 휘어 처지고, 돌림띠 아래로 꽃송이가 늘어진다."""
+    part = shared('props', part)
+    z = lambda d: F.z + F.out * d
+    at = Vector((u, 0.5, z(0.07)))
+    while at.y < gh + 0.04:
+        y = min(at.y + 0.26 + rng3.random() * 0.2, gh + 0.06)
+        nxt = Vector((min(max(u + (rng3.random() - 0.5) * 0.18, x0 + 0.05), x1 - 0.05), y, z(proud(gh, y) + 0.028)))
+        limb(part, at, nxt, 0.026, 0.024, 'bark', 5)
+        at = nxt
+    reach = min(4.2, (x1 - 0.3 - u) if direction > 0 else (u - x0 - 0.3))
+    nodes = int(reach / 0.17)
+    for i in range(nodes):
+        age = i / nodes
+        nxt = Vector((at.x + direction * (0.15 + rng3.random() * 0.04), gh + 0.05 + rng3.random() * 0.05, z(0.1 + rng3.random() * 0.09)))
+        r = 0.02 * (1 - 0.7 * age)
+        stalk(part, at, nxt, r, r * 0.92, 'bark', 4)
+        # 깃꼴 겹잎: 잎줄기가 밖으로 나와 처지고, 작은 잎이 마주 달린다.
+        for _ in range(1 if rng3.random() < 0.45 else 2):
+            d = Vector((direction * (rng3.random() - 0.3) * 0.9, 0.25 + rng3.random() * 0.5, F.out * (0.6 + rng3.random() * 0.4))).normalized()
+            q, length = Vector(nxt), 0.17 + rng3.random() * 0.1
+            pairs = rng3.randint(4, 5)
+            young = age > 0.8 or rng3.random() < 0.15
+            for k in range(pairs + 1):
+                d = (d + Vector((0, -0.28, 0)) + jit(0.06)).normalized()
+                nq = q + d * length / (pairs + 1)
+                wisp(part, q, nq, 0.0016, 'leaf_light', (UP + Vector((0, 0, F.out))).normalized())
+                side, lift = frame(d)
+                size = (0.05 + rng3.random() * 0.018) * (0.75 if young else 1.0)
+                mat = 'leaf_light' if young else rng3.choice(['leaf', 'leaf', 'leaf_light', 'leaf_dark'])
+                if k == pairs:
+                    blade(part, nq, d, (lift + jit(0.3)).normalized(), size, WISTERIA_LEAF, mat, 0.0, 0.25)
+                else:
+                    for sign in (1, -1):
+                        axis = (d * 0.45 + side * sign + Vector((0, -0.3 - rng3.random() * 0.4, 0))).normalized()
+                        blade(part, nq, axis, (lift + side * sign * 0.3 + jit(0.3)).normalized(), size, WISTERIA_LEAF, mat, 0.0, 0.2)
+                COUNT['wisteria leaflet'] = COUNT.get('wisteria leaflet', 0) + (1 if k == pairs else 2)
+                q = nq
+        # 꽃송이: 꽃대가 돌림띠 앞턱을 넘어 아래로 늘어진다.
+        if rng3.random() < 0.62:
+            edge = Vector((nxt.x + (rng3.random() - 0.5) * 0.12, gh + 0.03, z(0.25 + rng3.random() * 0.05)))
+            wisp(part, nxt, edge, 0.0018, 'leaf_light', UP)
+            raceme(part, Vector((edge.x, gh - 0.02 - rng3.random() * 0.1, edge.z + F.out * 0.01)), 0.24 + rng3.random() * 0.2, 0.05 + rng3.random() * 0.02)
+            COUNT['wisteria raceme'] = COUNT.get('wisteria raceme', 0) + 1
+        at = nxt
+
+
+def proud(gh, y):
+    """벽에서 띄울 거리: 돌림띠와 문머리 띠는 벽보다 튀어나와 있다."""
+    if gh - 0.24 <= y <= gh + 0.02:
+        return 0.225
+    if gh - 0.34 <= y < gh - 0.24:
+        return 0.125
+    return 0.06 if y < 0.37 else 0.022
+
+
+def hanging_ivy(part, F, cu, soil, v, d, steps):
+    """꽃 상자에 심은 아이비 한 줄기: 상자 앞턱을 넘어 아래로 늘어진다."""
+    front = d + 0.22
+
+    def steer(at, way):
+        way = (way + Vector((0, -0.55, 0)) + jit(0.22)).normalized()
+        nxt = at + way * (0.03 + rng3.random() * 0.01)
+        need = front + 0.012 if nxt.y > v - 0.01 else 0.06
+        if (nxt.z - F.z) * F.out < need:
+            nxt.z = F.z + F.out * need
+        return way, nxt
+
+    face = lambda at: Vector((0, 0.35, F.out)).normalized()
+    ivy(part, Vector((cu, soil + 0.01, F.z + F.out * (d + 0.18))), Vector(((rng3.random() - 0.5) * 0.6, 0.25, F.out)).normalized(), steps, steer, face, 0.05, 0.14, woody=False)
+
+
+def planted_box(part, F, u0, u1, v, d, detail):
+    """꽃 상자 하나를 심는다. 상자마다 꽃 색, 포기 수와 크기, 아이비가 있고 없음과 늘어진 길이가 다르다."""
+    soil, cz, w = v + 0.19, F.z + F.out * (d + 0.11), u1 - u0
+    light = Vector((-0.25, 0.2, F.out)).normalized()
+    flower = rng3.choice(['flower_red', 'flower_red', 'flower_pink', 'flower_white', 'flower_pink'])
+    style = rng3.random()  # 0.18 아래: 아이비만 무성한 상자, 0.6 아래: 제라늄과 아이비, 그 위: 제라늄만
+    if style >= 0.18 or detail < 0.5:
+        n = max(2, round(w / 0.42))
+        for i in range(n):
+            if rng3.random() < 0.14:
+                continue  # 빈 자리
+            cu = min(max(u0 + w * (i + 0.5) / n + (rng3.random() - 0.5) * 0.12, u0 + 0.12), u1 - 0.12)
+            geranium(part, cu, soil, cz + (rng3.random() - 0.5) * 0.04, light, flower, 0.8 + rng3.random() * 0.45, 0.4 + rng3.random() * 0.45, detail)
+    if style >= 0.6 or detail < 0.5:
+        return
+    if style < 0.18:
+        spots = [u0 + 0.06 + (w - 0.12) * (k + rng3.random() * 0.8) / 7 for k in range(7)]
+    else:
+        end, run = (u1 - 0.05, -1) if rng3.random() < 0.5 else (u0 + 0.05, 1)
+        spots = [end + run * k * (0.05 + rng3.random() * 0.04) for k in range(rng3.randint(3, 5))]
+    for cu in spots:
+        hanging_ivy(part, F, cu, soil, v, d, rng3.randint(6, 26))
 
 
 def plants(part, x0, x1, y, z, flower):
@@ -322,10 +971,34 @@ def plants(part, x0, x1, y, z, flower):
             blob(part, x + (rng2.random() - 0.5) * 0.2, y + 0.2 + rng2.random() * 0.06, z + (rng2.random() - 0.5) * 0.16, 0.045, flower, 5)
 
 
-def flower_box(part, F, u0, u1, v, d=0.14):
-    """난간 밖에 건 꽃 상자. d 는 벽에서 상자 안쪽 면까지."""
+def flower_box(part, F, u0, u1, v, d=0.14, species=None, seed='', detail=0.6):
+    """난간 밖에 건 꽃 상자. d 는 벽에서 상자 안쪽 면까지. species 가 있으면 그 자리는 대표 식물(제라늄과 늘어진 아이비)이고,
+    나머지 상자는 자리마다 다르게 심는다. 예전의 잎 뭉치는 난수만 쓰고 버린다."""
     part.fbox(F, u0, u1, v, v + 0.2, d, d + 0.22, PAINT['wood'], skip=())
-    plants(part, u0 + 0.05, u1 - 0.05, v + 0.2, F.z + F.out * (d + 0.11), rng2.choice(FLOWERS))
+    if species != 'geranium':
+        ghost(plants, part, u0 + 0.05, u1 - 0.05, v + 0.2, F.z + F.out * (d + 0.11), rng2.choice(FLOWERS))
+        grow(f'box:{seed}', planted_box, part, F, u0, u1, v, d, detail)
+        return
+    ghost(plants, part, u0 + 0.05, u1 - 0.05, v + 0.2, F.z + F.out * (d + 0.11), rng2.choice(FLOWERS))
+    soil, cz = v + 0.19, F.z + F.out * (d + 0.11)
+    light = Vector((-0.25, 0.2, F.out)).normalized()  # 길 쪽, 해가 드는 쪽으로 자란다
+    w = u1 - u0
+    for cu, size, rate in ((u0 + w * 0.2, 1.05, 0.85), (u0 + w * 0.47, 1.2, 0.8), (u0 + w * 0.7, 0.85, 0.45)):
+        geranium(part, cu + (rng3.random() - 0.5) * 0.05, soil, cz + (rng3.random() - 0.5) * 0.04, light, 'flower_red', size, rate)
+    # 상자 한쪽 끝에 심은 아이비: 상자 앞턱을 넘어 아래로 늘어진다.
+    front = d + 0.22
+
+    def steer(at, way):
+        way = (way + Vector((0, -0.55, 0)) + jit(0.22)).normalized()
+        nxt = at + way * (0.03 + rng3.random() * 0.01)
+        need = front + 0.012 if nxt.y > v - 0.01 else 0.06
+        if (nxt.z - F.z) * F.out < need:
+            nxt.z = F.z + F.out * need
+        return way, nxt
+
+    face = lambda at: Vector((0, 0.35, F.out)).normalized()
+    for cu, steps in ((u1 - 0.05, 30), (u1 - 0.11, 17), (u1 - 0.18, 24), (u1 - 0.26, 11), (u1 - 0.33, 16), (u0 + 0.07, 13), (u0 + 0.13, 7)):
+        ivy(part, Vector((cu, soil + 0.01, F.z + F.out * (d + 0.18))), Vector(((rng3.random() - 0.5) * 0.6, 0.25, F.out)).normalized(), steps, steer, face, 0.05, 0.14, woody=False)
 
 
 def balcony(part, F, u0, u1, v, reach=0.7):
@@ -357,8 +1030,17 @@ def pediment(part, F, u0, u1, v):
         part.poly([F.p(a, v), F.p(a, v, 0.08), F.p(um, top, 0.08), F.p(um, top)], 'stone', n)
 
 
-def hanging_sign(part, F, u, v):
-    """벽에서 뻗은 주철 팔에 건 판. 글자도 그림도 없다."""
+def arch_head(part, F, u0, u1, v):
+    """창 위의 낮은 반원 머리돌."""
+    um, r, n = (u0 + u1) / 2, (u1 - u0) / 2, 8
+    at = [(um + r * math.cos(k / n * math.pi), v + r * 0.6 * math.sin(k / n * math.pi)) for k in range(n + 1)]
+    part.poly([F.p(a, b, 0.07) for a, b in at], 'stone', F.n)
+    for (a, b), (c, e) in zip(at, at[1:]):
+        part.poly([F.p(a, b), F.p(c, e), F.p(c, e, 0.07), F.p(a, b, 0.07)], 'stone', ((a + c) / 2 - um, (b + e) / 2 - v + 0.1, 0))
+
+
+def hanging_sign(part, F, u, v, emblem=None):
+    """벽에서 뻗은 주철 팔에 건 판. 글자는 없고, 갤러리마다 다른 금빛 무늬(동그라미·마름모·네모) 하나만 있다."""
     z = lambda d: F.z + F.out * d
     span = lambda a, b: (min(z(a), z(b)), max(z(a), z(b)))
     lo, hi = span(0.0, 0.86)
@@ -371,6 +1053,11 @@ def hanging_sign(part, F, u, v):
     part.box((u - 0.02, v - 0.5, lo), (u + 0.02, v - 0.12, hi), PAINT['wood'], front='+x')
     for y in (v - 0.53, v - 0.12):
         part.box((u - 0.028, y, lo - 0.03), (u + 0.028, y + 0.03, hi + 0.03), 'frame_gilt', front='+x')
+    if emblem:
+        cy, cz, r = v - 0.31, (lo + hi) / 2, 0.11
+        sides, phase = {'disc': (12, 0.0), 'diamond': (4, 0.0), 'square': (4, math.pi / 4)}[emblem]
+        for x, nx in ((u + 0.024, 1), (u - 0.024, -1)):
+            part.poly([(x, cy + r * math.sin(phase + k / sides * math.tau), cz + r * math.cos(phase + k / sides * math.tau)) for k in range(sides)], 'frame_gilt', (nx, 0, 0))
 
 
 def wall_lantern(part, F, u, v):
@@ -387,6 +1074,12 @@ def climber(part, F, u, direction, gh, x0, x1):
     """화분에서 벽을 타고 올라 돌림띠 위로 뻗은 덩굴과, 아래로 늘어진 보라색 꽃송이. 잎은 그 건물의 x0–x1 을 넘지 않는다."""
     z = lambda: F.z + F.out * (0.08 + rng2.random() * 0.1)
     inside = lambda cu, r: min(max(cu, x0 + r), x1 - r)
+    stem, at = shared('props', part), Vector((u, 0.5, F.z + F.out * 0.07))
+    while at.y < gh:
+        nxt = Vector((inside(u + (rng2.random() - 0.5) * 0.14, 0.03), at.y + 0.45, F.z + F.out * (0.05 + rng2.random() * 0.04)))
+        limb(stem, at, nxt, 0.022, 0.02, sides=4)
+        at = nxt
+    limb(stem, at, (inside(u + direction * 3.9, 0.03), gh + 0.12, F.z + F.out * 0.1), 0.02, 0.008, sides=4)
     v = 0.95
     while v < gh + 0.1:
         # 줄기 둘레에 작은 잎 뭉치를 흩어 놓는다. 위로 갈수록 넓게 퍼진다.
@@ -405,7 +1098,46 @@ def climber(part, F, u, direction, gh, x0, x1):
         for _ in range(2):
             fu, top, r = cu + (rng2.random() - 0.5) * 0.3, gh - 0.27 - rng2.random() * 0.08, 0.05 + rng2.random() * 0.02
             length = 0.26 + rng2.random() * 0.16
-            part.lathe(fu, F.z + F.out * (0.27 + rng2.random() * 0.06), [(0.0, top - length), (r * 0.6, top - length * 0.7), (r, top - 0.08), (0.0, top)], 5, 'flower_purple', rng2.random() * math.tau)
+            cz, flowers = F.z + F.out * (0.27 + rng2.random() * 0.06), shared('props', part)
+            for n in range(11):
+                t = n / 10
+                w = r * (1.0 - 0.72 * t) + 0.012
+                for _ in range(3 if t < 0.6 else 2):
+                    q = rng2.random() * math.tau
+                    mid = Vector((fu + math.cos(q) * w * 0.7, top - 0.05 - t * length, cz + math.sin(q) * w * 0.7))
+                    out = Vector((math.cos(q), 0, math.sin(q)))
+                    across = Vector((-math.sin(q), 0, math.cos(q)))
+                    colour = 'flower_purple' if rng2.random() > 0.22 else 'flower_white'
+                    speck(flowers, [mid + Vector((0, w * 0.9, 0)), mid + across * w * 0.7 + out * w * 0.5, mid - Vector((0, w * 0.9, 0)), mid - across * w * 0.7 + out * w * 0.5], colour, out)
+
+
+def wall_ivy(part, F, u, gh, x0, stems=((-0.24, 92), (-0.12, 70), (0.02, 44), (0.16, 30)), rise=1.25):
+    """화분에서 벽을 타고 오르는 아이비. 줄기 몇 대가 벽에 붙어 구불구불 오르며 가지를 치고, 돌림띠를 넘어 위층 벽 한쪽까지 번진다."""
+    lo = max(x0 + 0.04, u - 0.31)
+    top = gh + rise
+    off = lambda y: proud(gh, y)
+
+    def steer(at, way):
+        way = way + Vector(((rng3.random() - 0.5) * 0.75, 0.1 + (rng3.random() - 0.5) * 0.45, 0))
+        way.z = 0
+        way.normalize()
+        nxt = at + way * (0.042 + rng3.random() * 0.014)
+        hi = u + (0.36 if nxt.y < 1.8 else 0.06 if nxt.y < gh else 0.3)  # 벽등 높이에서는 좁게 지나간다
+        if nxt.x < lo or nxt.x > hi:
+            way.x = -way.x
+            nxt = at + way * 0.045
+            nxt.x = min(max(nxt.x, lo), hi)
+        if nxt.y > top + (rng3.random() - 0.5) * 0.3 or nxt.y < 0.45:
+            way.y = -way.y * 0.4
+            way.normalize()
+            nxt = at + way * 0.045
+        nxt.z = F.z + F.out * (off(nxt.y) + rng3.random() * 0.012)
+        return way, nxt
+
+    face = lambda at: Vector((0, 0.12, F.out)).normalized()
+    for du, steps in stems:
+        cu = u + du
+        ivy(part, Vector((cu, 0.5, F.z + F.out * 0.03)), Vector(((rng3.random() - 0.5) * 0.4, 1, 0)).normalized(), steps, steer, face, 0.06, 0.15)
 
 
 def awning(part, F, u0, u1, v, mat, reach=0.95, drop=0.45, valance=0.2):
@@ -426,7 +1158,7 @@ def awning(part, F, u0, u1, v, mat, reach=0.95, drop=0.45, valance=0.2):
 
 
 def pictures(part, B, u0, u1, sill, top):
-    """불 켜진 가게의 뒷벽에 건 금빛 액자와 빈 화면(B 는 뒷벽의 좌표)."""
+    """불 켜진 가게의 뒷벽에 건 금빛 액자와 습작 화면(B 는 뒷벽의 좌표)."""
     count = 2 if u1 - u0 > 2.4 else 1
     for i in range(count):
         cu = u0 + (i + 0.5) * (u1 - u0) / count
@@ -435,7 +1167,7 @@ def pictures(part, B, u0, u1, sill, top):
         a, c, d, e, b = cu - w / 2, cu + w / 2, cy - h / 2, cy + h / 2, 0.06
         for fa, fc, fd, fe in [(a, c, d, d + b), (a, c, e - b, e), (a, a + b, d + b, e - b), (c - b, c, d + b, e - b)]:
             part.fbox(B, fa, fc, fd, fe, 0, 0.04, 'frame_gilt')
-        part.poly([B.p(a + b, d + b, 0.015), B.p(c - b, d + b, 0.015), B.p(c - b, e - b, 0.015), B.p(a + b, e - b, 0.015)], 'canvas_blank', B.n)
+        study(part, B, a + b, c - b, d + b, e - b, 0.015)
 
 
 def shop_bay(main, F, u0, u1, sill, top, depth, lit, mullion, density_part=None):
@@ -472,20 +1204,25 @@ def door_bay(main, F, u0, u1, top):
     main.fbox(D, u1 - 0.2, u1 - 0.16, 1.0, 1.18, 0, 0.05, 'iron')
 
 
-def building(b):
+def building(b, target=None):
     out = 1 if b['side'] == 'n' else -1
     F = Facade(-out * (HALF + b['setback']), out)
     x0, x1, fh, floors, depth = b['x0'], b['x1'], b['floorHeight'], b['floors'], b['depth']
-    name = f"building_{b['id']}"
+    name = target or f"building_{b['id']}"
     main = Part(name)
     far = Part(name, density=0.5)  # 지붕·옆벽처럼 길에서 멀리 보이는 면
     gh = fh + 0.4
     H = gh + (floors - 1) * fh
     win = LAYOUT['window'] if LAYOUT['window']['building'] == b['id'] else None
     TOP, SILL = 3.0, 0.6
-    wall_colour, joinery = PAINTS[b['id']]
-    PAINT.update(plaster=f'plaster@{wall_colour}', wood=joinery)
+    PAINT.update(plaster=f"plaster@{b['wall']}", wood=b['joinery'])
     PL, grand = PAINT['plaster'], b['roof'] == 'mansard'  # grand: 발코니가 있는 큰 건물
+    BASE = 'stone' if b.get('base', 'stone') == 'stone' else PL  # 1층 벽: 오래된 돌이거나 밝은 회벽
+    head, half = b.get('head', 'pediment'), b.get('windowWidth', 1.12) / 2
+    shutters = b.get('shutters', not grand)
+    # 대표 식물을 심을 꽃 상자(배치 수치의 specimens)
+    spec = LAYOUT.get('specimens', {}).get('geranium', {})
+    specimen, spot = ('geranium', spec['x']) if spec.get('building') == b['id'] and not target else (None, 1e9)
 
     # 1층: 가게 앞
     def bays(a, c):
@@ -495,15 +1232,17 @@ def building(b):
 
     spans = bays(x0, win['x0'] - 0.3) + bays(win['x1'] + 0.3, x1) if win else bays(x0, x1)
     door = rng.randrange(len(spans))
-    awning_colour = rng2.choice(['awning_red', 'awning_cream', 'awning_blue'])
+    rng2.random()  # 예전에는 차양 색을 여기서 골랐다. 지금은 배치 수치에 있다.
+    awning_colour = b['awning']
     holes = []
     for i, (a, c) in enumerate(spans):
         if i == door:
-            m = (a + c) / 2
+            # 문이 건물 끝에 붙으면 문머리와 간판이 옆 건물 앞으로 넘어가므로 안쪽으로 당긴다.
+            m = min(max((a + c) / 2, b['x0'] + 1.25), b['x1'] - 1.25)
             holes.append((m - 0.7, m + 0.7, 0, 2.75))
             door_bay(main, F, m - 0.7, m + 0.7, 2.75)
             wall_lantern(main, F, m - 1.0, 2.05)
-            hanging_sign(main, F, m + 1.05, 3.02)
+            hanging_sign(main, F, m + 1.05, 3.02, b.get('emblem'))
         else:
             holes.append((a, c, 0, TOP))
             lit = rng.random() < 0.85
@@ -519,7 +1258,7 @@ def building(b):
         shop_bay(main, F, win['x0'], win['x1'], win['sill'], win['top'], 1.2, True, False, show)
         main.fbox(F, win['x0'] - 0.15, win['x1'] + 0.15, win['top'] + 0.12, gh - 0.34, 0, 0.06, PAINT['wood'])
         easel_and_frame(F.shifted(-1.2 + win['frame']['inset']), (win['x0'] + win['x1']) / 2, win['sill'], win['frame'])
-    main.wall(F, x0, x1, 0, gh, holes, 'stone')
+    main.wall(F, x0, x1, 0, gh, holes, BASE)
     main.fbox(F, x0, x1, 0, 0.35, 0, 0.04, 'stone', skip=('back', 'bottom'))
     main.fbox(F, x0, x1, gh - 0.24, gh, 0, 0.2, 'stone')
     main.fbox(F, x0, x1, gh - 0.34, gh - 0.24, 0, 0.1, 'stone')
@@ -530,20 +1269,22 @@ def building(b):
     for f in range(1, floors):
         base = gh + (f - 1) * fh
         v0, v1 = base + (0.35 if f == 1 else 0.75), base + fh - 0.6
-        holes = [(c - 0.56, c + 0.56, v0, v1) for c in centres]
+        holes = [(c - half, c + half, v0, v1) for c in centres]
         main.wall(F, x0, x1, base, base + fh, holes, PL)
         for hole in holes:
-            lit_window = rng.random() < 0.5
+            lit_window = rng.random() < 0.12  # 해가 아직 있어 불 켠 창은 드물다.
             rng.random()  # 예전에는 덧문을 창마다 골랐다. 다른 배치가 바뀌지 않게 순서만 지킨다.
-            # 큰 건물은 2층에 발코니, 나머지는 창마다 덧문과 난간
-            upper_window(main, F, hole, lit_window, not grand, f == 1 and not grand)
+            # 큰 건물은 2층에 발코니, 나머지는 창마다 덧문(건물에 따라)과 난간
+            upper_window(main, F, hole, lit_window, shutters, f == 1 and not grand)
             if f == 1 and rng2.random() < 0.7:
                 if grand:
-                    flower_box(main, F, hole[0] - 0.1, hole[1] + 0.1, hole[2] + 0.3, 0.66)
+                    flower_box(main, F, hole[0] - 0.1, hole[1] + 0.1, hole[2] + 0.3, 0.66, seed=f"{b['id']}:{hole[0]:.2f}", detail=0.3 if target else 0.6)
                 else:
-                    flower_box(main, F, hole[0], hole[1], hole[2] + 0.1)
-            if f == 1 and not grand:
+                    flower_box(main, F, hole[0], hole[1], hole[2] + 0.1, species=specimen if abs((hole[0] + hole[1]) / 2 - spot) < 0.3 else None, seed=f"{b['id']}:{hole[0]:.2f}", detail=0.3 if target else 0.6)
+            if not grand and head == 'pediment' and f == 1:
                 pediment(main, F, hole[0] - 0.24, hole[1] + 0.24, hole[3] + 0.2)
+            if not grand and head == 'arch':
+                arch_head(main, F, hole[0] - 0.2, hole[1] + 0.2, hole[3] + 0.2)
         if f == 1 and grand:
             balcony(main, F, x0 + 0.5, x1 - 0.5, base + 0.35)
         if f > 1:
@@ -556,7 +1297,14 @@ def building(b):
             main.fbox(F, u, u + 0.3, gh, H - 0.48, 0, 0.05, 'stone', skip=('back', 'top', 'bottom'))
     for c in LAYOUT.get('climbers', []):
         if c['building'] == b['id']:
-            climber(main, F, c['x'], c['direction'], gh, x0, x1)
+            ghost(climber, main, F, c['x'], c['direction'], gh, x0, x1)
+            if c['building'] == LAYOUT['specimens']['ivy']:
+                wall_ivy(main, F, c['x'], gh, x0)  # 대표 식물
+            elif c['kind'] == 'ivy':
+                # 덜 자란 아이비: 돌림띠 아래까지만 오르고 줄기도 적다.
+                grow(f"ivy:{b['id']}", wall_ivy, main, F, c['x'], gh, x0, ((-0.2, 58), (-0.04, 34), (0.14, 20)), -0.45)
+            else:
+                grow(f"wisteria:{b['id']}", wisteria, main, F, c['x'], c['direction'], gh, x0, x1)
 
     # 지붕과 옆벽
     back = -depth / 2
@@ -593,10 +1341,20 @@ def building(b):
 
 for one in LAYOUT['buildings']:
     building(one)
+# 걷는 구간 밖의 배경 건물: 서쪽으로 이어지는 길, 동쪽 작은 광장을 두른 집들. 멀리 보이므로 빛 그림을 성기게 쓴다.
+SCALE[0] = 0.4
+for one in LAYOUT.get('scenery', []):
+    before = len(LIGHTS)
+    XF[0] = turned(*one['turn']) if 'turn' in one else None
+    building(one, 'backdrop')
+    if XF[0]:
+        LIGHTS[before:] = [(kind, XF[0][0](at), size) for kind, at, size in LIGHTS[before:]]
+    XF[0] = None
+SCALE[0] = 1.0
 
 
 # ── 바닥 ─────────────────────────────────────────────────────────────────────
-PUDDLES = [(6.0, 1.2, 1.3, 0.7), (12.5, -1.5, 0.9, 0.6), (19.2, -1.3, 1.5, 0.8), (25.0, 0.9, 1.1, 0.7)]  # x, z, 반지름 x, 반지름 z
+PUDDLES = []  # x, z, 반지름 x, 반지름 z. 마른 길이라 물 고인 자리가 없다.
 
 
 def road_height(x, z):
@@ -629,10 +1387,15 @@ def ground():
         part.poly([(a, 0, s * ROAD), (b, 0, s * ROAD), (b, 0.03, s * ROAD), (a, 0.03, s * ROAD)], 'paving', (0, 0, -s))
 
     road(near, [x0 + i * 0.25 for i in range(round((x1 - x0) / 0.25) + 1)])
-    for a in (x0 - 8, x1):
-        road(lambda *_: far, [a + i for i in range(9)])
-        for s in (-1, 1):
-            walk(far, a, a + 8, s, HALF + 0.8)
+    # 서쪽: 길이 난간까지 이어진다.
+    west = LAYOUT['terrace']['x']
+    road(lambda *_: far, [west + i for i in range(round(x0 - west) + 1)])
+    for s in (-1, 1):
+        walk(far, west, x0, s, HALF + 0.8)
+    # 동쪽: 작은 광장. 돌바닥이 넓게 펴진다.
+    sq = LAYOUT['square']
+    far.poly([(x1, 0, sq['z0']), (sq['x1'], 0, sq['z0']), (sq['x1'], 0, sq['z1']), (x1, 0, sq['z1'])], 'cobble', (0, 1, 0))
+    far.poly([(sq['x1'], 0, -3), (sq['x1'] + 14, 0, -3), (sq['x1'] + 14, 0, 5.5), (sq['x1'], 0, 5.5)], 'cobble', (0, 1, 0))  # 광장에서 더 이어지는 골목
     # 보도는 건물 앞선까지만 깐다(건물 밑은 보이지 않는다).
     cuts = sorted({*[x0 + (x1 - x0) * i / pieces for i in range(pieces + 1)],
                    *[b['x0'] for b in LAYOUT['buildings']], *[b['x1'] for b in LAYOUT['buildings']]})
@@ -724,45 +1487,148 @@ def props():
             bx = min(back, back - s * 0.025)
             for y0, y1 in ((Y + 0.62, Y + 0.68), (Y + 0.78, Y + 0.88)):
                 small.box((bx, y0, z - 0.17), (bx + 0.025, y1, z + 0.17), 'wood', front='+x' if s < 0 else '-x')
-    for p in LAYOUT.get('planters', []):
-        x, z = p['x'], p['z']
+    for i, p in enumerate(LAYOUT.get('planters', [])):
+        x, z, kind, plant = p['x'], p['z'], p.get('kind'), p['plant']
+        if kind in ('tree', 'olive'):
+            # 오래된 큰 토분에 심은 올리브나무. kind 가 olive 인 것이 대표 식물이다.
+            r = 0.3
+            pot(part, x, z, r, Y, 1.85)
+            ghost(tree, part, x, Y + r * 1.7, z, 1.75, 0.5, 0.075)
+            for _ in range(12):
+                rng2.random()
+            if kind == 'olive':
+                olive(part, x, Y + r * 1.72, z, 1.5)
+            else:
+                grow(f'olive:{i}', olive, part, x, Y + r * 1.72, z, 1.35, 0.55)
+            continue
+        if kind == 'pot':
+            r = 0.2 + rng2.random() * 0.06
+            pot(part, x, z, r, Y, 2.0)
+            ghost(old_pot_plants, part, x, z, r, Y)
+            soil = Y + r * 1.86
+            if plant == 'rosemary':
+                grow(f'rosemary:{i}', rosemary, part, x, soil, z, 1.25)
+            else:
+                grow(f'lavender:{i}', lavender, part, x, soil, z, 1.3)
+            continue
+        # 돌 화분: 덩굴의 밑동 둘레에 라벤더 몇 포기
         part.box((x - 0.26, Y, z - 0.26), (x + 0.26, Y + 0.5, z + 0.26), 'stone', skip=('-y',))
-        flower = rng2.choice(FLOWERS)
-        blob(part, x, Y + 0.78, z, 0.36, 'leaf', 8)
-        for k in range(7):
-            a = k / 7 * math.tau + rng2.random()
-            blob(part, x + 0.27 * math.cos(a), Y + 0.75 + rng2.random() * 0.25, z + 0.27 * math.sin(a), 0.055, flower, 5)
+        part.poly([(x - 0.21, Y + 0.502, z - 0.21), (x + 0.21, Y + 0.502, z - 0.21), (x + 0.21, Y + 0.502, z + 0.21), (x - 0.21, Y + 0.502, z + 0.21)], 'bark', (0, 1, 0))
+        ghost(old_box_plants, part, x, z, Y)
+        grow(f'lavender:{i}', stone_box_plants, part, x, z, Y + 0.5)
 
 
+def pot(part, x, z, r, Y, tall):
+    """오래된 토분: 아래가 좁고, 두툼한 테두리가 있으며, 안에는 흙이 차 있다."""
+    h = r * tall
+    part.lathe(x, z, [(r * 0.6, Y), (r * 0.66, Y + r * 0.08), (r * 0.98, Y + h - r * 0.26), (r * 1.1, Y + h - r * 0.26), (r * 1.12, Y + h - r * 0.04), (r * 1.06, Y + h), (r * 0.92, Y + h), (r * 0.9, Y + h - r * 0.13)], 14, 'terracotta_old')
+    part.lathe(x, z, [(r * 0.9, Y + h - r * 0.13), (0.0, Y + h - r * 0.1)], 14, 'bark')
+
+
+def old_pot_plants(part, x, z, r, Y):
+    """예전 토분의 잎 뭉치와 꽃(난수만 쓰고 버린다)."""
+    flower = rng2.choice(FLOWERS)
+    for k in range(6):
+        a = k / 6 * math.tau + rng2.random()
+        blob(part, x + r * 0.55 * math.cos(a), Y + r * 2.3 + rng2.random() * r * 0.9, z + r * 0.55 * math.sin(a), r * (0.6 + rng2.random() * 0.25), 'leaf', 6)
+    for k in range(5):
+        a = k / 5 * math.tau + rng2.random()
+        blob(part, x + r * 1.05 * math.cos(a), Y + r * 2.6 + rng2.random() * r, z + r * 1.05 * math.sin(a), 0.05, flower, 5)
+
+
+def old_box_plants(part, x, z, Y):
+    """예전 돌 화분의 잎 뭉치와 꽃(난수만 쓰고 버린다)."""
+    flower = rng2.choice(FLOWERS)
+    blob(part, x, Y + 0.78, z, 0.36, 'leaf', 8)
+    for k in range(7):
+        a = k / 7 * math.tau + rng2.random()
+        blob(part, x + 0.27 * math.cos(a), Y + 0.75 + rng2.random() * 0.25, z + 0.27 * math.sin(a), 0.055, flower, 5)
+
+
+def stone_box_plants(part, x, z, soil):
+    """돌 화분에 라벤더 두세 포기를 고르지 않게 심는다."""
+    a = rng3.random() * math.tau
+    for k in range(rng3.randint(2, 3)):
+        q = a + k * 2.2 + rng3.random() * 0.6
+        lavender(part, x + 0.11 * math.cos(q), soil, z + 0.11 * math.sin(q), 0.8 + rng3.random() * 0.3)
+
+
+def stands():
+    """길에 세운 이젤과 안내판. 화면은 색 면으로 그린 습작이다."""
+    part = Part('props', density=1.5)
+    Y = 0.03
+    for e in LAYOUT.get('easels', []):
+        F = Facade(e['z'], e['faces'])
+        u, w, h, v0 = e['x'], 0.62, 0.8, Y + 0.72
+        part.fbox(F, u - w / 2, u + w / 2, v0, v0 + h, 0, 0.025, 'canvas_blank', skip=())
+        study(part, F, u - w / 2 + 0.02, u + w / 2 - 0.02, v0 + 0.02, v0 + h - 0.02, 0.03)
+        for ul in (u - 0.27, u + 0.27):
+            part.fbox(F, ul - 0.02, ul + 0.02, Y, v0 + h + 0.25, -0.045, 0, 'wood', skip=('bottom',))
+        part.fbox(F, u - 0.36, u + 0.36, v0 - 0.035, v0, -0.045, 0.06, 'wood', skip=())
+        part.fbox(F, u - 0.02, u + 0.02, Y, v0 + h + 0.25, -0.5, -0.46, 'wood', skip=('bottom',))
+        part.fbox(F, u - 0.02, u + 0.02, v0 + h + 0.15, v0 + h + 0.19, -0.46, -0.045, 'wood', skip=())
+    for b in LAYOUT.get('boards', []):
+        # 길을 따라 걷는 사람이 보도록 동쪽과 서쪽을 본다.
+        for turn in (turned, turned_east):
+            XF[0] = turn(b['x'], b['z'])
+            F = Facade(0, 1)
+            part.fbox(F, -0.3, 0.3, Y + 0.12, Y + 1.02, 0.03, 0.06, PAINT_BOARD, skip=('back',))
+            study(part, F, -0.25, 0.25, Y + 0.2, Y + 0.97, 0.065)
+            for ul in (-0.3, 0.26):
+                part.fbox(F, ul, ul + 0.04, Y, Y + 0.12, 0.03, 0.06, PAINT_BOARD, skip=('bottom', 'top'))
+            XF[0] = None
+        part.box((b['x'] - 0.03, Y + 1.02, b['z'] - 0.3), (b['x'] + 0.03, Y + 1.05, b['z'] + 0.3), PAINT_BOARD)
+
+
+PAINT_BOARD = 'paint_navy'
 strings()
 props()
+stands()
 
 
-# ── 양 끝: 길을 막는 어두운 건물 실루엣 ──────────────────────────────────────
-def ends():
-    part = Part('ends', lit=False)
-    for side, inner in ((-1, G['x0']), (1, G['x1'])):
-        outer = inner + side * 8
-        mid = inner + side * (3.5 + rng.random())
-        for s in (-1, 1):
-            for a, b in ((inner, mid), (mid, outer)):
-                h = 11 + rng.random() * 4.5
-                part.box((min(a, b), 0, min(s * (HALF + 0.3), s * 14)), (max(a, b), h, max(s * (HALF + 0.3), s * 14)), 'silhouette', skip=('-y',))
-        cuts = [-(HALF + 0.3), -1.4 + rng.random(), 1.0 + rng.random(), HALF + 0.3]
-        for c, d in zip(cuts, cuts[1:]):
-            h = 10 + rng.random() * 6
-            part.box((min(outer, outer + side * 4), 0, c), (max(outer, outer + side * 4), h, d), 'silhouette', skip=('-y',))
-            n = max(1, round((d - c) / 1.7))
-            for row in range(int((h - 4.6) // 3.2)):
-                for i in range(n):
-                    if rng.random() > 0.3:
-                        continue
-                    wz, wy = c + (i + 0.5) * (d - c) / n, 4.6 + row * 3.2
-                    xw = outer - side * 0.02
-                    GLOW.poly([(xw, wy, wz - 0.4), (xw, wy, wz + 0.4), (xw, wy + 1.5, wz + 0.4), (xw, wy + 1.5, wz - 0.4)], 'glow_warm', (-side, 0, 0))
+# ── 길 끝의 배경: 서쪽 난간과 그 아래 마을의 지붕, 동쪽 작은 광장의 조형물 ──────
+def scenery():
+    rail = Part('backdrop', density=0.6)
+    x, reach = LAYOUT['terrace']['x'], HALF + 0.8
+    # 돌난간: 받침, 병 모양 난간동자, 손잡이 돌
+    rail.box((x - 0.19, 0, -reach), (x + 0.19, 0.2, reach), 'stone', skip=('-y',), front='+x')
+    count = round(2 * reach / 0.34)
+    for i in range(count):
+        z = -reach + (i + 0.5) * 2 * reach / count
+        rail.lathe(x, z, [(0.085, 0.2), (0.085, 0.26), (0.05, 0.3), (0.1, 0.48), (0.045, 0.74), (0.08, 0.78), (0.08, 0.84)], 6, 'stone')
+    rail.box((x - 0.17, 0.84, -reach), (x + 0.17, 0.97, reach), 'stone', front='+x')
+    for z in (-reach + 0.2, 0, reach - 0.2):  # 굵은 기둥
+        rail.box((x - 0.22, 0, z - 0.2), (x + 0.22, 1.08, z + 0.2), 'stone', skip=('-y',), front='+x')
+    # 난간 너머: 낮은 땅과 아랫마을의 지붕들. 특정한 곳을 옮긴 것이 아니라 박공지붕 집을 흩어 놓았을 뿐이다.
+    town = Part('backdrop', density=0.12)
+    town.poly([(x - 150, -9, -110), (x - 1, -9, -110), (x - 1, -9, 110), (x - 150, -9, 110)], 'stone', (0, 1, 0))
+    town.poly([(x - 0.19, -9, -reach - 9), (x - 0.19, -9, reach + 9), (x - 0.19, 0, reach + 9), (x - 0.19, 0, -reach - 9)], 'stone', (-1, 0, 0))  # 난간 아래 축대
+    walls = sorted(TINTS)
+    for i in range(22):
+        d = 7 + i * 3.6 + rng2.random() * 2  # 난간에서 떨어진 거리
+        hx, hz = x - d, (rng2.random() - 0.5) * (14 + d * 0.9)
+        w, l = 5 + rng2.random() * 4, 6 + rng2.random() * 5
+        eave = -3.6 + d * 0.045 + rng2.random() * 1.4  # 멀수록 조금씩 높아져 지붕이 겹쳐 보인다.
+        ridge = eave + w * 0.32
+        wall = f'plaster@{rng2.choice(walls)}'
+        town.box((hx - l / 2, -9, hz - w / 2), (hx + l / 2, eave, hz + w / 2), wall, skip=('-y', '+y'), front='+x')
+        for s_ in (-1, 1):
+            run = math.hypot(w / 2, ridge - eave)
+            town.poly([(hx - l / 2 - 0.2, eave - 0.1, hz + s_ * (w / 2 + 0.25)), (hx + l / 2 + 0.2, eave - 0.1, hz + s_ * (w / 2 + 0.25)),
+                       (hx + l / 2 + 0.2, ridge, hz), (hx - l / 2 - 0.2, ridge, hz)], 'roof', (0, w / 2 / run, s_ * (ridge - eave) / run))
+        for e_ in (-1, 1):
+            town.poly([(hx + e_ * l / 2, eave, hz - w / 2), (hx + e_ * l / 2, eave, hz + w / 2), (hx + e_ * l / 2, ridge, hz)], wall, (e_, 0, 0))
+    # 광장 한가운데: 돌 받침 위의 조형물. 사람이나 동물의 모습이 아니라 물레로 돌린 듯한 추상 형태다.
+    sq = LAYOUT['square']['statue']
+    art = Part('backdrop', density=1.0)
+    art.lathe(sq['x'], sq['z'], [(1.5, 0), (1.5, 0.18), (1.2, 0.18), (1.2, 0.36), (0.72, 0.36), (0.66, 1.25), (0.8, 1.3), (0.8, 1.42), (0.0, 1.42)], 8, 'stone', math.pi / 8, smooth=False)
+    art.lathe(sq['x'], sq['z'], [(0.3, 1.42), (0.36, 1.5), (0.16, 1.72), (0.42, 2.15), (0.52, 2.5), (0.3, 2.9), (0.1, 3.05), (0.24, 3.3), (0.2, 3.5), (0.0, 3.62)], 14, 'bronze')
+
+    for t in LAYOUT.get('trees', []):
+        tree(art, t['x'], 0.0, t['z'], t['height'], t['crown'], 0.24, True)
 
 
-ends()
+scenery()
 
 
 # ── 메시 만들기, 빛 그림용 UV, 합치기 ────────────────────────────────────────
@@ -909,8 +1775,12 @@ def setup_materials():
     plain = {'iron': ((0.03, 0.03, 0.035), 0.45, 1.0), 'frame_gilt': ((0.83, 0.6, 0.22), 0.35, 1.0),
              'canvas_blank': ((0.82, 0.81, 0.77), 0.9, 0.0), 'silhouette': ((0.012, 0.014, 0.022), 1.0, 0.0),
              'awning_red': ((0.45, 0.06, 0.05), 0.85, 0.0),
-             'awning_cream': ((0.78, 0.7, 0.52), 0.85, 0.0), 'awning_blue': ((0.07, 0.14, 0.33), 0.85, 0.0),
-             'leaf': ((0.07, 0.2, 0.05), 0.8, 0.0), 'flower_red': ((0.75, 0.06, 0.1), 0.7, 0.0),
+             'awning_cream': ((0.78, 0.7, 0.52), 0.85, 0.0), 'awning_ochre': (lin(0xc98a2b), 0.85, 0.0), 'awning_burgundy': (lin(0x6e2233), 0.85, 0.0),
+             'paint_sage': (lin(0x8a9a7b), 0.55, 0.0), 'terracotta': (lin(0xb5653f), 0.85, 0.0), 'bronze': (lin(0x6b5a3c), 0.4, 1.0),
+             'art_sky': (lin(0x7fa8c9), 0.8, 0.0), 'art_ochre': (lin(0xd9a441), 0.8, 0.0), 'art_rose': (lin(0xc9736b), 0.8, 0.0),
+             'art_teal': (lin(0x2f6f6a), 0.8, 0.0), 'art_ink': (lin(0x2b2f4a), 0.8, 0.0), 'art_cream': (lin(0xf1e6cf), 0.8, 0.0),
+             'leaf': ((0.07, 0.2, 0.05), 0.8, 0.0), 'leaf_dark': ((0.035, 0.11, 0.035), 0.85, 0.0), 'leaf_light': ((0.17, 0.33, 0.07), 0.75, 0.0),
+             'leaf_olive': (lin(0x5a6b3c), 0.85, 0.0), 'leaf_sage': (lin(0x9aa68a), 0.9, 0.0), 'bark': (lin(0x6e665a), 0.95, 0.0), 'terracotta_old': (lin(0x9a7560), 0.95, 0.0), 'flower_red': ((0.75, 0.06, 0.1), 0.7, 0.0),
              'flower_yellow': ((0.9, 0.62, 0.08), 0.7, 0.0), 'marble': ((0.8, 0.78, 0.74), 0.3, 0.0),
              'flower_pink': (lin(0xf08fb0), 0.7, 0.0), 'flower_purple': (lin(0xa98be0), 0.7, 0.0), 'flower_white': (lin(0xf3efe2), 0.7, 0.0),
              'paint_navy': (lin(0x2c4672), 0.55, 0.0), 'paint_cream': (lin(0xe9e2d0), 0.55, 0.0),
@@ -945,32 +1815,42 @@ def setup_materials():
 
 # ── 빛 ───────────────────────────────────────────────────────────────────────
 GLOW_STRENGTH = 3.0
-LAMP_WATTS = 500.0
-SHOP_WATTS = 40.0
-STRING_WATTS = 60.0  # 줄조명 한 줄에 셋
+# 해가 아직 떠 있어 등불은 약하게만 보탠다.
+LAMP_WATTS = 45.0
+SHOP_WATTS = 20.0
+STRING_WATTS = 12.0  # 줄조명 한 줄에 셋
 CANDLE_WATTS = 2.0
-SKY_STRENGTH = 2.0
-SUN_ELEVATION = -3.0  # 도. 지평선 아래
+SKY_STRENGTH = float(os.environ.get('SKY', 0.25))
+SUN_ELEVATION = 16.0  # 도. 해 지기 한 시간쯤 전의 낮은 해
+SUN_SKEW = float(os.environ.get('SKEW', 6.0))  # 도. 해는 길이 뻗은 서쪽(-x)에서 남쪽(+z)으로 이만큼 비켜 있어, 북쪽 줄의 앞면을 비스듬히 쓸고 길 위에 길게 든다.
+SUN_STRENGTH = float(os.environ.get('SUN', 2.8))  # W/m²
+SUN_KELVIN = 3400
 LIGHT_QUALITY = 90
 LIGHT_RANGE = 4.0  # 구운 빛 그림의 1.0 이 뜻하는 빛의 양
 BLEED = 16  # 섬 가장자리를 번지게 하는 픽셀 수(4k 기준)
 
 
-WALL_WATTS = 25.0  # 문 옆 벽등
+WALL_WATTS = 6.0  # 문 옆 벽등
 POINTS = {'lamp': (LAMP_WATTS, 2200), 'string': (STRING_WATTS, 2700), 'candle': (CANDLE_WATTS, 2000), 'wall': (WALL_WATTS, 2400)}  # 와트, 색온도
 
 
 def setup_lights():
-    # 해가 막 진 뒤의 하늘: 짙푸르고, 길 끝(+x) 지평선에 옅은 주황빛이 남는다.
-    world = bpy.data.worlds.new('evening')
+    # 해 질 녘의 하늘: 서쪽(-x) 낮은 곳에 해가 있다. 하늘은 중립에 가까운 간접광을, 따로 둔 해가 따뜻한 직사광을 준다.
+    world = bpy.data.worlds.new('golden')
     world.use_nodes = True
     sky = world.node_tree.nodes.new('ShaderNodeTexSky')
     sky.sky_type = 'MULTIPLE_SCATTERING'
-    sky.sun_elevation, sky.sun_rotation, sky.sun_disc = math.radians(SUN_ELEVATION), math.radians(90), False
+    sky.sun_elevation, sky.sun_rotation, sky.sun_disc = math.radians(SUN_ELEVATION), math.radians(270 - SUN_SKEW), False
     back = world.node_tree.nodes['Background']
     world.node_tree.links.new(sky.outputs[0], back.inputs['Color'])
     back.inputs['Strength'].default_value = SKY_STRENGTH
     scene.world = world
+    el, skew = math.radians(SUN_ELEVATION), math.radians(SUN_SKEW)
+    sun = bpy.data.lights.new('sun', 'SUN')
+    sun.energy, sun.color, sun.angle = SUN_STRENGTH, kelvin(SUN_KELVIN), math.radians(1.5)
+    ob = bpy.data.objects.new('sun', sun)
+    ob.rotation_euler = P(math.cos(el) * math.cos(skew), -math.sin(el), -math.cos(el) * math.sin(skew)).to_track_quat('-Z', 'Y').to_euler()
+    scene.collection.objects.link(ob)
     for kind, at, size in LIGHTS:
         if kind in POINTS:
             data = bpy.data.lights.new(kind, 'POINT')
@@ -1074,7 +1954,7 @@ def render_views():
         sky = pixels_of(image)[..., :3].copy()
         bpy.data.images.remove(image)
     half = sky.shape[0] // 2
-    sky[:half] = sky[half][None] * 0.25  # 지평선 아래는 어두운 지평선 색으로 채운다(셰이더는 검게 둔다).
+    sky[:half] = sky[half][None] * 0.8  # 지평선 아래는 지평선 색으로 채운다(셰이더는 검게 둔다).
     save_webp('sky.webp', sky, 90)
     for ob in hidden:
         ob.hide_render = False
@@ -1200,6 +2080,7 @@ export_textures()
 export_glb()  # 재질에 그림을 잇기 전에 내보내 GLB 에 이름만 남긴다.
 triangles = sum(len(p.vertices) - 2 for ob in OBJECTS.values() for p in ob.data.polygons)
 print(f'OK slice.glb — 메시 {len(OBJECTS)}개, 삼각형 {triangles:,}개')
+print('OK 대표 식물 —', ', '.join(f'{name} {n}' for name, n in COUNT.items()))
 if PREVIEW or not NO_BAKE:
     setup_materials()
     setup_lights()

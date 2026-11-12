@@ -90,7 +90,7 @@ describe('paintOf', () => {
   it('모르는 색 이름은 색을 곱하지 않는다', () => {
     expect(paintOf('plaster@nope')).toEqual({ base: 'plaster', tint: null });
   });
-  it('벽 색은 butter·rose·sky·cream 네 가지', () => {
-    expect(Object.keys(ART_TINTS).sort()).toEqual(['butter', 'cream', 'rose', 'sky']);
+  it('벽 색은 아이보리·모래·테라코타를 가운데에 둔 여섯 가지', () => {
+    expect(Object.keys(ART_TINTS).sort()).toEqual(['cream', 'ivory', 'ochre', 'rose', 'sand', 'terracotta']);
   });
 });

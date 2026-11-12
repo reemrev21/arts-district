@@ -43,7 +43,12 @@ export interface ArtStreetLayout {
   strings?: { xn: number; xs: number; height: number }[];
   /** 보도의 카페 테이블(가운데 자리). 의자는 x 로 양옆에 놓인다 */
   tables?: { x: number; z: number }[];
-  planters?: { x: number; z: number }[];
+  /** 화분. kind 가 pot 이면 작은 토분, 없으면 돌 화분 */
+  planters?: { x: number; z: number; kind?: string; plant?: string }[];
+  /** 길에 세운 화가의 이젤. faces 는 화면이 보는 쪽(-1 = 북, 1 = 남) */
+  easels?: { x: number; z: number; faces: number }[];
+  /** 전시를 알리는 세움 안내판(글자 없음) */
+  boards?: { x: number; z: number }[];
 }
 export interface ArtStreetPlan {
   layout: ArtStreetLayout;
@@ -58,6 +63,8 @@ const LAMP_SIZE = 0.4;
 /** 테이블과 양옆 의자를 한 상자로 막는다: x 로 ±0.85, z 로 ±0.4 */
 const TABLE_REACH = { x: 0.85, z: 0.4, height: 0.9 };
 const PLANTER_SIZE = 0.6;
+/** 이젤과 세움 안내판 */
+const STAND_SIZE = 0.8;
 
 /** 건물 앞면의 z */
 export const frontZ = (layout: ArtStreetLayout, building: Building): number =>
@@ -84,7 +91,11 @@ export function buildArtStreetPlan(layout: ArtStreetLayout = raw as ArtStreetLay
     const h = PLANTER_SIZE / 2;
     colliders.push(box(p.x - h, 0, p.z - h, p.x + h, 1, p.z + h));
   }
-  // 토막의 양 끝: 시험 제작이라 길이 이어지지 않는다.
+  for (const one of [...(layout.easels ?? []), ...(layout.boards ?? [])]) {
+    const h = STAND_SIZE / 2;
+    colliders.push(box(one.x - h, 0, one.z - h, one.x + h, 1.8, one.z + h));
+  }
+  // 토막의 양 끝: 시험 제작이라 걸을 수 있는 곳은 여기까지다(그 너머의 난간과 광장은 배경이다).
   colliders.push(box(ground.x0 - 12, 0, -reach, ground.x0 + END_MARGIN, 30, reach), box(ground.x1 - END_MARGIN, 0, -reach, ground.x1 + 12, 30, reach));
   return {
     layout,

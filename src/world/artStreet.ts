@@ -10,13 +10,11 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PMREMGenerator,
-  PlaneGeometry,
   RepeatWrapping,
   SRGBColorSpace,
   SphereGeometry,
   TextureLoader,
   Vector2,
-  Vector4,
   type Material,
   type Texture,
   type WebGLRenderer,
@@ -24,9 +22,8 @@ import {
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { artStreetUrl, filesFor, paintOf, readLoadList, type ArtMap, type ArtStreetFileSet } from './artStreetFiles';
-import { buildArtStreetPlan, frontZ, type ArtStreetLayout } from './artStreetPlan';
+import { withLeafBack } from './artStreetLeaf';
 import type { Quality } from './lighting';
 
 export interface ArtStreetView {
@@ -40,15 +37,22 @@ export interface ArtStreetView {
 
 /** 그림 없이 값만으로 만드는 재질 */
 const PLAIN: Record<string, { color: number; roughness: number; metalness: number; reflect: number }> = {
-  // 금속이라도 구운 빛(확산광)을 조금 받게 금속 값을 1 보다 낮춘다. 1 이면 반사만 남아 밤에는 검은 덩어리가 된다.
+  // 금속이라도 구운 빛(확산광)을 조금 받게 금속 값을 1 보다 낮춘다. 1 이면 반사만 남아 그늘에서는 검은 덩어리가 된다.
   iron: { color: 0x15151a, roughness: 0.5, metalness: 0.6, reflect: 0.6 },
   frame_gilt: { color: 0xd49a38, roughness: 0.35, metalness: 0.85, reflect: 1.0 },
   canvas_blank: { color: 0xd1cfc4, roughness: 0.9, metalness: 0, reflect: 0 },
   // 차양의 천, 잎과 꽃, 카페 테이블의 대리석 (scripts/blender/artstreet_slice.py 의 색과 맞춘다)
   awning_red: { color: 0xb3352f, roughness: 0.85, metalness: 0, reflect: 0 },
   awning_cream: { color: 0xe3d9bd, roughness: 0.85, metalness: 0, reflect: 0 },
-  awning_blue: { color: 0x3a66a0, roughness: 0.85, metalness: 0, reflect: 0 },
+  awning_ochre: { color: 0xc98a2b, roughness: 0.85, metalness: 0, reflect: 0 },
+  awning_burgundy: { color: 0x6e2233, roughness: 0.85, metalness: 0, reflect: 0 },
   leaf: { color: 0x47803a, roughness: 0.8, metalness: 0, reflect: 0 },
+  leaf_dark: { color: 0x2c5a2a, roughness: 0.85, metalness: 0, reflect: 0 },
+  leaf_light: { color: 0x7fa446, roughness: 0.75, metalness: 0, reflect: 0 },
+  leaf_olive: { color: 0x5a6b3c, roughness: 0.85, metalness: 0, reflect: 0 },
+  leaf_sage: { color: 0x9aa68a, roughness: 0.9, metalness: 0, reflect: 0 },
+  bark: { color: 0x6e665a, roughness: 0.95, metalness: 0, reflect: 0 },
+  terracotta_old: { color: 0x9a7560, roughness: 0.95, metalness: 0, reflect: 0 },
   flower_red: { color: 0xe23a4a, roughness: 0.7, metalness: 0, reflect: 0 },
   flower_yellow: { color: 0xf2cc4a, roughness: 0.7, metalness: 0, reflect: 0 },
   marble: { color: 0xe6e3dc, roughness: 0.3, metalness: 0, reflect: 0.5 },
@@ -60,39 +64,30 @@ const PLAIN: Record<string, { color: number; roughness: number; metalness: numbe
   paint_cream: { color: 0xe9e2d0, roughness: 0.55, metalness: 0, reflect: 0.25 },
   paint_burgundy: { color: 0x451a23, roughness: 0.55, metalness: 0, reflect: 0.25 },
   paint_grey: { color: 0x7388a0, roughness: 0.55, metalness: 0, reflect: 0.25 },
+  paint_sage: { color: 0x8a9a7b, roughness: 0.55, metalness: 0, reflect: 0.25 },
+  // 흙으로 구운 화분, 광장 조형물의 청동
+  terracotta: { color: 0xb5653f, roughness: 0.85, metalness: 0, reflect: 0 },
+  bronze: { color: 0x6b5a3c, roughness: 0.4, metalness: 0.6, reflect: 0.6 },
+  // 액자·이젤·안내판의 습작에 쓰는 색 면. 그림 파일이 아니라 색 값이다.
+  art_sky: { color: 0x7fa8c9, roughness: 0.8, metalness: 0, reflect: 0 },
+  art_ochre: { color: 0xd9a441, roughness: 0.8, metalness: 0, reflect: 0 },
+  art_rose: { color: 0xc9736b, roughness: 0.8, metalness: 0, reflect: 0 },
+  art_teal: { color: 0x2f6f6a, roughness: 0.8, metalness: 0, reflect: 0 },
+  art_ink: { color: 0x2b2f4a, roughness: 0.8, metalness: 0, reflect: 0 },
+  art_cream: { color: 0xf1e6cf, roughness: 0.8, metalness: 0, reflect: 0 },
 };
-/** 그림을 쓰는 재질의 거칠기 배율과 반사 세기. cobble 은 젖은 돌바닥이라 매끈하고 잘 비친다. */
-const SURFACE: Record<string, { roughness: number; reflect: number }> = {
-  cobble: { roughness: 0.42, reflect: 1.0 },
-  paving: { roughness: 0.6, reflect: 0.6 },
+/** 그림을 쓰는 재질의 거칠기 배율과 반사 세기. 돌바닥은 마른 돌이라 거칠고, 하늘빛이 아주 옅게만 비친다. */
+const SURFACE: Record<string, { roughness: number; reflect: number; lift?: number }> = {
+  cobble: { roughness: 0.95, reflect: 0.12 },
+  paving: { roughness: 0.95, reflect: 0.1 },
   plaster: { roughness: 1, reflect: 0 },
-  stone: { roughness: 1, reflect: 0 },
+  // 돌 그림이 어두워 거리 전체가 짙은 갈색으로 보이므로 밝고 따뜻하게 올린다.
+  stone: { roughness: 1, reflect: 0, lift: 1.55 },
   wood: { roughness: 0.8, reflect: 0.25 },
   roof: { roughness: 0.9, reflect: 0.2 },
 };
-/** 물이 고이는 높이(m). 차도의 가장 낮은 곳(웅덩이와 보도 턱 밑)이 이 아래다. */
-const PUDDLE_LEVEL = 0.01;
 /** 빛을 내는 면의 밝기: 1 을 넘겨 빛무리가 걸리게 한다 (2700K 쯤의 색). */
-const GLOW = new Color(1.0, 0.72, 0.42).multiplyScalar(1.3);
-/** 젖은 바닥에 번지는 등불의 세기(거리 제곱으로 나눈다). 가로등, 쇼윈도, 줄조명 순. */
-const LAMP_SHINE = 26;
-const SHOP_SHINE = 10;
-const STRING_SHINE = 7;
-const SHINE_COLOR = new Color(1.0, 0.72, 0.42);
-
-/** 젖은 바닥에 비칠 등의 자리(x, y, z)와 세기(w). 구운 빛에는 번들거림이 없어 등의 자리로 따로 계산한다. */
-function shineLights(layout: ArtStreetLayout): Vector4[] {
-  const lights = layout.lamps.map((lamp) => new Vector4(lamp.x, lamp.height - 0.35, lamp.z, LAMP_SHINE));
-  const shop = layout.buildings.find((one) => one.id === layout.window.building);
-  if (shop) {
-    const inward = shop.side === 'n' ? -1 : 1;
-    lights.push(new Vector4((layout.window.x0 + layout.window.x1) / 2, layout.window.top - 0.2, frontZ(layout, shop) + inward * 0.3, SHOP_SHINE));
-  }
-  // 줄조명은 줄마다 가운데 한 점으로 친다(늘어진 만큼 낮다).
-  for (const one of layout.strings ?? []) lights.push(new Vector4((one.xn + one.xs) / 2, one.height - 0.6, 0, STRING_SHINE));
-  return lights;
-}
-
+const GLOW = new Color(1.0, 0.78, 0.5).multiplyScalar(1.15);
 interface TextureSet {
   light: Texture;
   maps: Record<string, Partial<Record<ArtMap, Texture>>>;
@@ -148,88 +143,11 @@ async function loadSet(files: ArtStreetFileSet, anisotropy: number): Promise<Tex
   return set;
 }
 
-/** 젖은 바닥의 번들거림을 품질에 따라 켜고 끄는 손잡이 */
-interface Shine {
-  lights: { value: Vector4[] };
-  color: { value: Color };
-}
-
-/**
- * 젖은 돌바닥: 낮은 곳(물 고인 자리)은 거울처럼 매끈하고 어둡게, 돌의 요철도 물에 덮여 평평하게.
- * 그리고 등불이 젖은 면에 길게 번지는 빛(정반사)을 등의 자리로 계산해 더한다.
- */
-function wetGround(material: MeshStandardMaterial, shine: Shine): void {
-  const count = shine.lights.value.length;
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.artLights = shine.lights;
-    shader.uniforms.artShine = shine.color;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vArtHeight;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArtHeight = position.y;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vArtHeight;\nuniform vec4 artLights[${count}];\nuniform vec3 artShine;`)
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>\nfloat artWet = 1.0 - smoothstep(${(PUDDLE_LEVEL - 0.012).toFixed(4)}, ${PUDDLE_LEVEL.toFixed(4)}, vArtHeight);\ndiffuseColor.rgb *= mix(1.0, 0.5, artWet);`,
-      )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.04, artWet);')
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nvec3 artFlatNormal = normal;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, artFlatNormal, artWet * 0.92));')
-      .replace(
-        '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>
-        for (int i = 0; i < ${count}; i++) {
-          vec3 artTo = (viewMatrix * vec4(artLights[i].xyz, 1.0)).xyz - geometryPosition;
-          float artFar = max(dot(artTo, artTo), 0.25);
-          vec3 artDir = artTo * inversesqrt(artFar);
-          reflectedLight.directSpecular += artShine * (artLights[i].w * saturate(dot(geometryNormal, artDir)) / artFar) * BRDF_GGX(artDir, geometryViewDir, geometryNormal, material);
-        }`,
-      );
-  };
-  material.customProgramCacheKey = () => `art-street-wet-${count}`;
-}
-
-/** 견주어 보기용(?wet=planar): 차도 위에 얇게 덮는 평면 반사. 눈높이가 낮을수록(비스듬히 볼수록) 진하게 비친다. */
-const MIRROR_SHADER = {
-  name: 'ArtStreetMirror',
-  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, tNormal: { value: null }, strength: { value: 0.75 } },
-  vertexShader: /* glsl */ `
-    uniform mat4 textureMatrix;
-    varying vec4 vUv;
-    varying vec3 vArtWorld;
-    void main() {
-      vUv = textureMatrix * vec4(position, 1.0);
-      vArtWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }`,
-  fragmentShader: /* glsl */ `
-    #include <common>
-    uniform sampler2D tDiffuse;
-    uniform sampler2D tNormal;
-    uniform float strength;
-    varying vec4 vUv;
-    varying vec3 vArtWorld;
-    void main() {
-      // 돌의 요철만큼 비친 상을 흩는다.
-      vec2 bump = texture2D(tNormal, vArtWorld.xz * 0.5).xy * 2.0 - 1.0;
-      vec4 at = vUv;
-      at.xy += bump * 0.025 * at.w;
-      vec3 seen = normalize(cameraPosition - vArtWorld);
-      float fresnel = 0.04 + 0.96 * pow(1.0 - saturate(seen.y), 5.0);
-      gl_FragColor = vec4(texture2DProj(tDiffuse, at).rgb, min(1.0, fresnel * strength));
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`,
-};
-
 export async function loadArtStreet(renderer: WebGLRenderer, quality: Quality): Promise<ArtStreetView> {
   const list = await readLoadList();
   const maxTextureSize = renderer.capabilities.maxTextureSize;
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const files = filesFor(list, quality, maxTextureSize);
-  const layout = buildArtStreetPlan().layout;
-  // 젖은 바닥을 두 방식으로 견주는 동안만 쓰는 주소: ?wet=planar
-  const planar = new URLSearchParams(location.search).get('wet') === 'planar';
 
   const draco = new DRACOLoader().setDecoderPath('/draco/');
   const owned: { dispose(): void }[] = [draco];
@@ -266,16 +184,24 @@ export async function loadArtStreet(renderer: WebGLRenderer, quality: Quality): 
 
   // 재질: GLB 에는 이름만 있다.
   const lit = new Map<string, MeshStandardMaterial>();
-  const shine: Shine = { lights: { value: shineLights(layout) }, color: { value: SHINE_COLOR.clone() } };
   const others: Material[] = [];
   const standard = (name: string): MeshStandardMaterial => {
     const found = lit.get(name);
     if (found) return found;
     const plain = PLAIN[name];
     const material = new MeshStandardMaterial({ name, color: plain?.color ?? paintOf(name).tint ?? 0xffffff, roughness: plain?.roughness ?? 1, metalness: plain?.metalness ?? 0 });
+    const lift = SURFACE[paintOf(name).base]?.lift;
+    if (lift) material.color.setRGB(lift, lift * 0.96, lift * 0.88);
+    // 잎과 꽃잎은 한 장짜리 면이라 뒤에서도 보여야 한다.
+    if (/^(leaf|flower_)/.test(name)) material.side = DoubleSide;
+    if (name.startsWith('leaf')) {
+      material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = withLeafBack(shader.fragmentShader);
+      };
+      material.customProgramCacheKey = () => 'leaf-back';
+    }
     material.envMap = environment;
     material.lightMapIntensity = list.lightRange;
-    if (name === 'cobble' || name === 'paving') wetGround(material, shine);
     lit.set(name, material);
     return material;
   };
@@ -312,22 +238,6 @@ export async function loadArtStreet(renderer: WebGLRenderer, quality: Quality): 
   group.add(dome);
   owned.push(dome.geometry, dome.material);
 
-  // 평면 반사(견주어 보기용): 차도만 덮는다.
-  let mirror: Reflector | null = null;
-  if (planar) {
-    const { x0, x1, half, kerb } = layout.ground;
-    mirror = new Reflector(new PlaneGeometry(x1 - x0, (half - kerb) * 2), { textureWidth: 1024, textureHeight: 1024, clipBias: 0.003, shader: MIRROR_SHADER });
-    mirror.name = 'art-street-mirror';
-    mirror.rotation.x = -Math.PI / 2;
-    mirror.position.set((x0 + x1) / 2, 0.03, 0);
-    const mirrorMaterial = mirror.material as Material;
-    mirrorMaterial.transparent = true;
-    mirrorMaterial.depthWrite = false;
-    mirror.renderOrder = 1;
-    group.add(mirror);
-    owned.push(mirror.geometry, mirror);
-  }
-
   /** 받은 그림을 재질에 건다. */
   const apply = (set: TextureSet, tier: Quality): void => {
     for (const [name, material] of lit) {
@@ -344,18 +254,11 @@ export async function loadArtStreet(renderer: WebGLRenderer, quality: Quality): 
         // 거칠기 그림이 없으면(낮음) 값만으로 비슷하게 맞춘다.
         material.roughness = maps.orm ? surface.roughness : Math.min(1, surface.roughness * 0.9);
         // 낮음에서는 바닥의 반사를 끈다.
-        material.envMapIntensity = tier === 'low' ? 0 : mirror && name === 'cobble' ? 0.35 : surface.reflect;
+        material.envMapIntensity = tier === 'low' ? 0 : surface.reflect;
       } else {
         material.envMapIntensity = tier === 'low' ? 0 : (PLAIN[name]?.reflect ?? 0);
       }
       material.needsUpdate = true;
-    }
-    // 낮음에서는 번들거림과 평면 반사를 끈다.
-    shine.color.value.copy(SHINE_COLOR).multiplyScalar(tier === 'low' ? 0 : 1);
-    if (mirror) {
-      const bump = set.maps.cobble?.n ?? null;
-      mirror.visible = tier !== 'low' && bump !== null;
-      (mirror.material as unknown as { uniforms: Record<string, { value: unknown }> }).uniforms.tNormal.value = bump;
     }
   };
   apply(current, quality);
