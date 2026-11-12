@@ -233,6 +233,7 @@ export function createDocentUi(handlers: {
       root.classList.toggle('is-inspect', !!mode.inspect);
       root.classList.toggle('is-solo', !!mode.solo);
       root.classList.toggle('is-other', !!mode.other);
+      chip.classList.toggle('is-waiting', waiting);
       if (!shown || !state) return;
 
       resume.hidden = waiting;

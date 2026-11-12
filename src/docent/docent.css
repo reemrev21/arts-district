@@ -77,6 +77,12 @@ body:has(.docent-bar:not([hidden])) .hud-hint { display: none; }
 .docent-resume:hover, .docent-resume:focus-visible { color: var(--ink); background: var(--paper-strong); }
 .docent-chip-end { padding: 0 1.1rem; color: var(--paper-dim); }
 .docent-chip-end:hover, .docent-chip-end:focus-visible { color: var(--paper-strong); }
+/* 살펴보기가 닫히기를 기다리는 띠: 문구를 윗줄 가운데에, 버튼을 아랫줄에 나란히 같은 너비로 둔다 */
+.docent-chip.is-waiting { flex-wrap: wrap; padding: 0; }
+.docent-chip.is-waiting .docent-chip-text { flex: 1 0 100%; margin: 0; padding: 0.8rem 1.6rem 0.75rem; text-align: center; }
+.docent-chip.is-waiting .docent-resume, .docent-chip.is-waiting .docent-chip-end {
+  flex: 1 1 0; align-self: auto; min-height: 40px; padding: 0 1.2rem; white-space: nowrap; border-top: 1px solid var(--line);
+}
 
 /* 살펴보기 중: 살펴보기 화면(z-index 25) 위, 모델이 보이는 영역의 위쪽 가운데에 작게 둔다 */
 .docent.is-inspect { z-index: 26; --inspect-side: min(580px, 46vw); }
