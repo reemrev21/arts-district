@@ -1,0 +1,39 @@
+{
+  "lightRange": 4,
+  "common": [
+    "slice.glb",
+    "probe.hdr",
+    "sky.webp"
+  ],
+  "low": {
+    "light": "light_1k.webp",
+    "maps": [
+      "c"
+    ]
+  },
+  "medium": {
+    "light": "light_2k.webp",
+    "maps": [
+      "c",
+      "n",
+      "orm"
+    ]
+  },
+  "high": {
+    "light": "light_4k.webp",
+    "maps": [
+      "c",
+      "n",
+      "orm"
+    ]
+  },
+  "materials": [
+    "cobble",
+    "paving",
+    "plaster",
+    "stone",
+    "wood",
+    "roof"
+  ],
+  "sceneBytes": 591752
+}

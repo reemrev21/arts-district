@@ -1,0 +1,39 @@
+{
+  "ground": { "x0": 0, "x1": 30, "half": 3.5, "kerb": 0.9 },
+  "buildings": [
+    { "id": "n1", "side": "n", "x0": 0,    "x1": 13.5, "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.3, "roof": "mansard" },
+    { "id": "n2", "side": "n", "x0": 13.5, "x1": 30,   "setback": 0.6, "depth": 9, "floors": 3, "floorHeight": 3.5, "roof": "gable" },
+    { "id": "s1", "side": "s", "x0": 0,    "x1": 16,   "setback": 0.4, "depth": 9, "floors": 3, "floorHeight": 3.4, "roof": "gable" },
+    { "id": "s2", "side": "s", "x0": 16,   "x1": 30,   "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.2, "roof": "mansard" }
+  ],
+  "lamps": [
+    { "id": "lamp-a", "x": 8,  "z": -2.9, "height": 4.2 },
+    { "id": "lamp-b", "x": 22, "z": 2.9,  "height": 4.2 }
+  ],
+  "window": {
+    "building": "n2", "x0": 17.4, "x1": 20.6, "sill": 0.6, "top": 3.0,
+    "frame": { "width": 1.2, "height": 0.9, "centerY": 1.6, "inset": 0.5 }
+  },
+  "strings": [
+    { "xn": 3,  "xs": 7,  "height": 5.4 },
+    { "xn": 11, "xs": 7,  "height": 5.6 },
+    { "xn": 11, "xs": 15, "height": 5.4 },
+    { "xn": 19, "xs": 15, "height": 5.6 },
+    { "xn": 19, "xs": 23, "height": 5.4 },
+    { "xn": 27, "xs": 23, "height": 5.6 }
+  ],
+  "tables": [
+    { "x": 4.6,  "z": 3.35 },
+    { "x": 11.6, "z": 3.35 },
+    { "x": 25.8, "z": -3.55 },
+    { "x": 28.0, "z": -3.55 }
+  ],
+  "planters": [
+    { "x": 13.82, "z": -3.8 },
+    { "x": 15.68, "z": 3.7 }
+  ],
+  "climbers": [
+    { "building": "n2", "x": 13.85, "direction": 1 },
+    { "building": "s1", "x": 15.7,  "direction": -1 }
+  ]
+}

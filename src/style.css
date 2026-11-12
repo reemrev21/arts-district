@@ -679,3 +679,10 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .menu, .chart-here-ring, .start-plinth, .start-title-word > span, .hud-minimap.is-nudged { animation: none; }
   .minimap-nudge { transition: none; }
 }
+
+/* 예술의 거리 시험 토막(?artstreet=1): 박물관 지구용 이동·안내는 쓰지 않는다. */
+body.is-artstreet .hud-nav,
+body.is-artstreet .hud-street,
+body.is-artstreet .hud-guide,
+body.is-artstreet .hud-docent,
+body.is-artstreet .hud-place { display: none; }

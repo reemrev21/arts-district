@@ -1,0 +1,100 @@
+{
+  "sources": [
+    {
+      "id": "cobblestone_floor_08",
+      "name": "Cobblestone Floor 08",
+      "pageUrl": "https://polyhaven.com/a/cobblestone_floor_08",
+      "license": "CC0",
+      "licenseEvidenceUrl": "https://polyhaven.com/license",
+      "verifiedAt": "2026-11-12",
+      "usedIn": [
+        "cobble"
+      ],
+      "files": [
+        "cobblestone_floor_08/diffuse.jpg",
+        "cobblestone_floor_08/normal.jpg",
+        "cobblestone_floor_08/arm.jpg"
+      ]
+    },
+    {
+      "id": "stone_tiles_02",
+      "name": "Stone Tiles 02",
+      "pageUrl": "https://polyhaven.com/a/stone_tiles_02",
+      "license": "CC0",
+      "licenseEvidenceUrl": "https://polyhaven.com/license",
+      "verifiedAt": "2026-11-12",
+      "usedIn": [
+        "paving"
+      ],
+      "files": [
+        "stone_tiles_02/diffuse.jpg",
+        "stone_tiles_02/normal.jpg",
+        "stone_tiles_02/arm.jpg"
+      ]
+    },
+    {
+      "id": "painted_plaster_wall",
+      "name": "Painted Plaster Wall",
+      "pageUrl": "https://polyhaven.com/a/painted_plaster_wall",
+      "license": "CC0",
+      "licenseEvidenceUrl": "https://polyhaven.com/license",
+      "verifiedAt": "2026-11-12",
+      "usedIn": [
+        "plaster"
+      ],
+      "files": [
+        "painted_plaster_wall/diffuse.jpg",
+        "painted_plaster_wall/normal.jpg",
+        "painted_plaster_wall/arm.jpg"
+      ]
+    },
+    {
+      "id": "large_sandstone_blocks",
+      "name": "Large Sandstone Blocks",
+      "pageUrl": "https://polyhaven.com/a/large_sandstone_blocks",
+      "license": "CC0",
+      "licenseEvidenceUrl": "https://polyhaven.com/license",
+      "verifiedAt": "2026-11-12",
+      "usedIn": [
+        "stone"
+      ],
+      "files": [
+        "large_sandstone_blocks/diffuse.jpg",
+        "large_sandstone_blocks/normal.jpg",
+        "large_sandstone_blocks/arm.jpg"
+      ]
+    },
+    {
+      "id": "black_painted_planks",
+      "name": "Black Painted Planks",
+      "pageUrl": "https://polyhaven.com/a/black_painted_planks",
+      "license": "CC0",
+      "licenseEvidenceUrl": "https://polyhaven.com/license",
+      "verifiedAt": "2026-11-12",
+      "usedIn": [
+        "wood"
+      ],
+      "files": [
+        "black_painted_planks/diffuse.jpg",
+        "black_painted_planks/normal.jpg",
+        "black_painted_planks/arm.jpg"
+      ]
+    },
+    {
+      "id": "grey_roof_tiles_02",
+      "name": "Grey Roof Tiles 02",
+      "pageUrl": "https://polyhaven.com/a/grey_roof_tiles_02",
+      "license": "CC0",
+      "licenseEvidenceUrl": "https://polyhaven.com/license",
+      "verifiedAt": "2026-11-12",
+      "usedIn": [
+        "roof"
+      ],
+      "files": [
+        "grey_roof_tiles_02/diffuse.jpg",
+        "grey_roof_tiles_02/normal.jpg",
+        "grey_roof_tiles_02/arm.jpg"
+      ]
+    }
+  ]
+}

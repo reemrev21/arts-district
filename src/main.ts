@@ -29,6 +29,8 @@ import { createMinimap } from './ui/minimap';
 import { DEFAULT_VOLUME, loadSettings, loadSound, saveSettings, saveSound, type Settings } from './ui/settings';
 import { createStart } from './ui/start';
 import { PALETTES, applyPageTheme, loadTheme, saveTheme, type Theme } from './ui/theme';
+import type { ArtStreetView } from './world/artStreet';
+import type { ArtStreetPlan } from './world/artStreetPlan';
 import { buildDistrict, districtEnvironment } from './world/district';
 import { BOUNDS, PLAZA, POOL, ROAD, SITES, arrival, buildDistrictPlan, doorOf } from './world/districtPlan';
 import { buildInterior, interiorEnvironment, type InteriorView } from './world/interior';
@@ -121,6 +123,8 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 상단 소리 버튼: 끄면 음량 설정은 그대로 두고 소리만 멈춘다 */
   let soundOn = loadSound();
   let inside: Inside | null = null;
+  /** 예술의 거리 시험 토막 (?artstreet=1 로만 열린다). 있으면 박물관 지구 대신 이곳을 걷는다. */
+  let street: { plan: ArtStreetPlan; view: ArtStreetView; env: Environment } | null = null;
   let entered = false;
   /** 장소를 옮기는 중 (문이 열리고 화면이 덮였다 걷히는 동안) */
   let busy = false;
@@ -161,10 +165,12 @@ function run(renderer: THREE.WebGLRenderer) {
   let beyond: { toOther: THREE.Matrix4; env: Environment; interior: InteriorView } | null = null;
   const exhibitGroup = scene.getObjectByName('exhibits')!;
 
-  const world = (): Walkable => (inside ? inside.plan.walkable : districtPlan.walkable);
-  const worldGroup = (): THREE.Object3D => (inside ? inside.view.group : district.group);
-  const interactables = (): Interactable[] => (inside ? inside.plan.interactables : districtPlan.interactables);
-  const environment = () => (inside ? interiorEnvironment(inside.museum.id, theme) : districtEnvironment(theme));
+  const world = (): Walkable => (street ? street.plan.walkable : inside ? inside.plan.walkable : districtPlan.walkable);
+  const worldGroup = (): THREE.Object3D => (street ? street.view.group : inside ? inside.view.group : district.group);
+  const interactables = (): Interactable[] =>
+    street ? street.plan.interactables : inside ? inside.plan.interactables : districtPlan.interactables;
+  // 예술의 거리의 빛은 구워 둔 저녁 하나뿐이라 화면 모드와 관계없다.
+  const environment = () => (street ? street.env : inside ? interiorEnvironment(inside.museum.id, theme) : districtEnvironment(theme));
 
   // ── 한 프레임씩 진행하는 움직임 (문 열림, 걸어 들어가기) ─────────────────────
   const tweens: { time: number; duration: number; step: (k: number) => void; done: () => void }[] = [];
@@ -193,7 +199,7 @@ function run(renderer: THREE.WebGLRenderer) {
 
   const showPlace = () => {
     // 같은 자리에서 거리에서는 지구 지도를, 박물관 안에서는 지금 층의 평면도를 보여 준다.
-    minimap.setVisible(!inside);
+    minimap.setVisible(!inside && !street);
     floorMap.setPlan(inside?.plan ?? null);
     if (inside) floorMap.update(controls.position.x, controls.position.z, controls.yaw, floor, room?.id ?? null);
     hud.setPlace(inside?.museum ?? null, floor);
@@ -239,6 +245,7 @@ function run(renderer: THREE.WebGLRenderer) {
       lighting.setQuality(next.quality);
       setAssetQuality(next.quality);
       district.setQuality(next.quality);
+      street?.view.setQuality(next.quality).catch((error) => console.warn('예술의 거리의 품질을 바꾸지 못했습니다:', error));
       resize();
     }
   };
@@ -471,6 +478,12 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 빛과 공기만 바꾼다 (문 너머를 따로 그릴 때도 쓴다) */
   const setLight = (env: Environment) => {
     lighting.setEnvironment(env);
+    if (street) {
+      // 거리의 재질은 제 반사 그림을 따로 들고 있다. 장면의 환경도 같은 것으로 맞춘다.
+      scene.environment = street.view.environment;
+      scene.environmentIntensity = 1;
+      return;
+    }
     scene.environment = pickEnvironment(sky, roomEnv, theme, env.indoor);
     // 하늘 환경은 방 환경보다 밝아 세기를 따로 둔다.
     scene.environmentIntensity = env.indoor ? 0.22 : sky ? (theme === 'dark' ? 0.55 : 0.5) : theme === 'dark' ? 0.14 : 0.4;
@@ -479,7 +492,7 @@ function run(renderer: THREE.WebGLRenderer) {
     const env = environment();
     setLight(env);
     exhibits.setTheme(theme, env.spot, env.spotLevel, env.poolLevel);
-    hud.setTone(theme === 'dark' || inside?.museum.id === 'cosmos');
+    hud.setTone(theme === 'dark' || Boolean(street) || inside?.museum.id === 'cosmos');
     lighting.follow(controls.position);
   };
   function applyTheme(next: Theme) {
@@ -657,7 +670,7 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 박물관에 들어간다. walk 면 문이 열리고, 문 너머로 보이는 로비로 그대로 걸어 들어간다. */
   async function enterMuseum(id: MuseumId, walk: boolean) {
     const museum = museumById(id);
-    if (!museum || busy || inside?.museum.id === id) return;
+    if (!museum || busy || street || inside?.museum.id === id) return;
     docent.left();
     if (walk && !inside) {
       busy = true;
@@ -754,14 +767,14 @@ function run(renderer: THREE.WebGLRenderer) {
 
   /** 지도에서 고른 박물관 앞으로 간다 */
   async function travel(id: MuseumId) {
-    if (busy) return;
+    if (busy || street) return;
     docent.left();
     await transit(() => showStreet(id, true));
   }
 
   /** 미니맵에서 고른 거리의 한 자리로 간다. 설 수 없는 자리면 가지 않는다. */
   async function travelTo(x: number, z: number) {
-    if (busy || inside || !entered || !controls.enabled) return;
+    if (busy || inside || street || !entered || !controls.enabled) return;
     const spot = standAt(districtPlan.walkable, x, z);
     if (!spot) return;
     const yaw = controls.yaw;
@@ -1015,7 +1028,46 @@ function run(renderer: THREE.WebGLRenderer) {
   const openInfo = pendingOpen ? catalog.find((one) => one.id === pendingOpen) : undefined;
   const debugMuseum = museumById(params.get('museum') ?? '') ?? (openInfo ? museumOf(openInfo.floor) : undefined);
   const shot = params.get('shot');
-  if (debugMuseum || shot) {
+  const placeShot = () => {
+    if (!shot) return;
+    const [x = 0, y = 0, z = 0, yaw = 0, pitch = 0] = shot.split(',').map(Number);
+    controls.place(x, y, z, yaw, pitch);
+  };
+  /** 예술의 거리 시험 토막을 연다. 열지 못하면 false (그러면 평소처럼 박물관 지구로 시작한다). */
+  const openArtStreet = async (): Promise<boolean> => {
+    try {
+      // 박물관 지구만 다니는 사람은 이 모듈과 파일을 받지 않는다.
+      const [planModule, viewModule, filesModule] = await Promise.all([
+        import('./world/artStreetPlan'),
+        import('./world/artStreet'),
+        import('./world/artStreetFiles'),
+      ]);
+      const plan = planModule.buildArtStreetPlan();
+      const view = await viewModule.loadArtStreet(renderer, settings.quality);
+      street = { plan, view, env: filesModule.ART_STREET_ENV };
+    } catch (error) {
+      console.warn('예술의 거리를 열 수 없습니다:', error);
+      return false;
+    }
+    scene.add(street.view.group);
+    district.group.visible = false;
+    controls.setWorld(street.plan.walkable);
+    document.body.classList.add('is-artstreet');
+    hud.setDocent('hidden');
+    applyEnvironment();
+    showPlace();
+    entered = true;
+    hud.setVisible(true);
+    controls.enabled = true;
+    controls.place(...street.plan.spawn.position, street.plan.spawn.yaw);
+    placeShot();
+    return true;
+  };
+  if (params.has('artstreet')) {
+    void openArtStreet().then((opened) => {
+      if (!opened) start.show();
+    });
+  } else if (debugMuseum || shot) {
     entered = true;
     hud.setVisible(true);
     controls.enabled = true;
@@ -1035,10 +1087,7 @@ function run(renderer: THREE.WebGLRenderer) {
       showPlace();
       docent.entered({ invite: false });
     }
-    if (shot) {
-      const [x = 0, y = 0, z = 0, yaw = 0, pitch = 0] = shot.split(',').map(Number);
-      controls.place(x, y, z, yaw, pitch);
-    }
+    placeShot();
   } else {
     start.show();
   }
@@ -1066,6 +1115,8 @@ function run(renderer: THREE.WebGLRenderer) {
           bounds: modelBounds,
         },
         state: () => ({
+          place: street ? 'artstreet' : inside ? 'interior' : 'district',
+          frameMs: frameTimes.length ? frameTimes.reduce((sum, one) => sum + one, 0) / frameTimes.length : 0,
           museum: inside?.museum.id ?? null,
           floor,
           room: room?.id ?? null,
@@ -1087,6 +1138,8 @@ function run(renderer: THREE.WebGLRenderer) {
     });
   }
   const showFps = params.has('fps');
+  /** 최근 120프레임의 프레임 시간(밀리초). 확인용 상태에서 평균을 낸다. */
+  const frameTimes: number[] = [];
 
   // 후처리(블룸·AO)를 거친 그림이 실제로 화면에 찍혔는지 가끔 확인한다.
   // 일부 그래픽 장치에서는 후처리 결과가 통째로 비어(투명하게) 나와 거리가 보이지 않는다. 그러면 후처리 없이 그린다.
@@ -1119,6 +1172,8 @@ function run(renderer: THREE.WebGLRenderer) {
     renderer.info.reset();
     const now = performance.now();
     const dt = Math.min((now - last) / 1000, 0.1);
+    frameTimes.push(now - last);
+    if (frameTimes.length > 120) frameTimes.shift();
     last = now;
     if (showFps) {
       frames++;
@@ -1144,14 +1199,14 @@ function run(renderer: THREE.WebGLRenderer) {
     }
     controls.update(dt);
     lighting.follow(controls.position);
-    if (!inside) minimap.update(controls.position.x, controls.position.z, controls.yaw);
+    if (!inside && !street) minimap.update(controls.position.x, controls.position.z, controls.yaw);
 
     // 발소리
     const moved = Math.hypot(controls.position.x - lastFeet.x, controls.position.z - lastFeet.z);
     lastFeet.copy(controls.position);
     if (!busy && moved < 1) {
       walked += moved;
-      if (!inside) mapNudge.walk(moved);
+      if (!inside && !street) mapNudge.walk(moved);
       if (walked > STRIDE) {
         walked = 0;
         audio.step();

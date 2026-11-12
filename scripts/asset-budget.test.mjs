@@ -1,5 +1,5 @@
 // Blender 로 만든 에셋(public/street)이 한도를 넘지 않는지 본다. 폴더가 없으면(에셋 없이 받은 저장소) 건너뛴다.
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -23,5 +23,40 @@ describe.skipIf(!existsSync(ROOT))('거리 에셋 용량', () => {
   });
   it('텍스처 한 장은 1.5MB 이하', () => {
     for (const file of tex) expect(statSync(file).size, file).toBeLessThanOrEqual(1.5 * MB);
+  });
+});
+
+// 예술의 거리 시험 토막(public/artstreet). 받을 파일은 load.json 이 품질별로 정한다.
+const ART = 'public/artstreet';
+
+describe.skipIf(!existsSync(ART))('예술의 거리 에셋 용량', () => {
+  const files = existsSync(ART) ? walk(ART) : [];
+  const size = (name) => statSync(join(ART, name)).size;
+  const load = () => JSON.parse(readFileSync(join(ART, 'load.json'), 'utf8'));
+  /** 그 품질로 들어설 때 받는 파일 이름. */
+  const arrival = (plan, tier) => [
+    ...plan.common,
+    plan[tier].light,
+    ...plan.materials.flatMap((material) => plan[tier].maps.map((map) => `tex/${material}_${map}.webp`)),
+  ];
+  const TIERS = ['low', 'medium', 'high'];
+
+  it('예술의 거리 에셋 폴더는 40MB 이하', () => {
+    expect(files.reduce((sum, file) => sum + statSync(file).size, 0)).toBeLessThanOrEqual(40 * MB);
+  });
+  it('보통 품질로 들어설 때 받는 양은 20MB 이하', () => {
+    expect(arrival(load(), 'medium').reduce((sum, name) => sum + size(name), 0)).toBeLessThanOrEqual(20 * MB);
+  });
+  it('낮음 품질로 들어설 때 받는 양은 8MB 이하', () => {
+    expect(arrival(load(), 'low').reduce((sum, name) => sum + size(name), 0)).toBeLessThanOrEqual(8 * MB);
+  });
+  it('load.json 이 가리키는 파일이 모두 있다', () => {
+    const plan = load();
+    for (const tier of TIERS) for (const name of arrival(plan, tier)) expect(existsSync(join(ART, name)), `${tier}: ${name}`).toBe(true);
+  });
+  it('폴더의 모든 파일은 load.json 의 어느 품질에선가 쓰인다', () => {
+    const plan = load();
+    const used = new Set(['load.json', ...TIERS.flatMap((tier) => arrival(plan, tier))].map((name) => join(ART, name)));
+    for (const file of files) expect(used.has(file), file).toBe(true);
   });
 });
