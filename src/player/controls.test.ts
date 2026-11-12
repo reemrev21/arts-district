@@ -42,6 +42,16 @@ describe('onUserInput', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it('앉아도 보던 방향이 벤치 방향으로 돌아가지 않는다', () => {
+    const { controls } = make();
+    controls.place(0, 0, 0, 1.2, -0.3);
+    controls.sit({ position: [2, 0, 2], yaw: 0 });
+    controls.update(0.1);
+    expect(controls.sitting).toBe(true);
+    expect(controls.yaw).toBe(1.2);
+    expect(controls.pitch).toBe(-0.3);
+  });
+
   it('enabled 가 false 면 알리지 않는다', () => {
     const { canvas, controls, listener } = make();
     controls.enabled = false;

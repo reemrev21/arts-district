@@ -8,6 +8,7 @@ import { EYE_HEIGHT, stepPlayer, type PlayerState } from './stepPlayer';
 export interface Seat {
   /** 앉는 자리 (발 위치) */
   position: [number, number, number];
+  /** 벤치 앞쪽. 일어설 때 나오는 방향이고, 앉아서 보는 방향은 정하지 않는다. */
   yaw: number;
 }
 
@@ -45,7 +46,7 @@ export interface Controls {
   setWorld(world: Walkable): void;
   /** 위치와 방향을 옮긴다 */
   place(x: number, y: number, z: number, yaw: number, pitch?: number): void;
-  /** 벤치에 앉는다. 움직이면 일어선다. */
+  /** 보던 방향 그대로 벤치에 앉는다. 움직이면 일어선다. */
   sit(seat: Seat): void;
 }
 
@@ -236,8 +237,7 @@ export function createControls(camera: THREE.PerspectiveCamera, dom: HTMLElement
       target = null;
       state.pos = [...next.position];
       state.vel = [0, 0, 0];
-      yaw = next.yaw;
-      pitch = -0.05;
+      // 보던 방향을 그대로 둔다. 벤치에 등받이가 없어 어느 쪽으로든 앉을 수 있다.
     },
     update(dt) {
       const step = Math.min(dt, 0.05);
