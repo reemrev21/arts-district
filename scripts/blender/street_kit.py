@@ -208,7 +208,7 @@ def leaf_sprig(seed, leaf_len, leaf_wid, greens, spacing, twig_gap, shape=0.8, n
         centre = Vector((0, 0.5, 0))
         for k in range(cluster):
             a = (k + rnd.uniform(-0.3, 0.3)) / cluster * math.tau
-            twig(centre, a, rnd.uniform(0.25, 0.31), 0.006, 0)
+            twig(centre, a, rnd.uniform(0.19, 0.31), 0.006, 0)
         # 가운데가 비지 않게 짧은 가지를 더 넣는다.
         for k in range(cluster):
             a = rnd.random() * math.tau
@@ -231,7 +231,7 @@ def render_atlas():
     attr = nodes.new('ShaderNodeAttribute')
     attr.attribute_name = 'Col'
     links.new(attr.outputs['Color'], bsdf.inputs['Base Color'])
-    bsdf.inputs['Roughness'].default_value = 0.65
+    bsdf.inputs['Roughness'].default_value = 0.9
 
     cam_data = bpy.data.cameras.new('cam')
     cam_data.type = 'ORTHO'
@@ -241,14 +241,14 @@ def render_atlas():
     scene.collection.objects.link(cam)
     scene.camera = cam
     sun_data = bpy.data.lights.new('sun', 'SUN')
-    sun_data.energy = 2.6
-    sun_data.angle = math.radians(30)
+    sun_data.energy = 3.4
+    sun_data.angle = math.radians(8)
     sun = bpy.data.objects.new('sun', sun_data)
     sun.rotation_euler = (math.radians(24), math.radians(-18), 0)
     scene.collection.objects.link(sun)
     world = bpy.data.worlds.new('w')
     world.use_nodes = True
-    world.node_tree.nodes['Background'].inputs['Strength'].default_value = 1.0
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.5
     world.node_tree.nodes['Background'].inputs['Color'].default_value = (1, 1, 1, 1)
     scene.world = world
 
@@ -269,13 +269,13 @@ def render_atlas():
 
     cells = [
         # 느티나무: 작고 갸름한 잎
-        dict(seed=1, leaf_len=0.085, leaf_wid=0.021, greens=(srgb(58, 98, 34), srgb(96, 138, 52), srgb(150, 160, 60)), spacing=0.034, twig_gap=2, cluster=9),
+        dict(seed=1, leaf_len=0.085, leaf_wid=0.021, greens=(srgb(40, 78, 28), srgb(82, 122, 42), srgb(138, 146, 52)), spacing=0.034, twig_gap=2, cluster=9),
         # 키 큰 나무: 넓고 밝은 잎
-        dict(seed=2, leaf_len=0.08, leaf_wid=0.03, greens=(srgb(78, 118, 40), srgb(124, 156, 58), srgb(176, 172, 70)), spacing=0.04, twig_gap=2, shape=0.55, cluster=8),
+        dict(seed=2, leaf_len=0.08, leaf_wid=0.03, greens=(srgb(58, 98, 32), srgb(106, 140, 48), srgb(164, 160, 60)), spacing=0.04, twig_gap=2, shape=0.55, cluster=8),
         # 침엽수: 바늘잎
-        dict(seed=3, leaf_len=0.05, leaf_wid=0.0035, greens=(srgb(30, 62, 38), srgb(58, 96, 56), srgb(84, 112, 60)), spacing=0.0075, twig_gap=9, needle=True),
+        dict(seed=3, leaf_len=0.05, leaf_wid=0.0035, greens=(srgb(26, 50, 24), srgb(52, 82, 36), srgb(88, 104, 44)), spacing=0.0075, twig_gap=9, needle=True),
         # 회양목: 둥글고 촘촘한 잎
-        dict(seed=4, leaf_len=0.05, leaf_wid=0.022, greens=(srgb(44, 84, 34), srgb(80, 122, 48), srgb(120, 150, 62)), spacing=0.024, twig_gap=2, shape=1.0, cluster=10),
+        dict(seed=4, leaf_len=0.05, leaf_wid=0.022, greens=(srgb(34, 70, 28), srgb(70, 110, 42), srgb(112, 138, 54)), spacing=0.024, twig_gap=2, shape=1.0, cluster=10),
     ]
     atlas = np.zeros((1024, 1024, 4), np.float32)
     for index, cell in enumerate(cells):
@@ -395,7 +395,7 @@ def trunk(mb, rnd, height, radius, top_radius, lean=0.02):
     return pts[-1], d, radii[-1]
 
 
-def broadleaf(name, seed, cell, trunk_h, crown_c, crown_r, spec, cards_per_tip, fill, size, lite=False):
+def broadleaf(name, seed, cell, trunk_h, crown_c, crown_r, spec, cards_per_tip, fill, size, lite=False, lobe_count=10, lobe_r=1.05):
     """lite 는 낮은 품질용: 가는 가지를 빼고 잎 판을 크고 적게 쓴다 (같은 씨앗이라 수형은 같다)."""
     global LITE
     LITE = lite
@@ -429,15 +429,25 @@ def broadleaf(name, seed, cell, trunk_h, crown_c, crown_r, spec, cards_per_tip, 
             out = (d * 0.5 + (p - centre).normalized() * 0.8 + Vector((rnd.gauss(0, 0.35), rnd.gauss(0, 0.35), rnd.gauss(0, 0.35)))).normalized()
             card(mb, rnd, p, out, size * rnd.uniform(0.75, 1.2), cell, flat=0.45)
             used += 1
-    # 수관 겉을 고르게 채워 윤곽이 비지 않게 한다.
-    for _ in range(fill):
-        v = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
-        if v.z < -0.55:
-            v.z = -v.z
-        shell = rnd.uniform(0.5, 0.95) if rnd.random() < 0.8 else rnd.uniform(0.2, 0.5)
-        p = centre + Vector((v.x * radii.x, v.y * radii.y, v.z * radii.z)) * shell
-        out = (Vector((v.x / radii.x, v.y / radii.y, v.z / radii.z)).normalized() + Vector((rnd.gauss(0, 0.3), rnd.gauss(0, 0.3), rnd.gauss(0, 0.3)))).normalized()
-        card(mb, rnd, p, out, size * rnd.uniform(0.8, 1.25), cell, flat=0.6)
+    # 잎 덩이: 가지 끝 가운데 서로 먼 것들을 골라, 그 둘레에 잎 판을 모은다.
+    # 수관이 타원 한 덩어리가 아니라 덩이진 윤곽이 되고, 덩이 사이로 가지와 하늘이 비친다.
+    ends = [p for p, _ in tips if inside(p, 1.05) and p.z > centre.z - radii.z * 0.8]
+    lobes = [max(ends, key=lambda p: p.z)]
+    while len(lobes) < min(lobe_count, len(ends)):
+        lobes.append(max(ends, key=lambda p: min((p - q).length for q in lobes)))
+    lobes = [(p, lobe_r * rnd.uniform(0.8, 1.25)) for p in lobes]
+    for k in range(fill):
+        lobe, r = lobes[k % len(lobes)]
+        away = (lobe - centre).normalized()
+        for _ in range(8):
+            v = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
+            # 수관 속을 보는 쪽과 덩이 밑은 드물게만 채운다.
+            if v.dot(away) > -0.25 and v.z > -0.45:
+                break
+        shell = rnd.uniform(0.55, 1.0) if rnd.random() < 0.85 else rnd.uniform(0.15, 0.55)
+        p = lobe + Vector((v.x, v.y, v.z * 0.72)) * (r * shell)
+        out = (v + away * 0.35 + Vector((rnd.gauss(0, 0.3), rnd.gauss(0, 0.3), rnd.gauss(0, 0.3)))).normalized()
+        card(mb, rnd, p, out, size * rnd.uniform(0.75, 1.25), cell, flat=0.6)
         used += 1
     print('TREE', name, 'cards', used, 'tris', used * 4 + (len(mb.f) - used) * 2)
     return mb.build(name, ['bark', 'leaves'])
@@ -655,7 +665,7 @@ TALL = dict(radius=0.19, leader=6.4, depth=2, children=(22, 3), **{'from': (0.06
 for lite in (False, True):
     broadleaf('tree_round_a', 11, 0, 2.5, (0, 0, 4.45), (2.5, 2.5, 1.95), ROUND, 1, 420, 0.82, lite)
     broadleaf('tree_round_b', 12, 0, 2.7, (0.15, -0.1, 4.5), (2.35, 2.55, 2.0), dict(ROUND, limbs=4, spread=(26, 50)), 1, 430, 0.82, lite)
-    broadleaf('tree_tall', 13, 1, 2.7, (0, 0, 6.0), (1.7, 1.7, 3.5), TALL, 1, 420, 0.78, lite)
+    broadleaf('tree_tall', 13, 1, 2.7, (0, 0, 6.0), (1.7, 1.7, 3.5), TALL, 1, 420, 0.78, lite, lobe_count=13, lobe_r=0.8)
     conifer('tree_pine', 14, lite=lite)
 LITE = False
 tuft()

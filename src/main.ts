@@ -135,6 +135,22 @@ function run(renderer: THREE.WebGLRenderer) {
   gtao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
   gtao.blendIntensity = 0.85;
   composer.addPass(gtao);
+  // 음영 패스는 깊이와 법선을 재질 하나로 통째로 그려서, 잎 판처럼 그림의 투명한 곳을 오려 내는 재질도 네모난 판 그대로 찍힌다.
+  // 그러면 나무 둘레에 네모난 그늘이 생기므로, 그 패스를 그리는 동안에는 오려 내는 재질의 물체를 감춘다.
+  const cutouts: THREE.Object3D[] = [];
+  scene.onBeforeRender = () => {
+    if (scene.overrideMaterial !== gtao.normalMaterial) return;
+    scene.traverseVisible((object) => {
+      const material = (object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!material) return;
+      if ((Array.isArray(material) ? material : [material]).some((one) => one.alphaTest > 0)) cutouts.push(object);
+    });
+    for (const object of cutouts) object.visible = false;
+  };
+  scene.onAfterRender = () => {
+    for (const object of cutouts) object.visible = true;
+    cutouts.length = 0;
+  };
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.6, 0.92);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
