@@ -158,7 +158,7 @@ export interface Garden {
   tufts: Spot[];
 }
 
-/** 정원의 자리. 문은 남쪽 변(z1) 가운데에 있고, 나무는 마당 가운데에 선다. */
+/** 정원의 자리. 문은 남쪽 변(z1)과 북쪽 변(z0) 가운데에 마주 보고 있고, 나무는 마당 가운데에 선다. */
 export function gardenLayout([x0, z0, x1, z1]: Rect): Garden {
   const rand = seeded(1392);
   const cx = (x0 + x1) / 2;
@@ -166,7 +166,7 @@ export function gardenLayout([x0, z0, x1, z1]: Rect): Garden {
   const stones: Garden['stones'] = [];
   const step = (x: number, z: number) =>
     stones.push({ x: x + (rand() - 0.5) * 0.16, z: z + (rand() - 0.5) * 0.12, s: 0.9 + rand() * 0.25, yaw: rand() * Math.PI * 2, model: stones.length % 2 ? 'step_stone_b' : 'step_stone_a' });
-  // 문에서 나무 앞까지 곧게, 나무를 동쪽으로 돌아, 뒤쪽 마루 앞까지
+  // 남쪽 문에서 나무 앞까지 곧게, 나무를 동쪽으로 돌아, 북쪽 문 앞까지
   const ring = 3.1;
   for (let z = z1 - 1.5; z > cz + ring + 0.4; z -= 1.15) step(cx + Math.sin(z * 1.3) * 0.22, z);
   for (let i = 0; i <= 8; i++) {

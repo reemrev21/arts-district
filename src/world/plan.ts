@@ -130,6 +130,8 @@ export const TEMPLATES: Record<MuseumId, Template> = {
       door('x', -9, -54, 3.4, true),
       door('x', 9, -54, 3.4, true),
       door('z', -24, 0, 2.4),
+      // 안마당 건너편: 뒤뜰 마루로 나가는 문
+      door('z', -48, 0, 2.4),
     ],
   },
 };

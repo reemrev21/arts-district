@@ -55,6 +55,23 @@ describe.each(plans)('$museum.name 내부 평면', ({ mine, plan }) => {
     expect(Math.abs(a.position[0] - b.position[0]) - (a.stand[0] + b.stand[0]) / 2).toBeGreaterThan(2);
   });
 
+  it('안마당은 마루 쪽과 건너편 뒤뜰 마루 쪽, 두 문으로 드나든다', () => {
+    const { plan } = plans.find(({ museum }) => museum.id === 'heritage')!;
+    const glass = plan.doors.filter((door) => door.kind === 'glass');
+    expect(glass.map((door) => [door.floor, door.at, door.center, door.rooms])).toEqual([
+      [0, -24, 0, ['0:court', '0:hall']],
+      [0, -48, 0, ['0:gN', '0:court']],
+    ]);
+    // 문 자리에는 벽도 가구도 서 있지 않아 걸어서 지나갈 수 있다.
+    for (const door of glass) {
+      for (const dz of [-1, -0.5, 0, 0.5, 1]) {
+        const [x, y, z] = [door.center, 0.9, door.at + dz];
+        const hit = plan.colliders.some((one) => x > one.min[0] - 0.3 && x < one.max[0] + 0.3 && y > one.min[1] && y < one.max[1] && z > one.min[2] && z < one.max[2]);
+        expect(hit, `z=${z}`).toBe(false);
+      }
+    }
+  });
+
   it('계단으로 모든 층에 오를 수 있다', () => {
     expect(plan.stairs.length).toBe(plan.floors - 1);
     for (const run of plan.stairs) {
