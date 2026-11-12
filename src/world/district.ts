@@ -29,7 +29,7 @@ import type { Theme } from '../ui/theme';
 import { BOUNDS, PAVE, POOL, REACH, ROAD, type DistrictPlan } from './districtPlan';
 import { MUSEUM_TINT, drawEmblem } from './emblem';
 import { loadFacadeKit } from './facadeKit';
-import { buildFacade, type Facade } from './facades';
+import { buildFacade, type Doorway, type Facade } from './facades';
 import { Batcher, FONTS, disposeGroup, faceAlong, mat, textPlane, worldUV } from './kit';
 import type { Quality } from './lighting';
 import { loadStreetKit, type StreetKit } from './streetKit';
@@ -79,6 +79,8 @@ export interface DistrictView {
   setTheme(theme: Theme): void;
   /** 박물관 문: 0(닫힘) – 1(열림) */
   setDoor(id: MuseumId, open: number): void;
+  /** 박물관 문틀의 유리판과 건물이 놓인 자리 */
+  doorway(id: MuseumId): { door: Doorway; matrix: Matrix4; window: Material };
   /** 낮은 품질에서는 가벼운 나무를 세우고 풀 포기를 뿌리지 않는다. */
   setQuality(quality: Quality): void;
   /** 받아 온 하늘 그림을 하늘 돔에 입힌다 (지금 화면 모드의 것을 바로 쓴다). 그림은 넘긴 쪽이 치운다. */
@@ -554,6 +556,10 @@ export function buildDistrict(plan: DistrictPlan): DistrictView {
     },
     setDoor(id, open) {
       facades.get(id)?.setDoor(open);
+    },
+    doorway(id) {
+      const facade = facades.get(id)!;
+      return { door: facade.door, matrix: facade.group.matrixWorld, window: windowMat };
     },
     dispose() {
       disposed = true;

@@ -252,9 +252,17 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
 
 export const interiorEnvironment = (id: MuseumId, theme: Theme): Environment => ({ ...STYLES[id].env[theme], indoor: true, sunDir: [0.22, 1, 0.16] });
 
+export interface ExitDoor {
+  glass: Mesh;
+  z: number;
+  /** 0(닫힘) – 1(열림) */
+  setOpen(open: number): void;
+}
 export interface InteriorView {
   group: Group;
   style: InteriorStyle;
+  /** 거리로 나가는 문: 문짝과, 그 뒤에서 문밖을 비출 판 (z 는 그 판의 자리) */
+  exit: ExitDoor;
   dispose(): void;
 }
 
@@ -289,6 +297,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
   const [bx0, bz0, bx1, bz1] = plan.bounds;
   const labels = new Group();
   const top = plan.floors * FLOOR_H;
+  let exit: ExitDoor | undefined;
 
   const wall = m(style.wall);
   const trim = m(style.trim);
@@ -897,10 +906,36 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
       solid.box(trim, x - w / 2 - 0.12, y, z - 0.12, x - w / 2, y + h, z + 0.05);
       solid.box(trim, x + w / 2, y, z - 0.12, x + w / 2 + 0.12, y + h, z + 0.05);
       solid.box(trim, x - w / 2, y + h - 0.14, z - 0.12, x + w / 2, y + h, z + 0.05);
-      shell.box(glow(0xdfe9f2, 0.82), x - w / 2, y + 0.1, z - 0.06, x + w / 2, y + h - 0.14, z - 0.04);
-      for (const c of [-w / 2 + 0.03, -0.03, w / 2 - 0.09]) solid.box(metal, x + c, y, z - 0.09, x + c + 0.06, y + h - 0.14, z - 0.03);
-      solid.box(metal, x - w / 2, y, z - 0.09, x + w / 2, y + 0.1, z - 0.03);
-      for (const c of [-0.28, 0.2]) solid.box(metal, x + c, y + 0.95, z - 0.16, x + c + 0.05, y + 1.5, z - 0.11);
+      // 문짝 두 장은 따로 움직인다 (나갈 때 로비 쪽으로 열린다). 그 뒤의 판에는 나가는 동안 문밖 거리를 비춘다.
+      const hw = w / 2;
+      const pane = glow(0xdfe9f2, 0.82);
+      const leaves = [-1, 1].map((side) => {
+        const pivot = new Group();
+        pivot.position.set(x + side * hw, y, z - 0.06);
+        const part = (material: Material, sx: number, sy: number, sz: number, cx: number, cy: number, cz: number, cast = true) => {
+          const mesh = new Mesh(new BoxGeometry(sx, sy, sz).translate(-side * cx, cy, cz), material);
+          mesh.castShadow = cast;
+          pivot.add(mesh);
+        };
+        part(pane, hw, h - 0.24, 0.02, hw / 2, 0.1 + (h - 0.24) / 2, 0.01, false);
+        part(metal, 0.06, h - 0.14, 0.06, 0.06, (h - 0.14) / 2, 0);
+        part(metal, 0.03, h - 0.14, 0.06, hw - 0.015, (h - 0.14) / 2, 0);
+        part(metal, hw, 0.1, 0.06, hw / 2, 0.05, 0);
+        part(metal, 0.05, 0.55, 0.05, hw - 0.25, 1.225, -0.075);
+        pivot.userData.side = side;
+        return pivot;
+      });
+      const outside = new Mesh(new PlaneGeometry(w, h - 0.14).rotateY(Math.PI).translate(x, y + (h - 0.14) / 2, z - 0.03), pane);
+      outside.name = 'exit-glass';
+      outside.visible = false;
+      group.add(outside, ...leaves);
+      exit = {
+        glass: outside,
+        z: z - 0.03,
+        setOpen(open) {
+          for (const leaf of leaves) leaf.rotation.y = -leaf.userData.side * open * 1.45;
+        },
+      };
       if (signs) hangDoorSign('거리로 나가기', 'm', x, y + h + 0.5, z - WALL_T / 2 + 0.02, item.normal);
       else
         addLabel(
@@ -1115,6 +1150,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
   return {
     group,
     style,
+    exit: exit!,
     dispose: () => {
       disposed = true;
       disposeGroup(group);

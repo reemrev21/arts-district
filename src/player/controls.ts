@@ -26,6 +26,8 @@ export interface Controls {
   /** 발 위치 */
   readonly position: THREE.Vector3;
   readonly yaw: number;
+  /** 고개를 든 각 (위가 +) */
+  readonly pitch: number;
   readonly sitting: boolean;
   /** 마우스가 가리키는 곳 (화면 좌표 -1..1). 끄는 중이거나 터치면 null */
   readonly hover: THREE.Vector2 | null;
@@ -190,6 +192,9 @@ export function createControls(camera: THREE.PerspectiveCamera, dom: HTMLElement
     position,
     get yaw() {
       return yaw;
+    },
+    get pitch() {
+      return pitch;
     },
     get sitting() {
       return seat !== null;
