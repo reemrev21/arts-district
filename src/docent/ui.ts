@@ -238,7 +238,9 @@ export function createDocentUi(handlers: {
       resume.hidden = waiting;
       chipListen.hidden = !(waiting && mode.offer);
       if (waiting) {
-        chipText.textContent = WAITING_NOTE;
+        // 좁은 화면에서는 가운뎃점 대신 줄을 바꿔 두 줄로 보인다
+        const [head, tail] = WAITING_NOTE.split(' · ');
+        chipText.replaceChildren(el('span', '', head), el('span', 'docent-chip-dot', ' · '), el('span', 'docent-chip-tail', tail));
         return;
       }
 
