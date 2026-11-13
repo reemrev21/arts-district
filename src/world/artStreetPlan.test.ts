@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildArtStreetPlan, frontOf } from './artStreetPlan';
+import { assignPictures, buildArtStreetPlan, frontOf, pictureSlots } from './artStreetPlan';
 import { inRect, rectsOverlap, yawToward } from './types';
 
 const plan = buildArtStreetPlan();
@@ -154,7 +154,8 @@ describe('예술의 거리의 계획', () => {
   });
 
   it('카페 테라스의 의자 네 곳에 앉을 수 있고 서쪽을 본다', () => {
-    const seats = plan.interactables.filter((one) => one.kind === 'bench');
+    // 갤러리 방의 긴 의자는 따로 센다
+    const seats = plan.interactables.filter((one) => one.kind === 'bench' && !one.id.startsWith('artstreet-gallery-seat-'));
     expect(seats).toHaveLength(4);
     for (const seat of seats) {
       expect(seat.seat!.yaw).toBeCloseTo(yawToward(-1, 0));
@@ -249,9 +250,40 @@ describe('예술의 거리의 계획', () => {
     expect(layout.windows[0]).toMatchObject({ building: 'n3', s0: 17.4, s1: 20.6 });
   });
 
-  it('표지의 글자는 "준비 중"과 미술관 이름뿐이다', () => {
-    expect(new Set(layout.signs.map((one) => one.text))).toEqual(new Set(['준비 중', '06 SALON · 회화관']));
+  it('표지의 글자는 갤러리 셋의 가상 이름과 "입구", 미술관 이름뿐이다 ("준비 중"은 없다)', () => {
+    const names = layout.galleries.map((one) => one.name);
+    expect(names).toEqual(['들녘 화랑', '식탁 화랑', '물결 화랑']);
+    expect(new Set(layout.signs.map((one) => one.text))).toEqual(new Set([...names, '입구', '06 SALON · 회화관']));
     expect(layout.signs.filter((one) => one.text === '06 SALON · 회화관')).toHaveLength(1);
+  });
+
+  it('미술관 문: 기둥 사이 가운데에서 "06 SALON 들어가기"로 회화관에 들어간다', () => {
+    const door = plan.interactables.filter((one) => one.kind === 'enter');
+    expect(door).toHaveLength(1);
+    expect(door[0]).toMatchObject({ id: 'artstreet-museum', museum: 'salon', label: '06 SALON 들어가기' });
+    const [x, , z] = door[0].position;
+    const [x0, , x1, z1] = layout.forecourt;
+    expect(x).toBeCloseTo((layout.portico.columns[1] + layout.portico.columns[2]) / 2, 5);
+    expect(x).toBeGreaterThan(x0);
+    expect(x).toBeLessThan(x1);
+    // 문은 앞마당의 남쪽 끝(건물 앞면)에 있다.
+    expect(z1 - z).toBeLessThan(1);
+    expect(z1 - z).toBeGreaterThan(0);
+  });
+
+  it('미술관 앞에 서는 자리는 앞마당 안이고 막힌 곳이 아니며, 나올 때는 문을 등진다', () => {
+    const { front } = plan.museum;
+    const [x0, z0, x1, z1] = layout.forecourt;
+    const [x, , z] = front.position;
+    expect(x).toBeGreaterThan(x0);
+    expect(x).toBeLessThan(x1);
+    expect(z).toBeGreaterThan(z0);
+    expect(z).toBeLessThan(z1);
+    expect(plan.walkable.colliders.some((c) => x > c.min[0] - 0.4 && x < c.max[0] + 0.4 && z > c.min[2] - 0.4 && z < c.max[2] + 0.4)).toBe(false);
+    // 문은 남쪽(+z)에 있으므로 나와서는 북쪽(-z)을 본다: yaw 0.
+    expect(front.yaw).toBeCloseTo(0, 5);
+    const doorAt = plan.interactables.find((one) => one.kind === 'enter')!.position;
+    expect(Math.hypot(doorAt[0] - x, doorAt[2] - z)).toBeGreaterThan(plan.interactables.find((one) => one.kind === 'enter')!.radius);
   });
 
   it('글자 판은 표지마다 하나씩, 바탕판 바로 앞에서 표지가 보는 쪽을 본다', () => {
@@ -269,9 +301,9 @@ describe('예술의 거리의 계획', () => {
     });
   });
 
-  it('글자 판의 크기는 미술관 이름이 3.6 × 0.56m, "준비 중"이 0.9 × 0.34m', () => {
+  it('글자 판의 크기는 미술관 이름이 3.6 × 0.56m, 나머지는 0.9 × 0.34m', () => {
     for (const board of plan.signBoards) {
-      expect([board.width, board.height]).toEqual(board.text === '준비 중' ? [0.9, 0.34] : [3.6, 0.56]);
+      expect([board.width, board.height]).toEqual(board.text === '06 SALON · 회화관' ? [3.6, 0.56] : [0.9, 0.34]);
     }
   });
 
@@ -282,5 +314,86 @@ describe('예술의 거리의 계획', () => {
   it('지도에 그릴 걷는 바닥은 통로·큰길 A·광장·큰길 B·앞마당·골목 여섯 장이다', () => {
     expect(plan.floors).toHaveLength(6);
     for (const [x, z] of [[-5, 0], [15, 0], [66, 6], [71, 30], [71, 62], [71, -41]]) expect(plan.floors.some((rect) => inRect(rect, x, z)), `${x},${z}`).toBe(true);
+  });
+});
+
+describe('pictureSlots: 그림을 거는 자리', () => {
+  const slots = pictureSlots(buildArtStreetPlan().layout);
+  const slot = (id: string) => slots.find((one) => one.id === id)!;
+
+  it('쇼윈도 셋과 이젤 여섯, 모두 아홉 자리다', () => {
+    expect(slots.filter((one) => one.kind === 'window')).toHaveLength(3);
+    expect(slots.filter((one) => one.kind === 'easel')).toHaveLength(6);
+    expect(new Set(slots.map((one) => one.id)).size).toBe(9);
+  });
+  it('쇼윈도의 그림 면은 구운 액자의 습작 바로 앞, 액자 테두리 안쪽 크기다', () => {
+    const n3 = slot('window-n3');
+    expect(n3.position[0]).toBeCloseTo(19);
+    expect(n3.position[1]).toBeCloseTo(1.6);
+    expect(n3.position[2]).toBeCloseTo(-3.7 - 0.7 + 0.027);
+    expect(n3.face).toEqual([0, 1]);
+    expect(n3.width).toBeCloseTo(1.02);
+    expect(n3.height).toBeCloseTo(0.72);
+    const br2 = slot('window-br2');
+    expect(br2.position[0]).toBeCloseTo(67 - 0.7 + 0.027);
+    expect(br2.position[2]).toBeCloseTo(31);
+    expect(br2.face).toEqual([1, 0]);
+    expect(br2.width).toBeCloseTo(0.82);
+    expect(br2.height).toBeCloseTo(1.12);
+  });
+  it('이젤의 그림 면은 화폭의 습작 바로 앞이다', () => {
+    const east = slot('easel-3');
+    expect(east.position[0]).toBeCloseTo(65 + 0.037);
+    expect(east.position[1]).toBeCloseTo(1.15);
+    expect(east.position[2]).toBeCloseTo(-6);
+    expect(east.width).toBeCloseTo(0.58);
+    expect(east.height).toBeCloseTo(0.76);
+    // 이젤의 화폭은 가로 그림에 맞춰 넓힐 수 있다. 액자는 넓히지 못한다.
+    expect(east.widest).toBeCloseTo(0.95);
+    expect(slot('window-n3').widest).toBeCloseTo(1.02);
+    const north = slot('easel-0');
+    expect(north.position[2]).toBeCloseTo(3.55 - 0.037);
+  });
+  it('보는 자리는 그림 앞쪽 길 위이고 걸어서 닿는다', () => {
+    const plan = buildArtStreetPlan();
+    for (const one of slots) {
+      const [x, , z] = one.reach;
+      const ahead = (x - one.position[0]) * one.face[0] + (z - one.position[2]) * one.face[1];
+      expect(ahead, one.id).toBeGreaterThan(0);
+      expect(plan.floors.some((rect) => inRect(rect, x, z, one.radius)), one.id).toBe(true);
+    }
+  });
+});
+
+describe('assignPictures: 자리에 그림 나누기', () => {
+  const slots = pictureSlots(buildArtStreetPlan().layout);
+  const picture = (id: string, w: number, h: number) => ({ id, pixels: [w, h] as [number, number] });
+
+  it('자리마다 그림을 하나씩, 같은 그림을 두 번 걸지 않는다', () => {
+    const pictures = Array.from({ length: 9 }, (_, i) => picture(`p${i}`, 1000 + i * 100, 1000));
+    const hung = assignPictures(slots, pictures);
+    expect(hung).toHaveLength(9);
+    expect(new Set(hung.map((one) => one.picture.id)).size).toBe(9);
+    expect(new Set(hung.map((one) => one.slot.id)).size).toBe(9);
+  });
+  it('세로 그림은 세로 자리에, 가로 그림은 가로 자리에 먼저 간다', () => {
+    const hung = assignPictures(slots, [picture('wide', 2000, 1200), picture('tall', 1000, 1400)]);
+    const at = (id: string) => hung.find((one) => one.picture.id === id)!.slot;
+    expect(at('wide').width).toBeGreaterThan(at('wide').height);
+    expect(at('tall').height).toBeGreaterThan(at('tall').width);
+  });
+  it('세로 액자에는 가장 덜 넓적한 그림이 간다', () => {
+    const pictures = [1.25, 1.57, 1.26, 1.24, 1.68, 1.33, 1.58, 1.3, 1.51].map((aspect, i) => picture(`p${i}`, 2048, Math.round(2048 / aspect)));
+    const hung = assignPictures(slots, pictures);
+    expect(hung.find((one) => one.slot.id === 'window-br2')!.picture.id).toBe('p3');
+  });
+  it('그림이 모자라면 남는 자리는 비워 두고, 남는 그림은 걸지 않는다', () => {
+    expect(assignPictures(slots, [picture('a', 10, 10)])).toHaveLength(1);
+    expect(assignPictures(slots.slice(0, 2), [picture('a', 10, 10), picture('b', 10, 10), picture('c', 10, 10)])).toHaveLength(2);
+    expect(assignPictures(slots, [])).toEqual([]);
+  });
+  it('같은 입력이면 늘 같은 결과다', () => {
+    const pictures = Array.from({ length: 9 }, (_, i) => picture(`p${i}`, 900 + ((i * 370) % 800), 1000));
+    expect(assignPictures(slots, pictures)).toEqual(assignPictures(slots, [...pictures].reverse()));
   });
 });

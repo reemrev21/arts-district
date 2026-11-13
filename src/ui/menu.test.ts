@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MUSEUMS, type MuseumId } from '../data/museums';
+import { ALL_MUSEUMS, MUSEUMS, type MuseumId } from '../data/museums';
 import { CREDITS_URL } from './credits';
 import { createMenu, type GuideRoom, type MapData } from './menu';
 import type { Settings } from './settings';
@@ -13,7 +13,7 @@ const map: MapData = {
   sites: MUSEUMS.map((museum, index) => ({ id: museum.id, rect: [index * 20, 0, index * 20 + 10, 10], round: index === 0 })),
 };
 const settings: Settings = { quality: 'medium', volume: 0.5, sensitivity: 1, invertLook: false, autoRun: false, bob: true };
-const counts = Object.fromEntries(MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
+const counts = Object.fromEntries(ALL_MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
 const natura = MUSEUMS.find((museum) => museum.id === 'natura')!;
 const rooms: GuideRoom[] = [
   { id: '0:bW1', floor: 0, title: '고생물 Ⅰ', subtitle: '화석 표본', count: 6 },
@@ -59,10 +59,12 @@ describe('열고 닫기', () => {
 });
 
 describe('지도', () => {
-  it('다섯 박물관을 이름·주제·점수와 함께 싣는다', () => {
+  it('지구의 다섯 박물관과 회화관을 이름·주제·점수와 함께 싣는다', () => {
     make();
     const rows = [...document.querySelectorAll('.menu-museums li')];
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
+    expect(rows[5].textContent).toContain('SALON');
+    expect(rows[5].textContent).toContain('그림 6점');
     expect(rows[0].textContent).toContain('HERITAGE');
     expect(rows[0].textContent).toContain(`${MUSEUMS[0].theme} · 1점`);
     expect(document.querySelectorAll('.chart-site')).toHaveLength(5);
@@ -100,10 +102,11 @@ describe('전시 안내', () => {
     expect(document.querySelector<HTMLElement>('.menu-tabs')!.hidden).toBe(false);
   });
 
-  it('거리에서는 다섯 박물관의 층 구성을 보여 주고 나가기 버튼을 숨긴다', () => {
+  it('거리에서는 여섯 박물관의 층 구성을 보여 주고 나가기 버튼을 숨긴다', () => {
     const { menu } = make();
     menu.setPlace(null, 0, []);
-    expect(page('guide').querySelectorAll('.menu-floor')).toHaveLength(5);
+    expect(page('guide').querySelectorAll('.menu-floor')).toHaveLength(6);
+    expect(page('guide').querySelectorAll('.menu-floor')[5].textContent).toContain('그림 6점');
     expect(document.querySelector<HTMLElement>('.menu-exit')!.hidden).toBe(true);
   });
 

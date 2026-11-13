@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import manifestJson from '../../data/manifest.json';
 import scriptJson from '../../data/docent.ko.json';
+import paintingsJson from '../../data/paintings.json';
 import { MUSEUMS } from '../data/museums';
 import type { Artifact } from '../data/types';
-import { courseMinutes, courseSeconds, lineSeconds, validateDocent } from './script';
+import { courseMinutes, courseSeconds, lineSeconds, validateDocent, type DocentPainting } from './script';
 
 // 박물관마다 유물 5점을 가진 작은 가짜 매니페스트
 const manifest: Pick<Artifact, 'id' | 'floor' | 'description' | 'facts'>[] = MUSEUMS.flatMap((m) =>
@@ -108,6 +109,48 @@ describe('validateDocent', () => {
   });
 });
 
+describe('validateDocent: 회화관', () => {
+  const paintings = [0, 1, 2, 3, 4, 5].map((n) => ({
+    id: `p-${n}`,
+    place: n === 5 ? 'g1' : `m${n + 1}`,
+    description: n === 4 ? '' : '출처의 설명',
+    facts: n === 4 ? [] : ([['재료', 'oil on canvas']] as [string, string][]),
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const withSalon = (): any => ({
+    ...good(),
+    salon: { intro: ['시작합니다.'], stops: [0, 1, 2, 3].map((n) => ({ id: `p-${n}`, lines: ['한 문장입니다.'] })), outro: ['마칩니다.'] },
+  });
+
+  it('회화관 코스가 그림 목록의 회화관 그림만 가리키면 오류가 없다', () => expect(validateDocent(withSalon(), manifest, paintings)).toEqual([]));
+  it('그림 목록을 주지 않으면 회화관은 보지 않는다 (그림을 모으지 않은 저장소)', () => {
+    expect(validateDocent(good(), manifest)).toEqual([]);
+  });
+  it('그림 목록이 있으면 회화관 코스가 있어야 한다', () => {
+    expect(validateDocent(good(), manifest, paintings)).toContainEqual(expect.stringContaining('salon: 코스가 없습니다'));
+  });
+  it('그림 목록에 없는 그림은 오류다', () => {
+    const s = withSalon();
+    s.salon.stops[0].id = 'cosmos-0';
+    expect(validateDocent(s, manifest, paintings)).toContainEqual(expect.stringContaining('그림 목록에 없는 그림입니다'));
+  });
+  it('거리나 작은 갤러리에 걸린 그림은 오류다', () => {
+    const s = withSalon();
+    s.salon.stops[0].id = 'p-5';
+    expect(validateDocent(s, manifest, paintings)).toContainEqual(expect.stringContaining('회화관에 걸린 그림이 아닙니다'));
+  });
+  it('설명도 facts 도 없는 그림은 오류다', () => {
+    const s = withSalon();
+    s.salon.stops[0].id = 'p-4';
+    expect(validateDocent(s, manifest, paintings)).toContainEqual(expect.stringContaining('설명도 facts 도 없는 그림입니다'));
+  });
+  it('유물 박물관의 정류장에 그림을 넣으면 오류다', () => {
+    const s = withSalon();
+    s.cosmos.stops[0].id = 'p-0';
+    expect(validateDocent(s, manifest, paintings)).toContainEqual(expect.stringContaining('매니페스트에 없는 유물입니다'));
+  });
+});
+
 describe('읽는 시간', () => {
   it('lineSeconds 는 속도에 반비례하고 1.2초보다 짧지 않다', () => {
     expect(lineSeconds('가'.repeat(65))).toBeCloseTo(10);
@@ -124,5 +167,8 @@ describe('읽는 시간', () => {
 describe('실제 대본', () => {
   it('실제 대본 파일이 실제 매니페스트로 통과한다', () => {
     expect(validateDocent(scriptJson, manifestJson as unknown as Artifact[])).toEqual([]);
+  });
+  it('실제 대본의 회화관 코스가 실제 그림 목록으로 통과한다', () => {
+    expect(validateDocent(scriptJson, manifestJson as unknown as Artifact[], paintingsJson as unknown as DocentPainting[])).toEqual([]);
   });
 });

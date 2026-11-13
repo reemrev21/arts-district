@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MUSEUMS, type MuseumId } from '../data/museums';
+import { ALL_MUSEUMS, MUSEUMS, SALON, type MuseumId } from '../data/museums';
 import { DISTRICT_NAME, createHud, floorFromKey } from './hud';
 
 const natura = MUSEUMS.find((museum) => museum.id === 'natura')!;
@@ -15,7 +15,7 @@ const make = () => {
   const onTravel = vi.fn();
   const onExit = vi.fn();
   const onDocent = vi.fn();
-  const counts = Object.fromEntries(MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
+  const counts = Object.fromEntries(ALL_MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
   const onArtStreet = vi.fn();
   const hud = createHud({ theme: 'dark', onTheme, sound: true, onSound, onMenu, onMap, onGuide, onInteract, counts, onEnter, onTravel, onExit, onDocent, onArtStreet });
   return { hud, onDocent, onArtStreet, onMenu, onMap, onGuide, onTheme, onSound, onInteract, onEnter, onTravel, onExit };
@@ -44,9 +44,24 @@ describe('현재 위치', () => {
 describe('박물관 바로가기', () => {
   const cells = () => [...document.querySelectorAll<HTMLLIElement>('.hud-nav li')];
 
-  it('다섯 박물관을 번호·이름과 함께 싣고, 안내에 주제와 유물 수·층 수를 적는다', () => {
+  it('여섯째로 회화관을 싣고, 수는 유물이 아니라 그림으로 적는다', () => {
     make();
-    expect(cells()).toHaveLength(5);
+    expect(cells()[5].querySelector('.hud-nav-button')!.textContent).toBe('06SALON');
+    expect(cells()[5].querySelector('.hud-nav-card-meta')!.textContent).toBe(`그림 6점 · ${SALON.floors.length}개 층`);
+  });
+
+  it('회화관을 누르면 그곳으로 들어가고, 문 앞으로 가기도 고를 수 있다', () => {
+    const { hud, onEnter, onTravel } = make();
+    hud.setPlace(null);
+    cells()[5].querySelector<HTMLButtonElement>('.hud-nav-button')!.click();
+    cells()[5].querySelector<HTMLButtonElement>('.hud-nav-door')!.click();
+    expect(onEnter).toHaveBeenCalledExactlyOnceWith('salon');
+    expect(onTravel).toHaveBeenCalledExactlyOnceWith('salon');
+  });
+
+  it('지구의 다섯 박물관을 번호·이름과 함께 싣고, 안내에 주제와 유물 수·층 수를 적는다', () => {
+    make();
+    expect(cells()).toHaveLength(6);
     expect(cells()[3].querySelector('.hud-nav-button')!.textContent).toBe('04NATURA');
     expect(cells()[3].querySelector('.hud-nav-card-theme')!.textContent).toBe(natura.theme);
     expect(cells()[3].querySelector('.hud-nav-card-meta')!.textContent).toBe(`유물 4점 · ${natura.floors.length}개 층`);
@@ -171,6 +186,16 @@ describe('예술의 거리', () => {
     hud.setPlace(null);
     expect(art().hasAttribute('aria-current')).toBe(false);
     expect(text('.hud-place-name')).toBe(DISTRICT_NAME);
+  });
+
+  it('갤러리 안에서는 갤러리 이름과 걸린 그림의 갈래를 보이고, 여전히 예술의 거리로 표시한다', () => {
+    const { hud } = make();
+    hud.setPlace(null, 0, true, { name: '들녘 화랑', about: '들과 숲의 풍경' });
+    expect(text('.hud-place-name')).toBe('들녘 화랑');
+    expect(text('.hud-place-floor')).toBe('예술의 거리 · 들과 숲의 풍경');
+    expect(art().getAttribute('aria-current')).toBe('true');
+    hud.setPlace(null, 0, true);
+    expect(text('.hud-place-name')).toBe('예술의 거리');
   });
 
   it('예술의 거리에서는 "거리" 단추가 박물관 지구로 나가는 단추가 된다', () => {

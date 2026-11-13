@@ -6,6 +6,9 @@ import { MAX_LINE } from './script';
 import type { Rate } from './store';
 import type { TourState } from './tour';
 
+/** 도슨트 줄에 보이는 것: 이름과 출처 표시·원본 링크. 유물과 그림이 함께 쓴다. */
+export type DocentInfo = Pick<ExhibitInfo, 'titleKo' | 'title' | 'attribution' | 'sourceUrl'>;
+
 export const UNOFFICIAL_NOTE = '도슨트 해설은 각 유물의 출처 설명을 이 사이트가 간추려 고쳐 쓴 것이며, 소장 기관의 공식 해설이 아닙니다.';
 /** 도슨트 줄의 출처 옆에 늘 붙는 짧은 표시. 누르면 출처와 라이선스 페이지가 열리고, 전체 문장은 title 에 있다 */
 export const UNOFFICIAL_LABEL = '이 사이트가 간추린 해설 · 소장 기관의 공식 해설 아님';
@@ -21,7 +24,7 @@ export interface DocentUi {
    * voiced 가 true 면(목소리로 읽는 중) 자막을 화면 낭독기에 다시 알리지 않는다.
    * mode 는 살펴보기 중의 자리와 모양, 유물 하나의 해설, 듣기 버튼을 정한다
    */
-  render(state: TourState | null, info: ExhibitInfo | null, rate: Rate, hidden?: boolean, voiced?: boolean, mode?: DocentMode): void;
+  render(state: TourState | null, info: DocentInfo | null, rate: Rate, hidden?: boolean, voiced?: boolean, mode?: DocentMode): void;
   /** 자막 위에 잠깐 보이는 알림(목소리 없음 등). 4초 뒤 사라진다 */
   notice(text: string): void;
   /** 화면 아래쪽에서 도슨트 줄이 덮는 몫(0..1). 줄이 숨어 있으면 마지막으로 잰 값, 잰 적이 없으면 0 */

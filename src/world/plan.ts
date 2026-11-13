@@ -1,6 +1,7 @@
 // 박물관 내부의 평면: 방, 벽, 문, 계단, 전시 자리, 가구를 순수 계산으로 정한다 (three.js 없음).
 // 좌표는 건물마다 따로 쓴다: 정문이 원점, 안쪽이 -z, 층 바닥 높이는 층 번호 × FLOOR_H.
 import { roomKey, type DisplayMode, type MuseumDef, type MuseumId } from '../data/museums';
+import type { PictureSlot } from './artStreetPlan';
 import { box, groundHeight, inRect, yawToward, type Box, type Flat, type Interactable, type Ramp, type Rect, type Terrain, type Walkable } from './types';
 
 export const FLOOR_H = 6;
@@ -114,6 +115,16 @@ export const TEMPLATES: Record<MuseumId, Template> = {
     ],
     columns: { slot: 'hall', inset: 1.3, spacing: 5.4 },
   },
+  // 짧은 가운데 홀의 양옆과 끝에 그림 방이 하나씩 있다. 그림은 벽에만 건다.
+  salon: {
+    rooms: {
+      hall: { rect: [-6, -38, 6, -16], kind: 'hall' },
+      gW: { rect: [-26, -38, -6, -16], kind: 'gallery' },
+      gE: { rect: [6, -38, 26, -16], kind: 'gallery' },
+      gN: { rect: [-16, -56, 16, -38], kind: 'gallery' },
+    },
+    doors: [door('z', -16, 0, 8, true), door('x', -6, -27, 3.4, true), door('x', 6, -27, 3.4, true), door('z', -38, 0, 4, true)],
+  },
   // 안마당을 둘러싼 ㅁ자 평면.
   heritage: {
     rooms: {
@@ -173,7 +184,8 @@ export interface PlanDoor {
   /** [낮은 좌표 쪽 방, 높은 좌표 쪽 방] */
   rooms: [string, string];
 }
-export type SlotDisplay = 'pedestal' | 'vitrine' | 'wall' | 'large';
+/** 'hung' 은 벽에 거는 그림: 받침이 없고 걸음을 막지 않는다 */
+export type SlotDisplay = 'pedestal' | 'vitrine' | 'wall' | 'large' | 'hung';
 export interface Slot {
   artifactId: string;
   roomId: string;
@@ -182,7 +194,7 @@ export interface Slot {
   position: [number, number, number];
   /** 앞쪽(명판이 놓이는 쪽) */
   facing: [number, number];
-  /** 받침 크기: 가로(앞에서 본 너비), 깊이, 높이 */
+  /** 받침 크기: 가로(앞에서 본 너비), 깊이, 높이. 'hung' 은 그림이 들어갈 가장 큰 폭과 높이(깊이 0) */
   stand: [number, number, number];
   /** 모델의 가장 긴 변 */
   size: number;
@@ -295,8 +307,11 @@ interface DisplaySpec {
   minDistance: number;
   doorDepth: number;
 }
-const SPECS: Record<'standard' | 'large', DisplaySpec> = {
+/** 벽에 거는 그림: 벽면에서 뜬 거리, 가운데 높이, 살펴보는 자리까지의 거리 */
+export const HUNG = { lift: 0.04, centerY: 1.65, reach: 1.5, radius: 1.9, corner: 1.9 };
+const SPECS: Record<'standard' | 'large' | 'hung', DisplaySpec> = {
   standard: { spacing: 3.5, wallOffset: 0.62, minDistance: 2.7, doorDepth: 3.2 },
+  hung: { spacing: 3.1, wallOffset: WALL_T / 2 + HUNG.lift, minDistance: 0, doorDepth: 3.2 },
   large: { spacing: 6.8, wallOffset: 3.3, minDistance: 5.8, doorDepth: 4.6 },
 };
 const STANDS: Record<SlotDisplay, { stand: [number, number, number]; size: number }> = {
@@ -304,6 +319,7 @@ const STANDS: Record<SlotDisplay, { stand: [number, number, number]; size: numbe
   vitrine: { stand: [1.15, 1.15, 0.9], size: 1.0 },
   wall: { stand: [1.4, 0.8, 0.85], size: 1.25 },
   large: { stand: [4.4, 4.4, 0.3], size: 3.9 },
+  hung: { stand: [2.0, 0, 1.5], size: 2.0 },
 };
 
 export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, string[]>): InteriorPlan {
@@ -480,7 +496,8 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
       if (room.kind === 'lobby' || room.kind === 'core') continue;
       const roomDoors = floorDoors.filter((one) => one.rooms.includes(room.id));
       const large = room.display === 'large';
-      const spec = SPECS[large ? 'large' : 'standard'];
+      const hung = room.display === 'hung';
+      const spec = SPECS[large ? 'large' : hung ? 'hung' : 'standard'];
       const blocked: Rect[] = roomDoors.map((one) => {
         const half = one.width / 2 + 0.9;
         return one.line === 'z' ? [one.center - half, one.at - spec.doorDepth, one.center + half, one.at + spec.doorDepth] : [one.at - spec.doorDepth, one.center - half, one.at + spec.doorDepth, one.center + half];
@@ -515,7 +532,7 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
           position: [x, y + 2.5, z],
           normal: longest.edge.normal,
           size: [4.6, 0, 3],
-          text: [`${floor + 1}F`, room.title, room.subtitle, count ? `유물 ${count}점` : room.note],
+          text: [`${floor + 1}F`, room.title, room.subtitle, count ? `${hung ? '그림' : '유물'} ${count}점` : room.note],
         });
         const depth = spec.wallOffset + (large ? 2.6 : 1.2);
         const [px, pz] = onLine(longest.edge.line, longest.edge.at, along, depth / 2, longest.edge.normal);
@@ -531,7 +548,7 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
       if (ids.length) {
         const grand = large && room.kind === 'hall' && ids.length <= 3;
         for (const tighten of [1, 0.86, 0.74, 0.64]) {
-          const all = grand ? centerLine(room.rect, ids.length) : candidatesFor(room.rect, edges, spec, tighten, large, isBlocked);
+          const all = grand ? centerLine(room.rect, ids.length) : hung ? hungCandidates(edges, spec, tighten, isBlocked) : candidatesFor(room.rect, edges, spec, tighten, large, isBlocked);
           if (all.length >= ids.length || tighten === 0.64) {
             const take = Math.min(ids.length, all.length);
             const picked = new Set<number>();
@@ -552,9 +569,10 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
         if (chosen.length < ids.length) warnings.push(`${museum.name} ${room.title}: 자리가 모자라 ${ids.length - chosen.length}점을 놓지 못했습니다.`);
         chosen.forEach((spot, index) => {
           const grandSize = large && room.kind === 'hall' && ids.length <= 3;
-          const display: SlotDisplay = large ? 'large' : spot.wall ? 'wall' : room.display === 'vitrine' || index % 2 === 1 ? 'vitrine' : 'pedestal';
+          const display: SlotDisplay = hung ? 'hung' : large ? 'large' : spot.wall ? 'wall' : room.display === 'vitrine' || index % 2 === 1 ? 'vitrine' : 'pedestal';
           const dims = grandSize ? { stand: [6.4, 6.4, 0.35] as [number, number, number], size: 5.6 } : STANDS[display];
           slots.push({ artifactId: ids[index], roomId: room.id, display, position: [spot.x, y, spot.z], facing: spot.facing, stand: dims.stand, size: dims.size });
+          if (hung) return;
           const [w, d] = dims.stand;
           const [hw, hd] = spot.facing[0] !== 0 ? [d / 2, w / 2] : [w / 2, d / 2];
           const top = display === 'large' ? dims.stand[2] + 0.5 : display === 'vitrine' ? 2.5 : dims.stand[2] + 0.8;
@@ -576,7 +594,7 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
       } else {
         const free = spare.filter((spot) => !spot.wall);
         if (free.length) seats.push(...free.slice(0, 2).map((spot): [number, number] => [spot.x, spot.z]));
-        else if (large || !ids.length) seats.push([(x0 + x1) / 2, (z0 + z1) / 2 - 3], [(x0 + x1) / 2, (z0 + z1) / 2 + 3]);
+        else if (large || hung || !ids.length) seats.push([(x0 + x1) / 2, (z0 + z1) / 2 - 3], [(x0 + x1) / 2, (z0 + z1) / 2 + 3]);
       }
       for (const [x, z] of seats) {
         const taken = slots.some((slot) => slot.roomId === room.id && Math.abs(slot.position[0] - x) < slot.stand[0] / 2 + 1.6 && Math.abs(slot.position[2] - z) < slot.stand[1] / 2 + 1.6);
@@ -748,6 +766,59 @@ function candidatesFor(
     }
   }
   return out;
+}
+
+/** 그림을 거는 자리: 문과 방 이름 글씨를 비우고 벽을 따라 늘어놓는다 (바닥 자리는 없다) */
+function hungCandidates(edges: { edge: Edge; wall: Span[] }[], spec: DisplaySpec, tighten: number, isBlocked: (x: number, z: number, margin: number) => boolean): Candidate[] {
+  const spacing = spec.spacing * tighten;
+  const out: Candidate[] = [];
+  for (const { edge, wall } of edges) {
+    for (const [from, to] of wall) {
+      const a = Math.max(from, edge.span[0] + HUNG.corner);
+      const b = Math.min(to, edge.span[1] - HUNG.corner);
+      if (b - a < 0) continue;
+      const count = Math.floor((b - a) / spacing);
+      const start = (a + b) / 2 - (count * spacing) / 2;
+      const points = Array.from({ length: count + 1 }, (_, i) => start + i * spacing);
+      if (edge.normal[1] < 0 || edge.normal[0] > 0) points.reverse();
+      for (const along of points) {
+        const [x, z] = onLine(edge.line, edge.at, along, spec.wallOffset, edge.normal);
+        if (!isBlocked(x, z, 0.3)) out.push({ x, z, facing: edge.normal, wall: true });
+      }
+    }
+  }
+  return out;
+}
+
+/** 벽에 건 그림 자리를 그림 거는 쪽(artStreetPictures)이 쓰는 모양으로. id 는 그림의 id 다. */
+export function hungSlots(plan: InteriorPlan): PictureSlot[] {
+  return plan.slots
+    .filter((slot) => slot.display === 'hung')
+    .map((slot) => {
+      const [x, y, z] = slot.position;
+      const [fx, fz] = slot.facing;
+      return {
+        id: slot.artifactId,
+        kind: 'wall' as const,
+        position: [x, y + HUNG.centerY, z],
+        face: slot.facing,
+        yaw: Math.atan2(fx, fz),
+        width: slot.stand[0],
+        height: slot.stand[2],
+        widest: slot.stand[0],
+        reach: [x + fx * HUNG.reach, y + 1.5, z + fz * HUNG.reach],
+        radius: HUNG.radius,
+      };
+    });
+}
+
+/** 벽에 건 자리의 그림 판(가운데와 크기, 월드 좌표). 도슨트가 다가설 자리를 잡는 데 쓴다. 벽에 건 자리가 아니면 null */
+export function hungBounds(slot: Slot): { center: [number, number, number]; size: [number, number, number] } | null {
+  if (slot.display !== 'hung') return null;
+  const [x, y, z] = slot.position;
+  const [width, , height] = slot.stand;
+  const deep = HUNG.lift * 2;
+  return { center: [x, y + HUNG.centerY, z], size: slot.facing[0] !== 0 ? [deep, height, width] : [width, height, deep] };
 }
 
 /** (x, z, 발 높이) 가 있는 방 */

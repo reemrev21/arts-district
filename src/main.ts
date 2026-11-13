@@ -8,14 +8,17 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import script from '../data/docent.ko.json';
+import paintingRooms from '../data/painting-rooms.json';
 import { createAudio } from './audio/audio';
 import { catalog } from './data/catalog';
-import { MUSEUMS, assignArtifacts, museumById, museumOf, type MuseumDef, type MuseumId } from './data/museums';
+import { MUSEUMS, assignArtifacts, assignPaintings, museumById, museumOf, salonCount, type DistrictId, type MuseumDef, type MuseumId } from './data/museums';
 import { createDocent } from './docent/controller';
 import './docent/docent.css';
 import type { DocentScript } from './docent/script';
 import type { ModelBounds } from './docent/view';
 import { TAP_DISTANCE, createExhibits } from './exhibits/exhibits';
+import { modelUrl } from './data/modelUrl';
+import type { PaintingInfo } from './data/paintings';
 import { createInspect } from './inspect/inspect';
 import { createControls } from './player/controls';
 import { standAt } from './player/stepPlayer';
@@ -43,7 +46,8 @@ import type { Environment } from './world/types';
 import { DOOR_TIME, LOBBY_PLANE, STREET_PLANE, SWAP_AT, createPortal, planDoorWalk, type Portal } from './world/portal';
 import { PASSAGE, STREET_OFFSET, crossing, nearPassage, toDistrict, toStreet } from './world/passagePlan';
 import { createGate, jumpStands, loadFollowing } from './artStreetGate';
-import { FLOOR_H, buildInteriorPlan, floorAt, roomAt, type InteriorPlan, type PlanRoom } from './world/plan';
+import { FLOOR_H, buildInteriorPlan, floorAt, hungBounds, hungSlots, roomAt, type InteriorPlan, type PlanRoom } from './world/plan';
+import { exitTarget, roomsToKeep } from './world/salonFlow';
 import { placePoint, placeRect, yawToward, type Interactable, type Rect, type Walkable } from './world/types';
 
 const TEXTURE_SIZE: Record<Quality, number> = { low: 512, medium: 1024, high: 2048 };
@@ -55,7 +59,7 @@ const STRIDE = 1.5;
 applyPageTheme(loadTheme());
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const params = new URLSearchParams(location.search);
-const counts = Object.fromEntries(MUSEUMS.map((museum) => [museum.id, 0])) as Record<MuseumId, number>;
+const counts = { ...Object.fromEntries(MUSEUMS.map((museum) => [museum.id, 0])), salon: salonCount(paintingRooms) } as Record<MuseumId, number>;
 for (const info of catalog) counts[museumOf(info.floor).id]++;
 
 let renderer: THREE.WebGLRenderer | null = null;
@@ -132,11 +136,46 @@ function run(renderer: THREE.WebGLRenderer) {
     env: Environment;
     /** 거리 지도: 미니맵 자리의 작은 것(box 에 담긴다)과 메뉴의 큰 것 */
     maps: { box: HTMLElement; small: StreetMap; large: StreetMap };
+    /** 거리에 건 그림과 그 정보. 그림 목록을 받지 못했으면 null(구운 습작만 보인다) */
+    pictures: { hung: StreetPictures; hangRoom: (room: GalleryRoom) => StreetPictures } | null;
+    /** 작은 갤러리의 방들과, (x, z) 가 든 방을 찾는 함수 */
+    rooms: import('./world/galleryRoom').GalleryRoomsView;
+    roomAt: (x: number, z: number) => GalleryRoom | null;
   };
+  type GalleryRoom = import('./world/galleryPlan').GalleryRoom;
+  type StreetPictures = import('./world/artStreetPictures').StreetPictures;
   type StreetMap = ReturnType<typeof import('./ui/streetMap').createStreetMap>;
+  /** 그림을 거는 데 쓰는 것: 그림 목록, 거는 함수, 한 장을 받는 함수. 거리와 회화관이 함께 쓴다. */
+  type PaintingKit = {
+    infos: PaintingInfo[];
+    anisotropy: number;
+    hang: typeof import('./world/artStreetPictures').hangPictures;
+    load: (url: string) => Promise<THREE.Texture>;
+  };
+  let paintings: PaintingKit | null = null;
+  let kitLoading: Promise<PaintingKit | null> | null = null;
+  /** 그림 목록과 거는 모듈을 받는다. 예술의 거리에 오거나 회화관에 들어가는 사람만 받고, 받지 못하면 null(다음에 다시 받는다). */
+  const paintingKit = (): Promise<PaintingKit | null> =>
+    (kitLoading ??= Promise.all([import('./data/paintingCatalog'), import('./world/artStreetPictures')])
+      .then(([{ paintingCatalog }, picturesModule]) => {
+        const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        paintings = { infos: paintingCatalog, anisotropy, hang: picturesModule.hangPictures, load: (url) => picturesModule.loadPicture(url, anisotropy) };
+        return paintings;
+      })
+      .catch((error: unknown) => {
+        console.warn('그림 목록을 받지 못했습니다', error);
+        kitLoading = null;
+        return null;
+      }));
+  /** 회화관의 그림 방마다 건 그림(방 id → 건 것)과 바로 앞에 있던 그림 방 */
+  const salonHung = new Map<string, StreetPictures>();
+  let salonRoom: string | null = null;
   let art: ArtStreet | null = null;
   /** 지금 예술의 거리에 있으면 그곳(art 와 같은 것). 있으면 박물관 지구 대신 이곳을 걷는다. */
   let street: ArtStreet | null = null;
+  /** 지금 들어와 있는 작은 갤러리의 방과 그 벽에 건 그림. 방을 나가면 그림을 치운다. */
+  let gallery: GalleryRoom | null = null;
+  let roomPictures: StreetPictures | null = null;
   let entered = false;
   /** 장소를 옮기는 중 (문이 열리고 화면이 덮였다 걷히는 동안) */
   let busy = false;
@@ -185,7 +224,7 @@ function run(renderer: THREE.WebGLRenderer) {
   const exhibitGroup = scene.getObjectByName('exhibits')!;
 
   const world = (): Walkable => (street ? street.plan.walkable : inside ? inside.plan.walkable : districtPlan.walkable);
-  const worldGroup = (): THREE.Object3D => (street ? street.view.group : inside ? inside.view.group : district.group);
+  const worldGroup = (): THREE.Object3D => (street ? (gallery ? street.rooms.group : street.view.group) : inside ? inside.view.group : district.group);
   const interactables = (): Interactable[] =>
     street ? street.plan.interactables : inside ? inside.plan.interactables : districtPlan.interactables;
   // 예술의 거리의 빛은 구워 둔 저녁 하나뿐이라 화면 모드와 관계없다.
@@ -219,10 +258,10 @@ function run(renderer: THREE.WebGLRenderer) {
   const showPlace = () => {
     // 같은 자리에서 거리에서는 지구 지도를, 박물관 안에서는 지금 층의 평면도를 보여 준다.
     minimap.setVisible(!inside && !street);
-    if (art) art.maps.box.hidden = !street;
+    if (art) art.maps.box.hidden = !street || Boolean(gallery);
     floorMap.setPlan(inside?.plan ?? null);
     if (inside) floorMap.update(controls.position.x, controls.position.z, controls.yaw, floor, room?.id ?? null);
-    hud.setPlace(inside?.museum ?? null, floor, Boolean(street));
+    hud.setPlace(inside?.museum ?? null, floor, Boolean(street), gallery ?? undefined);
     menu.setPlace(inside?.museum ?? null, floor, inside?.rooms ?? [], room?.id ?? null);
   };
 
@@ -285,11 +324,14 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 지도에 찍을 자리: 실내에 있으면 그 박물관 문 앞 */
   const streetPosition = (): [number, number] => {
     if (!inside) return [controls.position.x, controls.position.z];
+    // 회화관은 예술의 거리에 있으므로 지구 지도에서는 거리로 가는 통로 입구에 찍는다.
+    if (!isDistrict(inside.museum)) return [PASSAGE.x0 - 6, (PASSAGE.z0 + PASSAGE.z1) / 2];
     const at = arrival(inside.museum.id).position;
     return [at[0], at[2]];
   };
 
-  const siteRect = (id: MuseumId): Rect => {
+  const isDistrict = (museum: MuseumDef): museum is MuseumDef & { id: DistrictId } => !museum.paintings;
+  const siteRect = (id: DistrictId): Rect => {
     const site = SITES[id];
     const all = site.footprint.map((rect) => placeRect(site.placement, rect));
     return [Math.min(...all.map((r) => r[0])), Math.min(...all.map((r) => r[1])), Math.max(...all.map((r) => r[2])), Math.max(...all.map((r) => r[3]))];
@@ -411,17 +453,23 @@ function run(renderer: THREE.WebGLRenderer) {
     const center = modelBox.getCenter(new THREE.Vector3()).toArray();
     return { center, size: modelBox.getSize(new THREE.Vector3()).toArray() };
   };
+  /** 도슨트가 찾는 자리: 유물의 전시대, 회화관에서는 벽에 건 그림의 자리 */
+  const stopSlot = (id: string) => exhibits.slotOf(id) ?? inside?.plan.slots.find((slot) => slot.display === 'hung' && slot.artifactId === id) ?? null;
   const docent = createDocent(
     {
       museum: () => inside?.museum.id ?? null,
       roomId: () => room?.id ?? null,
       busy: () => busy,
-      slotOf: (id) => exhibits.slotOf(id),
+      slotOf: stopSlot,
       slots: () => inside?.plan.slots ?? [],
       roomRect: (id) => inside?.plan.rooms.find((one) => one.id === id)?.rect ?? null,
       colliders: () => inside?.plan.colliders ?? [],
-      bounds: modelBounds,
-      info: (id) => catalog.find((one) => one.id === id) ?? null,
+      // 회화관에서는 벽에 건 그림의 판과 그림 목록으로 답한다
+      bounds: (id) => {
+        const slot = stopSlot(id);
+        return (slot && hungBounds(slot)) ?? modelBounds(id);
+      },
+      info: (id) => catalog.find((one) => one.id === id) ?? paintings?.infos.find((one) => one.id === id) ?? null,
       camera: () => ({ fov: camera.fov, aspect: camera.aspect }),
       position: () => controls.position.clone(),
       yaw: () => controls.yaw,
@@ -446,7 +494,7 @@ function run(renderer: THREE.WebGLRenderer) {
         };
         return { done, stop };
       },
-      openInspect: (id) => openInspect(id),
+      openInspect: (id) => (inside?.museum.paintings ? openPicture(id) : openInspect(id)),
       closeInspect: () => inspect.close(),
       inspecting: () => inspect.isOpen,
       inspected: () => (inspect.isOpen ? inspectedId : null),
@@ -553,17 +601,24 @@ function run(renderer: THREE.WebGLRenderer) {
     controls.enabled = false;
     clearPointing();
     await hud.fade(true, ms);
-    change();
-    showPlace();
-    // 새 장소가 한 번 그려진 뒤에 걷는다.
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    await hud.fade(false, ms);
-    busy = false;
-    controls.enabled = free();
+    try {
+      change();
+      showPlace();
+      // 새 장소가 한 번 그려진 뒤에 걷는다.
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    } finally {
+      // 옮기다 잘못돼도 화면이 어두운 채 멈춰 있지 않게 한다.
+      await hud.fade(false, ms);
+      busy = false;
+      controls.enabled = free();
+    }
   };
 
   const unloadInterior = () => {
     if (!inside) return;
+    for (const hung of salonHung.values()) hung.dispose();
+    salonHung.clear();
+    salonRoom = null;
     scene.remove(inside.view.group);
     inside.view.dispose();
     exhibits.setPlan(null);
@@ -573,7 +628,15 @@ function run(renderer: THREE.WebGLRenderer) {
   };
   /** 실내를 지어 장면에 올리되 아직 보이지 않게 둔다 */
   const buildInside = (museum: MuseumDef): Inside => {
-    const plan = buildInteriorPlan(museum, assignArtifacts(museum, assignItems));
+    // 회화관의 벽에는 그림 목록의 그림을 건다. 목록을 받지 못했으면 빈 벽으로 연다.
+    const plan = buildInteriorPlan(museum, museum.paintings ? assignPaintings(museum, paintings?.infos ?? []) : assignArtifacts(museum, assignItems));
+    if (museum.paintings && paintings) {
+      const infoOf = new Map(paintings.infos.map((one) => [one.id, one]));
+      for (const slot of hungSlots(plan)) {
+        const info = infoOf.get(slot.id);
+        if (info) plan.interactables.push({ id: `salon-picture-${slot.id}`, kind: 'picture', position: slot.reach, radius: slot.radius, label: `${info.titleKo} 살펴보기`, picture: info.id });
+      }
+    }
     const view = buildInterior(plan, loadInteriorKit(), loadStreetKit);
     view.group.visible = false;
     scene.add(view.group);
@@ -606,7 +669,7 @@ function run(renderer: THREE.WebGLRenderer) {
     goInside(next);
     controls.place(...next.plan.spawn.position, next.plan.spawn.yaw);
   };
-  const showStreet = (id: MuseumId, facingDoor: boolean) => {
+  const showStreet = (id: DistrictId, facingDoor: boolean) => {
     unloadInterior();
     district.group.visible = true;
     controls.setWorld(districtPlan.walkable);
@@ -643,11 +706,13 @@ function run(renderer: THREE.WebGLRenderer) {
   const gate = createGate(
     async (onProgress) => {
       // 박물관 지구만 다니는 사람은 이 모듈과 파일을 받지 않는다.
-      const [planModule, viewModule, filesModule, mapModule] = await Promise.all([
+      const [planModule, viewModule, filesModule, mapModule, roomModule, galleryModule] = await Promise.all([
         import('./world/artStreetPlan'),
         import('./world/artStreet'),
         import('./world/artStreetFiles'),
         import('./ui/streetMap'),
+        import('./world/galleryRoom'),
+        import('./world/galleryPlan'),
       ]);
       const plan = planModule.buildArtStreetPlan();
       // 받는 사이에 메뉴에서 품질을 바꿨으면(아직 거리가 없어 그 요청은 닿지 않는다) 받은 뒤에 맞춘다.
@@ -659,6 +724,46 @@ function run(renderer: THREE.WebGLRenderer) {
       view.addSigns(plan.signBoards);
       view.group.visible = false;
       scene.add(view.group);
+      // 작은 갤러리의 방: 거리와 떨어진 자리에 따로 있고, 들어가 있을 때만 보인다.
+      const rooms = roomModule.buildGalleryRoomsView(plan.galleries);
+      scene.add(rooms.group);
+      // 그림: 목록과 파일은 거리에 온 사람만 받는다. 목록을 받지 못해도 거리는 연다(구운 습작이 보인다).
+      const pictures = await paintingKit()
+        .then((kit) => {
+          if (!kit) return null;
+          const { infos, anisotropy } = kit;
+          const pairs = planModule.assignPictures(planModule.pictureSlots(plan.layout), infos.filter((one) => one.place === 'street'));
+          // 거리의 그림은 폭이 1m 안팎이라 작은 파일(1024px)로 건다. 살펴볼 때 큰 파일을 따로 받는다.
+          const hung = kit.hang(
+            pairs.map(({ slot, picture }) => ({ slot, picture, url: modelUrl(picture.imageSmall, import.meta.env.VITE_MODEL_BASE_URL) })),
+            { anisotropy, from: { x: plan.arrival.position[0], z: plan.arrival.position[2] } },
+          );
+          view.group.add(hung.group);
+          for (const { slot, picture } of pairs)
+            plan.interactables.push({ id: `artstreet-picture-${slot.id}`, kind: 'picture', position: slot.reach, radius: slot.radius, label: `${picture.titleKo} 살펴보기`, picture: picture.id });
+          // 갤러리의 그림: 그림 목록의 차례대로 벽 자리에 건다. 파일은 그 방에 들어갈 때 받는다.
+          const onWalls = new Map(
+            plan.galleries.map((room) => {
+              const list = infos.filter((one) => one.place === room.id).slice(0, room.slots.length);
+              return [room.id, list.map((picture, i) => ({ slot: room.slots[i], picture }))] as const;
+            }),
+          );
+          for (const pairs of onWalls.values())
+            for (const { slot, picture } of pairs)
+              plan.interactables.push({ id: `artstreet-picture-${slot.id}`, kind: 'picture', position: slot.reach, radius: slot.radius, label: `${picture.titleKo} 살펴보기`, picture: picture.id });
+          const hangRoom = (room: GalleryRoom) =>
+            kit.hang(
+              // 벽의 그림은 폭이 1.5m 까지라 2048px 파일로 건다. 낮음 품질에서는 1024px.
+              (onWalls.get(room.id) ?? []).map(({ slot, picture }) => ({ slot, picture, url: modelUrl(settings.quality === 'low' ? picture.imageSmall : picture.image, import.meta.env.VITE_MODEL_BASE_URL) })),
+              { anisotropy, from: { x: room.entry.position[0], z: room.entry.position[2] } },
+            );
+          return { hung, hangRoom };
+        })
+        .catch((error: unknown) => {
+          // 거는 중에 잘못돼도 거리는 연다.
+          console.warn('그림을 걸지 못했습니다', error);
+          return null;
+        });
       // 거리 지도: 미니맵 자리에 작은 것, 메뉴의 지도에 큰 것. 누른 자리로 옮겨 준다.
       const mapData = mapModule.streetMapData(plan);
       const small = mapModule.createStreetMap(mapData, { size: 248, onSpot: (x, z) => void travelTo(x, z) });
@@ -678,7 +783,7 @@ function run(renderer: THREE.WebGLRenderer) {
       caption.textContent = MAP_HINT;
       box.append(small.element, caption);
       minimap.element.after(box);
-      art = { plan, view, env: filesModule.ART_STREET_ENV, maps: { box, small, large } };
+      art = { plan, view, env: filesModule.ART_STREET_ENV, maps: { box, small, large }, pictures, rooms, roomAt: (x, z) => galleryModule.roomAt(plan.galleries, x, z) };
     },
     (one) => {
       // 받았으면 철문이 열린다. 받지 못했으면 닫힌 채로 알린다.
@@ -687,6 +792,76 @@ function run(renderer: THREE.WebGLRenderer) {
       showBand();
     },
   );
+  /**
+   * 서 있는 자리가 갤러리의 방 안인지 보고 장면을 맞춘다: 방 안에서는 그 방만, 거리에서는 거리만 보인다.
+   * 방의 그림은 들어설 때 받아 걸고 나가면 치운다. 자리를 옮긴 뒤와 매 프레임에 부른다.
+   */
+  const syncGallery = () => {
+    const next = street ? street.roomAt(controls.position.x, controls.position.z) : null;
+    if (next === gallery) return;
+    roomPictures?.dispose();
+    roomPictures = null;
+    gallery = next;
+    if (art) {
+      art.rooms.show(next?.id ?? null);
+      art.view.group.visible = Boolean(street) && !next;
+      if (next && art.pictures) {
+        roomPictures = art.pictures.hangRoom(next);
+        art.rooms.group.add(roomPictures.group);
+      }
+    }
+    clearPointing();
+    showPlace();
+  };
+  /**
+   * 회화관의 그림 방에 들어섰다: 그 방의 그림을 받아 걸고, 지금 방과 바로 앞 그림 방만 남긴다.
+   * 그림이 없는 방(로비, 홀, 계단)에서는 아무것도 바꾸지 않는다.
+   */
+  const syncSalon = (next: PlanRoom | null) => {
+    const kit = paintings;
+    if (!inside?.museum.paintings || !kit || !next) return;
+    const { plan, view } = inside;
+    const mine = new Set(plan.slots.filter((slot) => slot.display === 'hung' && slot.roomId === next.id).map((slot) => slot.artifactId));
+    if (!mine.size || salonRoom === next.id) return;
+    const keep = roomsToKeep(salonRoom, next.id);
+    salonRoom = next.id;
+    for (const [id, hung] of salonHung) {
+      if (keep.includes(id)) continue;
+      hung.dispose();
+      salonHung.delete(id);
+    }
+    if (salonHung.has(next.id)) return;
+    const infoOf = new Map(kit.infos.map((one) => [one.id, one]));
+    const list = hungSlots(plan)
+      .filter((slot) => mine.has(slot.id) && infoOf.has(slot.id))
+      .map((slot) => {
+        const picture = infoOf.get(slot.id)!;
+        // 벽의 그림은 폭이 2m 까지라 2048px 파일로 건다. 낮음 품질에서는 1024px.
+        return { slot, picture, url: modelUrl(settings.quality === 'low' ? picture.imageSmall : picture.image, import.meta.env.VITE_MODEL_BASE_URL) };
+      });
+    const hung = kit.hang(list, { anisotropy: kit.anisotropy, from: { x: controls.position.x, z: controls.position.z } });
+    view.group.add(hung.group);
+    salonHung.set(next.id, hung);
+  };
+  /** 거리의 문에서 갤러리의 방으로 */
+  const enterGallery = async (id: string) => {
+    const room = street?.plan.galleries.find((one) => one.id === id);
+    if (!room || busy) return;
+    await transit(() => {
+      controls.place(...room.entry.position, room.entry.yaw);
+      syncGallery();
+    });
+    hud.showRoom(room.name, room.about);
+  };
+  /** 방의 문에서 거리의 그 갤러리 앞으로 */
+  const leaveGallery = async () => {
+    const room = gallery;
+    if (!room || busy) return;
+    await transit(() => {
+      controls.place(...room.door.stand.position, room.door.stand.yaw);
+      syncGallery();
+    });
+  };
   /** 박물관 지구 대신 예술의 거리를 보이고 걷게 한다 (서는 자리는 부르는 쪽이 정한다) */
   const showArtStreet = () => {
     if (!art) return;
@@ -712,6 +887,7 @@ function run(renderer: THREE.WebGLRenderer) {
     menu.setStreetMap(null);
     audio.setSource(null);
     audio.setPlace('street');
+    syncGallery();
     applyEnvironment();
   };
   /** 통로의 면을 넘었다: 두 장소의 같은 자리로 옮겨 걷던 대로 이어 걷는다 */
@@ -753,7 +929,12 @@ function run(renderer: THREE.WebGLRenderer) {
     } else if (art && z > PASSAGE.z0 && z < PASSAGE.z1 && crossing(lastX, x, PASSAGE.swapX) === 'east') crossPassage('east');
   };
   /** 안내 바의 "예술의 거리": 받은 뒤 거리의 도착 자리에 선다 (박물관 안이면 먼저 나온다) */
-  async function goArtStreet(): Promise<boolean> {
+  async function goArtStreet(to?: (plan: ArtStreetPlan) => { position: [number, number, number]; yaw: number }): Promise<boolean> {
+    // 갤러리 안에서 누르면 그 갤러리의 문 앞(거리)으로 나온다.
+    if (gallery && !busy) {
+      await leaveGallery();
+      return true;
+    }
     if (busy || street || jumpWanted) return false;
     jumpWanted = true;
     const sceneNow = () => ({ place: inside?.museum.id ?? null, inspecting: inspect.isOpen, menuOpen: menu.isOpen, touring: docent.active || docent.inviteOpen });
@@ -771,7 +952,7 @@ function run(renderer: THREE.WebGLRenderer) {
     docent.left();
     await transit(() => {
       showArtStreet();
-      const { arrival: at } = art!.plan;
+      const at = to ? to(art!.plan) : art!.plan.arrival;
       controls.place(...at.position, at.yaw);
     });
     hud.showRoom(ART_STREET_NAME);
@@ -782,10 +963,14 @@ function run(renderer: THREE.WebGLRenderer) {
     if (busy || !street) return;
     await transit(() => {
       hideArtStreet();
-      const x = PASSAGE.x0 - 6;
-      controls.place(x, districtPlan.walkable.groundHeightAt(x, PASSAGE_MID, 4), PASSAGE_MID, yawToward(-1, 0));
+      standAtPassage(yawToward(-1, 0));
     });
   }
+  /** 박물관 지구의 통로 입구(입구 건물) 앞에 선다 */
+  const standAtPassage = (yaw: number) => {
+    const x = PASSAGE.x0 - 6;
+    controls.place(x, districtPlan.walkable.groundHeightAt(x, PASSAGE_MID, 4), PASSAGE_MID, yaw);
+  };
 
   // 통로의 면에 건너편 장소를 비추는 판 둘(보통·높음 품질). 면을 넘기 전에 건너편이 보이고, 넘는 순간에도 그림이 그대로 이어진다.
   // 판은 장소가 바뀌는 면보다 조금 뒤에 둔다. 면에 딱 붙이면 넘는 순간 판이 카메라 앞면에 잘린다.
@@ -945,7 +1130,19 @@ function run(renderer: THREE.WebGLRenderer) {
     const museum = museumById(id);
     if (!museum || busy || inside?.museum.id === id) return;
     docent.left();
-    if (walk && !inside && !street) {
+    if (!isDistrict(museum)) {
+      // 회화관: 그림 목록을 먼저 받고(받지 못하면 빈 벽), 어두워졌다 밝아지며 들어간다.
+      busy = true;
+      controls.enabled = false;
+      clearPointing();
+      await paintingKit();
+      audio.door();
+      await transit(() => {
+        hideArtStreet();
+        loadInterior(museum);
+      }, 520);
+    } else if (walk && !inside && !street) {
+      const id = museum.id;
       busy = true;
       controls.enabled = false;
       clearPointing();
@@ -990,6 +1187,7 @@ function run(renderer: THREE.WebGLRenderer) {
     const first = roomAt(inside!.plan, controls.position.x, controls.position.z, controls.position.y);
     hud.showRoom(`${museum.no} ${museum.name}`, `${museum.title} · ${museum.theme}`);
     room = first;
+    syncSalon(first);
     docent.entered({ invite });
     controls.enabled = free();
   }
@@ -998,6 +1196,20 @@ function run(renderer: THREE.WebGLRenderer) {
   async function exitMuseum(walk = false) {
     if (!inside || busy) return;
     docent.left();
+    if (!isDistrict(inside.museum)) {
+      // 회화관: 거리를 받아 두었으면 앞마당의 문 앞으로, 아니면 박물관 지구의 통로 입구 앞으로 나간다.
+      audio.door();
+      const target = exitTarget(Boolean(art));
+      await transit(() => {
+        if (target === 'forecourt' && art) {
+          showArtStreet();
+          const { front } = art.plan.museum;
+          controls.place(...front.position, front.yaw);
+        } else leaveToPassage();
+      }, 520);
+      if (target === 'forecourt') hud.showRoom(ART_STREET_NAME);
+      return;
+    }
     const id = inside.museum.id;
     if (!walk || floor !== 0) {
       audio.door();
@@ -1042,10 +1254,36 @@ function run(renderer: THREE.WebGLRenderer) {
     controls.enabled = free();
   }
 
+  /** 실내나 예술의 거리를 접고 박물관 지구의 통로 입구 앞에 선다 (거리 쪽을 본다) */
+  const leaveToPassage = () => {
+    unloadInterior();
+    hideArtStreet();
+    district.group.visible = true;
+    controls.setWorld(districtPlan.walkable);
+    standAtPassage(yawToward(1, 0));
+    audio.setPlace('street');
+    applyEnvironment();
+  };
+
   /** 지도에서 고른 박물관 앞으로 간다 */
   async function travel(id: MuseumId) {
     if (busy) return;
     docent.left();
+    if (id === 'salon') {
+      // 회화관은 예술의 거리의 앞마당에 있다. 문을 바라보고 선다.
+      const facing = (plan: ArtStreetPlan) => ({ position: plan.museum.front.position, yaw: plan.museum.front.yaw + Math.PI });
+      if (street) {
+        const at = facing(street.plan);
+        await transit(() => {
+          controls.place(...at.position, at.yaw);
+          syncGallery();
+        });
+      } else if (!(await goArtStreet(facing)) && gate.state === 'failed' && !busy) {
+        // 거리를 받지 못했으면 통로 입구 앞까지만 간다.
+        await transit(leaveToPassage);
+      }
+      return;
+    }
     await transit(() => {
       hideArtStreet();
       showStreet(id, true);
@@ -1148,6 +1386,27 @@ function run(renderer: THREE.WebGLRenderer) {
     docent.refresh();
   };
 
+  /** 거리나 갤러리에 걸린 그림을 크게 본다. 걸린 그림을 먼저 보이고, 큰 파일이 오면 바꿔 끼운다. 파일을 받지 못하면 정보만 보인다. */
+  const openPicture = (id: string) => {
+    const pictures = paintings;
+    const info = pictures?.infos.find((one) => one.id === id);
+    if (!pictures || !info) return;
+    let hung = roomPictures?.textureOf(id) ?? art?.pictures?.hung.textureOf(id) ?? null;
+    for (const one of salonHung.values()) hung ??= one.textureOf(id);
+    docent.moved();
+    // 회화관의 그림이면 도슨트가 그 그림의 해설을 이어 읽을 수 있게 적어 둔다
+    inspectedId = inside?.museum.paintings ? id : null;
+    controls.enabled = false;
+    hud.setVisible(false);
+    hud.setHint(false);
+    clearPointing();
+    // 낮음 품질이나 큰 그림을 올릴 수 없는 장치에서는 2048px 파일을 쓴다.
+    const big = settings.quality === 'low' || renderer.capabilities.maxTextureSize < 4096 ? info.image : info.imageLarge;
+    const large = pictures.load(modelUrl(big, import.meta.env.VITE_MODEL_BASE_URL)).catch(() => null);
+    inspect.openPicture(info, hung, large);
+    docent.refresh();
+  };
+
   const use = (thing: Interactable) => {
     hud.setHint(false);
     if (thing.kind === 'enter' && thing.museum) void enterMuseum(thing.museum as MuseumId, true);
@@ -1156,7 +1415,10 @@ function run(renderer: THREE.WebGLRenderer) {
       docent.moved();
       controls.sit(thing.seat);
       marker.visible = false;
-    } else if (thing.kind === 'elevator') openMenu('guide');
+    } else if (thing.kind === 'picture' && thing.picture) openPicture(thing.picture);
+    else if (thing.kind === 'gallery' && thing.gallery) void enterGallery(thing.gallery);
+    else if (thing.kind === 'leave') void leaveGallery();
+    else if (thing.kind === 'elevator') openMenu('guide');
     else if (thing.kind === 'sign') openMenu(inside ? 'guide' : 'map');
   };
   function interact() {
@@ -1334,23 +1596,28 @@ function run(renderer: THREE.WebGLRenderer) {
     entered = true;
     hud.setVisible(true);
     controls.enabled = true;
-    if (debugMuseum) {
-      loadInterior(debugMuseum);
-      const stop = inside!.plan.stops.find((one) => one.floor === Number(params.get('floor') ?? 1) - 1);
-      if (stop && stop.floor > 0) {
-        controls.place(...stop.position, stop.yaw);
-        floor = stop.floor;
+    const open = () => {
+      if (debugMuseum) {
+        loadInterior(debugMuseum);
+        const stop = inside!.plan.stops.find((one) => one.floor === Number(params.get('floor') ?? 1) - 1);
+        if (stop && stop.floor > 0) {
+          controls.place(...stop.position, stop.yaw);
+          floor = stop.floor;
+        }
+        const slot = pendingOpen ? exhibits.slotOf(pendingOpen) : null;
+        if (slot) {
+          const [fx, fz] = slot.facing;
+          controls.place(slot.position[0] + fx * 2.6, slot.position[1], slot.position[2] + fz * 2.6, yawToward(-fx, -fz));
+          floor = floorAt(inside!.plan, slot.position[1]);
+        }
+        showPlace();
+        docent.entered({ invite: false });
       }
-      const slot = pendingOpen ? exhibits.slotOf(pendingOpen) : null;
-      if (slot) {
-        const [fx, fz] = slot.facing;
-        controls.place(slot.position[0] + fx * 2.6, slot.position[1], slot.position[2] + fz * 2.6, yawToward(-fx, -fz));
-        floor = floorAt(inside!.plan, slot.position[1]);
-      }
-      showPlace();
-      docent.entered({ invite: false });
-    }
-    placeShot();
+      placeShot();
+    };
+    // 회화관은 그림 목록을 받은 뒤에 연다(받지 못하면 빈 벽).
+    if (debugMuseum?.paintings) void paintingKit().then(open);
+    else open();
   } else {
     start.show();
   }
@@ -1363,10 +1630,15 @@ function run(renderer: THREE.WebGLRenderer) {
         travel,
         artstreet: () => goArtStreet(),
         district: () => goDistrict(),
+        gallery: (id: string | null) => (id ? enterGallery(id) : leaveGallery()),
+        roomPictures: () => (gallery ? gallery.slots.map((slot) => roomPictures?.group.getObjectByName(`picture-${slot.id}`) !== undefined) : []),
         walkTo: (x: number, z: number) => controls.walkTo(x, z),
         floor: goToFloor,
         room: goToRoom,
         open: openInspect,
+        openPicture,
+        pictures: () => (art?.pictures ? (paintings?.infos ?? []).filter((one) => one.place === 'street').map((one) => ({ id: one.id, loaded: Boolean(art?.pictures?.hung.textureOf(one.id)) })) : []),
+        salonPictures: () => [...salonHung].map(([id, hung]) => ({ room: id, hung: hung.group.children.length })),
         close: () => inspect.close(),
         menu: openMenu,
         interact,
@@ -1382,6 +1654,7 @@ function run(renderer: THREE.WebGLRenderer) {
         },
         state: () => ({
           place: street ? 'artstreet' : inside ? 'interior' : 'district',
+          gallery: gallery?.id ?? null,
           gate: gate.state,
           frameMs: frameTimes.length ? frameTimes.reduce((sum, one) => sum + one, 0) / frameTimes.length : 0,
           museum: inside?.museum.id ?? null,
@@ -1467,10 +1740,13 @@ function run(renderer: THREE.WebGLRenderer) {
     const lastX = controls.position.x;
     controls.update(dt);
     watchPassage(lastX);
+    syncGallery();
     lighting.follow(controls.position);
     if (!inside && !street) minimap.update(controls.position.x, controls.position.z, controls.yaw);
     if (street) {
-      for (const map of [street.maps.small, street.maps.large]) map.update(controls.position.x, controls.position.z, controls.yaw);
+      // 갤러리의 방은 지도 밖이라, 방 안에서는 내 자리 표시를 들어온 문 앞에 둔다.
+      const [mx, mz] = gallery ? [gallery.door.stand.position[0], gallery.door.stand.position[2]] : [controls.position.x, controls.position.z];
+      for (const map of [street.maps.small, street.maps.large]) map.update(mx, mz, controls.yaw);
       audio.setListener(controls.position.x, controls.position.z, controls.yaw);
     }
 
@@ -1500,6 +1776,7 @@ function run(renderer: THREE.WebGLRenderer) {
           hud.showRoom(nextRoom.title, nextRoom.subtitle || `${museum.name} · ${museum.floors[nextRoom.floor]?.title ?? ''}`);
         }
         room = nextRoom;
+        syncSalon(nextRoom);
       }
       floorMap.update(controls.position.x, controls.position.z, controls.yaw, floor, room?.id ?? null);
       exhibits.update(controls.position, dt);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import manifest from '../../data/manifest.json';
-import { MUSEUMS, assignArtifacts, museumOf, type AssignItem } from '../data/museums';
+import { MUSEUMS, SALON, assignArtifacts, assignPaintings, museumOf, type AssignItem } from '../data/museums';
 import { interiorFinish } from './interiorFinish';
 import { CEILING, buildInteriorPlan } from './plan';
 
@@ -94,5 +94,19 @@ describe('실내 마감 부품의 자리', () => {
         }
       });
     }
+  });
+});
+
+describe('회화관의 마감', () => {
+  const pictures = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'].flatMap((place) => Array.from({ length: 14 }, (_, i) => ({ id: `${place}-${i}`, place })));
+  const plan = buildInteriorPlan(SALON, assignPaintings(SALON, pictures));
+  const pieces = interiorFinish(plan, { beamDepth: 0 });
+
+  it('벽에 건 그림에는 전시대 밑 띠가 없다', () => {
+    expect(pieces.filter((piece) => piece.model === 'plinth_edge')).toHaveLength(0);
+  });
+
+  it('그림마다 1.1 m 앞 천장에 조명이 하나 달린다', () => {
+    expect(pieces.filter((piece) => piece.model === 'track_head')).toHaveLength(84);
   });
 });

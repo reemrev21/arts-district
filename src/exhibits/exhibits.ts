@@ -74,6 +74,7 @@ const LOOKS: Record<MuseumId, Look> = {
   atelier: { base: 0xdcd9d3, plate: 0xe4e1db, panel: 0xcfcbc3, card: '#efede8', ink: '#1c1b1a', soft: '#6d6a65' },
   archive: { base: 0xe2dacb, plate: 0xf0eadc, panel: 0x4a3a2c, card: '#f3eee2', ink: '#2a231b', soft: '#75695a' },
   heritage: { base: 0xe9e1cf, plate: 0xf5efe0, panel: 0x6b3b2a, card: '#f6f0e2', ink: '#2b211a', soft: '#7a6654' },
+  salon: { base: 0x3a2a26, plate: 0x4a3832, panel: 0x2c1f1c, card: '#f3ecdd', ink: '#2a211b', soft: '#7a6a58' },
 };
 
 function disposeObject(object: THREE.Object3D) {
@@ -569,7 +570,8 @@ export function createExhibits(scene: THREE.Scene, catalog: ExhibitInfo[]): Exhi
       ring.visible = false;
       for (const light of spots) light.visible = false;
 
-      slots = plan ? plan.slots.filter((slot) => infoById.has(slot.artifactId)) : [];
+      // 벽에 건 그림(hung)은 유물이 아니다: 모델을 찾지 않고 전시대도 세우지 않는다.
+      slots = plan ? plan.slots.filter((slot) => slot.display !== 'hung' && infoById.has(slot.artifactId)) : [];
       slotById = new Map(slots.map((slot) => [slot.artifactId, slot]));
       if (!plan) return;
       look = LOOKS[plan.museum.id];

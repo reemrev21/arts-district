@@ -1,7 +1,7 @@
 // 박물관 다섯 곳의 외관. 건물 기준 좌표(문이 원점, 앞이 +z)로 짓고 자리에 놓는다.
 // 형태를 서로 다르게: 원통과 돔 / 둥근 단과 옥상 정원 / 흰 상자와 캔틸레버 / 열주와 엔타블러처 / 기단과 처마 지붕.
 import { BoxGeometry, BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, Material, Mesh, Object3D, PlaneGeometry, Shape, SphereGeometry, TorusGeometry } from 'three';
-import { MUSEUMS, type MuseumDef, type MuseumId } from '../data/museums';
+import { MUSEUMS, type MuseumDef, type DistrictId } from '../data/museums';
 import { COSMOS_DRUM, PAVE, parapets, type Site } from './districtPlan';
 import { detailMatrix, frameEdges, sectionRun, type Detail } from './facadeDetails';
 import type { FacadeKit } from './facadeKit';
@@ -17,7 +17,7 @@ export interface FacadeMaterials {
   lamp: Material;
 }
 export interface Facade {
-  id: MuseumId;
+  id: DistrictId;
   group: Group;
   /** 문짝 두 장: 0(닫힘) – 1(열림) */
   setDoor(open: number): void;
@@ -153,7 +153,7 @@ const roundedSlab = (width: number, depth: number, radius: number, height: numbe
   return new ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 8 }).rotateX(-Math.PI / 2);
 };
 
-const BUILD: Record<MuseumId, (c: Ctx) => Object3D[]> = {
+const BUILD: Record<DistrictId, (c: Ctx) => Object3D[]> = {
   // 05 COSMOS — 콘크리트 원통에 유리 띠와 금속 날개, 얕은 돔
   cosmos(c) {
     const { b, top, mats, details } = c;

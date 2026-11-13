@@ -2,9 +2,12 @@
 // 유물은 매니페스트의 분류(floor)와 소장처(room), 제목으로 전시실에 나뉜다. 여기에 유물을 지어내지 않는다.
 import type { FloorNo } from './types';
 
-export type MuseumId = 'cosmos' | 'natura' | 'atelier' | 'archive' | 'heritage';
-/** 전시 방식: mixed 는 벽면 전시와 독립 받침대·유리 진열장을 섞는다. large 는 대형 유물용 낮은 단. */
-export type DisplayMode = 'mixed' | 'vitrine' | 'large';
+/** 박물관 지구에 부지가 있는 박물관 */
+export type DistrictId = 'cosmos' | 'natura' | 'atelier' | 'archive' | 'heritage';
+/** 실내가 있는 모든 박물관. salon(회화관)은 예술의 거리 끝에 있고 지구에는 부지가 없다. */
+export type MuseumId = DistrictId | 'salon';
+/** 전시 방식: mixed 는 벽면 전시와 독립 받침대·유리 진열장을 섞는다. large 는 대형 유물용 낮은 단. hung 은 벽에 거는 그림. */
+export type DisplayMode = 'mixed' | 'vitrine' | 'large' | 'hung';
 
 export interface RoomMatch {
   /** 매니페스트의 room 값 */
@@ -22,6 +25,8 @@ export interface RoomDef {
   /** 어느 조건에도 맞지 않은 유물을 받는다 */
   rest?: boolean;
   display?: DisplayMode;
+  /** 그림 방: 그림 목록(data/paintings.json)의 place 값. 이 자리의 그림을 벽에 건다. */
+  place?: string;
   /** 유물이 없는 방에 붙이는 안내문 */
   note?: string;
 }
@@ -41,8 +46,10 @@ export interface MuseumDef {
   theme: string;
   /** 건축 설명 */
   architecture: string;
-  /** 매니페스트의 분류 번호 (이전 단일 건물의 층) */
-  source: FloorNo;
+  /** 매니페스트의 분류 번호 (이전 단일 건물의 층). 그림만 거는 박물관에는 없다. */
+  source?: FloorNo;
+  /** 유물 대신 그림 목록의 그림을 거는 박물관 */
+  paintings?: boolean;
   floors: FloorDef[];
 }
 
@@ -51,7 +58,10 @@ const PALEO: RoomMatch = { rooms: [NMNH('Paleobiology Dept.')] };
 const INVERT: RoomMatch = { rooms: [NMNH('Invertebrate Zoology Dept.')] };
 const DRESS: RoomMatch = { title: 'apron|dress|gym|shirtwaist|skirt' };
 
-export const MUSEUMS: MuseumDef[] = [
+/** 지구의 박물관: 부지와 유물 분류가 있다 */
+export type DistrictMuseum = MuseumDef & { id: DistrictId; source: FloorNo };
+
+export const MUSEUMS: DistrictMuseum[] = [
   {
     id: 'heritage',
     no: '01',
@@ -240,8 +250,53 @@ export const MUSEUMS: MuseumDef[] = [
   },
 ];
 
-export const museumById = (id: string): MuseumDef | undefined => MUSEUMS.find((museum) => museum.id === id);
-export const museumOf = (source: FloorNo): MuseumDef => MUSEUMS.find((museum) => museum.source === source)!;
+/**
+ * 예술의 거리 끝의 회화관. 이름은 가상의 이름이다.
+ * 방은 그림의 제작 연도와 갈래로 나눈다 (수집 스크립트가 data/painting-rooms.json 대로 자리 m1~m6 을 붙인다).
+ */
+export const SALON: MuseumDef = {
+  id: 'salon',
+  no: '06',
+  name: 'SALON',
+  title: '회화관',
+  theme: '풍경과 정물, 벽에 건 그림',
+  architecture: '살롱풍 전시실 · 짙은 벽, 나무 바닥',
+  paintings: true,
+  floors: [
+    {
+      title: '19세기의 풍경',
+      rooms: [
+        { slot: 'hall', title: '가운데 홀', subtitle: '전시실을 잇는 길' },
+        { slot: 'gW', title: '1870년 이전의 풍경', subtitle: '제작 연도 1869년까지', place: 'm1', display: 'hung' },
+        { slot: 'gE', title: '1870~1889년의 풍경', subtitle: '제작 연도 1870~1889년', place: 'm2', display: 'hung' },
+        { slot: 'gN', title: '1890년대의 풍경', subtitle: '제작 연도 1890~1899년', place: 'm3', display: 'hung' },
+      ],
+    },
+    {
+      title: '20세기의 풍경과 정물',
+      rooms: [
+        { slot: 'hall', title: '윗층 홀', subtitle: '전시실을 잇는 길' },
+        { slot: 'gW', title: '1900년대의 풍경', subtitle: '제작 연도 1900~1909년', place: 'm4', display: 'hung' },
+        { slot: 'gE', title: '1910년 이후의 풍경', subtitle: '제작 연도 1910년부터', place: 'm5', display: 'hung' },
+        { slot: 'gN', title: '정물과 물가', subtitle: '정물, 바다와 강', place: 'm6', display: 'hung' },
+      ],
+    },
+  ],
+};
+
+/** 실내가 있는 박물관 모두 (지구의 다섯 + 회화관) */
+export const ALL_MUSEUMS: MuseumDef[] = [...MUSEUMS, SALON];
+
+/** 회화관에 거는 그림 수: 방 나눔(`data/painting-rooms.json`)에서 회화관 방의 수만 더한다. 그림 목록을 받지 않고도 안내에 적을 수 있다 */
+export function salonCount(rooms: { place: string; count: number }[]): number {
+  const places = new Set(SALON.floors.flatMap((floor) => floor.rooms.map((room) => room.place)));
+  return rooms.reduce((sum, one) => sum + (places.has(one.place) ? one.count : 0), 0);
+}
+/** 안내에 적는 수: 회화관은 그림, 나머지는 유물 */
+export const countLabel = (museum: MuseumDef, count: number): string => `${museum.paintings ? '그림' : '유물'} ${count}점`;
+
+export const museumById = (id: string): MuseumDef | undefined => ALL_MUSEUMS.find((museum) => museum.id === id);
+export const museumOf = (source: FloorNo): DistrictMuseum => MUSEUMS.find((museum) => museum.source === source)!;
 /** 층 표시: 0 → '1F' */
 export const floorLabel = (index: number): string => `${index + 1}F`;
 export const roomKey = (floor: number, slot: string): string => `${floor}:${slot}`;
@@ -286,5 +341,16 @@ export function assignArtifacts(museum: MuseumDef, items: AssignItem[]): Map<str
     const target = rooms.find(({ room }) => room.rest) ?? [...rooms].reverse().find(({ room }) => room.match) ?? rooms[rooms.length - 1];
     out.get(target.key)!.push(...rest);
   }
+  return out;
+}
+
+/** 그림 방에 그림을 나눈다: 방의 place 와 같은 자리의 그림을 목록 차례대로. 키는 roomKey(층, slot). */
+export function assignPaintings(museum: MuseumDef, items: { id: string; place: string }[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  museum.floors.forEach((floor, index) => {
+    for (const room of floor.rooms) {
+      out.set(roomKey(index, room.slot), room.place ? items.filter((item) => item.place === room.place).map((item) => item.id) : []);
+    }
+  });
   return out;
 }

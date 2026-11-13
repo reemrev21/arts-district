@@ -1,6 +1,6 @@
 // 시작 화면: 제목은 하늘에 걸고 거리 풍경은 가운데에 그대로 비워 두며, 아래에 입장, 다섯 박물관 안내, 자료 출처를 놓는다.
 // 출처와 비공식 안내는 이용조건이므로 이 화면에서 지우거나 숨기지 않는다.
-import { MUSEUMS, type MuseumId } from '../data/museums';
+import { ALL_MUSEUMS, MUSEUMS, countLabel, type MuseumId } from '../data/museums';
 import { MUSEUM_TINT } from '../world/emblem';
 import { CREDITS_TITLE, CREDITS_URL, DISCLAIMER } from './credits';
 import { DISTRICT_NAME } from './hud';
@@ -55,7 +55,8 @@ export function createStart(options: {
 }): Start {
   const root = el('main', 'start');
   root.hidden = true;
-  const total = Object.values(options.counts).reduce((sum, count) => sum + count, 0);
+  // 소개 글의 합계는 3D 유물만 센다 (회화관의 그림은 안내 목록에 따로 적는다).
+  const total = MUSEUMS.reduce((sum, museum) => sum + options.counts[museum.id], 0);
 
   // 서비스 이름은 거리의 표지판과 같은 지구 이름이다. 낱말마다 줄을 나눌 수 있게 따로 싼다.
   const title = el('h1', 'start-title');
@@ -100,13 +101,13 @@ export function createStart(options: {
 
   const board = el('ol', 'directory');
   board.setAttribute('aria-label', '박물관 안내');
-  for (const museum of MUSEUMS) {
+  for (const museum of ALL_MUSEUMS) {
     const row = el('li');
     row.style.setProperty('--tint', MUSEUM_TINT[museum.id]);
     row.append(
       el('span', 'directory-no', museum.no),
       el('strong', 'directory-name', museum.name),
-      el('span', 'directory-count', `${options.counts[museum.id]}점`),
+      el('span', 'directory-count', museum.paintings ? countLabel(museum, options.counts[museum.id]) : `${options.counts[museum.id]}점`),
       el('span', 'directory-title', museum.title),
       el('span', 'directory-theme', museum.theme),
     );

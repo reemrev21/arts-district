@@ -1,4 +1,4 @@
-// 매니페스트에 있는 유물 모델(public/models)을 Vercel Blob 저장소에 올린다.
+// 매니페스트에 있는 유물 모델과 그림 목록의 그림(public/models)을 Vercel Blob 저장소에 올린다.
 //   BLOB_READ_WRITE_TOKEN=... node scripts/upload-models.mjs [--all]
 //   --all: 이미 올라가 있고 크기가 같은 파일도 다시 올린다.
 // 끝나면 Vercel 프로젝트의 환경 변수 VITE_MODEL_BASE_URL 에 넣을 주소를 알려 준다.
@@ -6,6 +6,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { list, put } from '@vercel/blob';
+import { uploadList } from './upload-list.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const ALL = process.argv.includes('--all');
@@ -19,11 +20,15 @@ if (!token) {
 }
 
 const manifest = JSON.parse(readFileSync(join(ROOT, 'data/manifest.json'), 'utf8'));
+const paintingFile = join(ROOT, 'data/paintings.json');
+const paintings = existsSync(paintingFile) ? JSON.parse(readFileSync(paintingFile, 'utf8')) : [];
+const entries = uploadList(manifest, paintings);
 /** 저장소 안 경로(앞의 / 없음) → 로컬 파일 */
-const files = new Map(manifest.map((item) => [item.model.slice(1), join(ROOT, 'public', item.model)]));
+const files = new Map(entries.map((one) => [one.pathname, join(ROOT, one.file)]));
+const types = new Map(entries.map((one) => [one.pathname, one.contentType]));
 const missing = [...files.values()].filter((path) => !existsSync(path));
 if (missing.length) {
-  console.error(`모델 파일 ${missing.length}개가 없습니다 (예: ${missing[0]}). \`npm run collect\` 로 받으세요.`);
+  console.error(`파일 ${missing.length}개가 없습니다 (예: ${missing[0]}). \`npm run collect\`, \`npm run collect:paintings\` 로 받으세요.`);
   process.exit(1);
 }
 
@@ -43,7 +48,7 @@ if (!ALL) {
 
 const todo = [...files].filter(([pathname, path]) => remote.get(pathname) !== statSync(path).size);
 const bytes = todo.reduce((sum, [, path]) => sum + statSync(path).size, 0);
-console.log(`모델 ${files.size}개 중 ${todo.length}개를 올립니다 (${(bytes / 1e6).toFixed(0)}MB).`);
+console.log(`파일 ${files.size}개(유물 ${manifest.length}건, 그림 ${paintings.length}점) 중 ${todo.length}개를 올립니다 (${(bytes / 1e6).toFixed(0)}MB).`);
 
 const failed = [];
 let next = 0;
@@ -56,7 +61,7 @@ await Promise.all(
           access: 'public',
           addRandomSuffix: false,
           allowOverwrite: true,
-          contentType: 'model/gltf-binary',
+          contentType: types.get(pathname),
           cacheControlMaxAge: YEAR,
           token,
         });

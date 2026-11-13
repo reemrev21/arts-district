@@ -2,12 +2,20 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { ExhibitInfo } from '../data/catalog';
-import { renderInfoPanel } from '../ui/infoPanel';
+import type { PaintingInfo } from '../data/paintings';
+import { renderInfoPanel, renderPaintingPanel } from '../ui/infoPanel';
+import { clampPan, fitZoom, maxZoom, zoomAt, type PictureState, type Size } from './pictureView';
 import { PALETTES, THEME_ICONS, THEME_LABELS, type Theme } from '../ui/theme';
 
 export interface Inspect {
   /** source 가 null 이면(모델을 아직 못 불러옴) 정보만 보여 준다 */
   open(info: ExhibitInfo, source: THREE.Object3D | null): void;
+  /**
+   * 그림 살펴보기. 그림은 돌리지 않고 끌어서 옮기고 확대만 한다.
+   * texture 는 거리에 걸린 그림의 것(함께 쓰므로 해제하지 않는다), large 는 살펴보기용 큰 그림(닫을 때 해제한다).
+   * 둘 다 없으면 정보만 보여 준다.
+   */
+  openPicture(info: PaintingInfo, texture: THREE.Texture | null, large?: Promise<THREE.Texture | null>): void;
   close(): void;
   readonly isOpen: boolean;
   render(): void;
@@ -92,6 +100,101 @@ export function createInspect(
 
   let model: THREE.Object3D | null = null;
   let open = false;
+
+  // 그림 살펴보기: 화면 픽셀 단위의 평면 장면에 그림 한 장을 놓는다.
+  const pictureScene = new THREE.Scene();
+  pictureScene.background = background;
+  const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
+  // 그림의 색을 그대로 보이도록 빛과 톤 매핑을 거치지 않는다.
+  const pictureMaterial = new THREE.MeshBasicMaterial({ toneMapped: false });
+  const picturePlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pictureMaterial);
+  pictureScene.add(picturePlane);
+  const PICTURE_MARGIN = 72;
+  let picture: { size: Size; state: PictureState; view: Size; centre: { x: number; y: number }; fit: number; max: number; large: THREE.Texture | null; token: object } | null = null;
+
+  const pictureHint = () => {
+    hint.textContent = pictureMaterial.map ? '끌어서 옮기고, 휠이나 두 손가락으로 확대·축소합니다' : '그림을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.';
+    resetButton.hidden = !pictureMaterial.map;
+    picturePlane.visible = Boolean(pictureMaterial.map);
+  };
+  /** 보이는 자리(정보 패널이 가리지 않는 곳)와 배율 한계를 다시 잡는다. */
+  const layoutPicture = (refit: boolean) => {
+    if (!picture) return;
+    const width = renderer.domElement.clientWidth || window.innerWidth;
+    const height = renderer.domElement.clientHeight || window.innerHeight;
+    const wide = width > NARROW;
+    const left = wide ? side.offsetWidth : 0;
+    const bottom = wide ? 0 : side.offsetHeight;
+    picture.view = { w: Math.max(1, width - left), h: Math.max(1, height - bottom) };
+    picture.centre = { x: left + picture.view.w / 2, y: picture.view.h / 2 };
+    picture.fit = fitZoom(picture.size, picture.view, PICTURE_MARGIN * 2);
+    const map = pictureMaterial.map;
+    picture.max = maxZoom(picture.size, (map?.image as { width?: number } | undefined)?.width ?? picture.size.w, picture.fit);
+    const zoom = refit ? picture.fit : Math.min(picture.max, Math.max(picture.fit, picture.state.zoom));
+    picture.state = clampPan(refit ? { zoom, x: 0, y: 0 } : { ...picture.state, zoom }, picture.size, picture.view);
+    flat.left = 0;
+    flat.right = width;
+    flat.top = 0;
+    flat.bottom = -height;
+    flat.updateProjectionMatrix();
+  };
+  const placePicture = () => {
+    if (!picture) return;
+    const { size, state, centre } = picture;
+    picturePlane.scale.set(size.w * state.zoom, size.h * state.zoom, 1);
+    picturePlane.position.set(centre.x + state.x, -(centre.y + state.y), 0);
+  };
+  /** 화면 위의 점을 보이는 자리의 가운데에서 잰 값으로 바꾼다 */
+  const fromCentre = (event: { clientX: number; clientY: number }) => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    return { x: event.clientX - rect.left - (picture?.centre.x ?? 0), y: event.clientY - rect.top - (picture?.centre.y ?? 0) };
+  };
+  const zoomPicture = (factor: number, at: { x: number; y: number }) => {
+    if (!picture || !pictureMaterial.map) return;
+    picture.state = zoomAt(picture.state, factor, at, picture.size, picture.view, { min: picture.fit, max: picture.max });
+  };
+  const pointers = new Map<number, { x: number; y: number }>();
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!picture || !pictureMaterial.map) return;
+    pointers.set(event.pointerId, fromCentre(event));
+    canvas.setPointerCapture?.(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    const last = pointers.get(event.pointerId);
+    if (!picture || !last) return;
+    const now = fromCentre(event);
+    if (pointers.size === 1) {
+      picture.state = clampPan({ ...picture.state, x: picture.state.x + now.x - last.x, y: picture.state.y + now.y - last.y }, picture.size, picture.view);
+    } else if (pointers.size === 2) {
+      const other = [...pointers].find(([id]) => id !== event.pointerId)![1];
+      const before = Math.hypot(last.x - other.x, last.y - other.y);
+      const after = Math.hypot(now.x - other.x, now.y - other.y);
+      if (before > 1) zoomPicture(after / before, { x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 });
+    }
+    pointers.set(event.pointerId, now);
+  });
+  const release = (event: PointerEvent) => pointers.delete(event.pointerId);
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener(
+    'wheel',
+    (event) => {
+      if (!picture) return;
+      event.preventDefault();
+      zoomPicture(Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0015)), fromCentre(event));
+    },
+    { passive: false },
+  );
+  const closePicture = () => {
+    if (!picture) return;
+    picture.large?.dispose();
+    picture = null;
+    pictureMaterial.map = null;
+    pointers.clear();
+    side.setAttribute('aria-label', '유물 정보');
+    resetButton.textContent = '처음 위치로';
+  };
   let home = { position: new THREE.Vector3(), target: new THREE.Vector3() };
 
   const resize = () => {
@@ -103,9 +206,14 @@ export function createInspect(
     else if (open) camera.setViewOffset(width, height, 0, side.offsetHeight / 2, width, height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
+    layoutPicture(false);
   };
 
   const reset = () => {
+    if (picture) {
+      layoutPicture(true);
+      return;
+    }
     camera.position.copy(home.position);
     controls.target.copy(home.target);
     controls.autoRotate = true;
@@ -119,6 +227,7 @@ export function createInspect(
     controls.enabled = false;
     if (model) scene.remove(model); // 원본과 자원을 함께 쓰므로 여기서 해제하지 않는다
     model = null;
+    closePicture();
     body.replaceChildren();
     resize();
     onClose();
@@ -184,8 +293,46 @@ export function createInspect(
       resize();
       closeButton.focus();
     },
+    openPicture(info, texture, large) {
+      if (open) close();
+      open = true;
+      body.replaceChildren(renderPaintingPanel(info));
+      body.scrollTop = 0;
+      overlay.hidden = false;
+      side.setAttribute('aria-label', '그림 정보');
+      resetButton.textContent = '처음 크기로';
+      controls.enabled = false;
+      const token = {};
+      picture = { size: { w: info.pixels[0], h: info.pixels[1] }, state: { zoom: 1, x: 0, y: 0 }, view: { w: 1, h: 1 }, centre: { x: 0, y: 0 }, fit: 1, max: 1, large: null, token };
+      pictureMaterial.map = texture;
+      pictureMaterial.needsUpdate = true;
+      pictureHint();
+      layoutPicture(true);
+      closeButton.focus();
+      // 큰 그림이 오면 바꿔 끼운다. 그 사이에 닫았거나 다른 그림을 열었으면 버린다.
+      void large?.then(
+        (big) => {
+          if (!big) return;
+          if (picture?.token !== token) {
+            big.dispose();
+            return;
+          }
+          picture.large = big;
+          pictureMaterial.map = big;
+          pictureMaterial.needsUpdate = true;
+          pictureHint();
+          layoutPicture(!texture);
+        },
+        () => undefined,
+      );
+    },
     close,
     render() {
+      if (picture) {
+        placePicture();
+        renderer.render(pictureScene, flat);
+        return;
+      }
       controls.update();
       renderer.render(scene, camera);
     },

@@ -96,7 +96,8 @@ export function interiorFinish(plan: InteriorPlan, options: FinishOptions): Fini
   // 전시대 밑 띠: 앞, 뒤, 양옆
   for (const slot of plan.slots) {
     const [w, d, h] = slot.stand;
-    if (h < 0.05) continue;
+    // 벽에 건 그림은 받침이 없다.
+    if (h < 0.05 || slot.display === 'hung') continue;
     const [x, y, z] = slot.position;
     const [fx, fz] = slot.facing;
     // 앞을 보고 오른쪽 (facing 을 y 축으로 -90° 돌린 방향)

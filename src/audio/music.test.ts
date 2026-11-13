@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { MUSEUMS } from '../data/museums';
+import { ALL_MUSEUMS } from '../data/museums';
 import { ALLEY_SCORE, SCORES, degreeHz, nextDegree } from './music';
 
 describe('전시관 음악', () => {
   it('박물관마다 악보가 있고 서로 다르다', () => {
     const seen = new Set<string>();
-    for (const museum of MUSEUMS) {
+    for (const museum of ALL_MUSEUMS) {
       const score = SCORES[museum.id];
       expect(score, museum.id).toBeDefined();
       seen.add(JSON.stringify(score));
     }
-    expect(seen.size).toBe(MUSEUMS.length);
+    expect(seen.size).toBe(ALL_MUSEUMS.length);
   });
 
   it('모든 음이 편하게 들리는 높이 안에 있다', () => {

@@ -213,6 +213,33 @@ export const STYLES: Record<MuseumId, InteriorStyle> = {
       light: { background: 0xcfcfcc, fog: 0xcfcfcc, fogNear: 44, fogFar: 170, hemiSky: 0xffffff, hemiGround: 0x8b867c, hemi: 1.6, sun: 0xfff4e0, sunIntensity: 1.3, exposure: 0.9, bloom: 0.16, spot: 0xfff2dc },
     },
   },
+  // 짙은 포도주빛 벽과 헤링본 느낌의 나무 바닥, 따뜻한 빛. 그림이 걸리는 벽이라 징두리는 두지 않는다.
+  salon: {
+    wall: { tex: 'stucco', color: 0x5a3236, roughness: 0.96, bump: 0.22 },
+    floor: { tex: 'wood', color: 0x7a5636, roughness: 0.45 },
+    hallFloor: { tex: 'wood', color: 0x6c4a2e, roughness: 0.42 },
+    lobbyFloor: { tex: 'stone', color: 0xb9ad9a, roughness: 0.55 },
+    ceiling: { tex: 'stucco', color: 0xe6dcc8, roughness: 1, bump: 0.2 },
+    trim: WOOD_DARK,
+    metal: { tex: 'metal', color: 0x9a7d48, roughness: 0.4, metalness: 0.8, bump: 0.2 },
+    accent: 0xf0d59a,
+    ink: '#f5eedd',
+    inkSoft: '#d3c3a4',
+    sign: '#f5eedd',
+    font: 'serif',
+    roundColumns: false,
+    column: { tex: 'stucco', color: 0xe6dcc8 },
+    cornice: { tex: 'stucco', color: 0xe0d5bf, bump: 0.15 },
+    signs: { kit: 'plaque', board: { tex: 'metal', color: 0xcfa85c, roughness: 0.42, metalness: 0.55, bump: 0.1 }, letter: '#1a120a', paper: '#efe6d2', ink: '#2b221c', inkSoft: '#6c5f50', seal: '#7c2a2e', sealName: '붉은' },
+    strip: 0xffe9c4,
+    skylight: 0xf6ecd8,
+    lattice: { spacing: 2, bars: [] },
+    seat: { tex: 'timber', color: 0x5a4030, roughness: 0.5 },
+    env: {
+      dark: { background: 0x140e0d, fog: 0x171010, fogNear: 36, fogFar: 140, hemiSky: 0xffe6c4, hemiGround: 0x4a3530, hemi: 1.0, sun: 0xffe2b8, sunIntensity: 0.9, exposure: 0.98, bloom: 0.25, spot: 0xffecd0 },
+      light: { background: 0xd9cfc0, fog: 0xd9cfc0, fogNear: 44, fogFar: 170, hemiSky: 0xfff6e6, hemiGround: 0x94806c, hemi: 1.6, sun: 0xfff2dc, sunIntensity: 1.2, exposure: 0.92, bloom: 0.14, spot: 0xfff2dc },
+    },
+  },
   // 한지 벽과 나무 기둥, 서까래 천장
   heritage: {
     wall: { tex: 'plaster', color: 0xe6dcc6, roughness: 0.98, bump: 0.35 },

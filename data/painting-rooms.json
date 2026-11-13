@@ -1,0 +1,12 @@
+[
+  { "place": "g2", "theme": "still", "count": 10 },
+  { "place": "g3", "theme": "water", "count": 10 },
+  { "place": "g1", "theme": "landscape", "count": 10 },
+  { "place": "street", "theme": "landscape", "count": 9 },
+  { "place": "m1", "theme": "landscape", "to": 1869, "perArtist": 2, "count": 14 },
+  { "place": "m2", "theme": "landscape", "from": 1870, "to": 1889, "perArtist": 2, "count": 14 },
+  { "place": "m3", "theme": "landscape", "from": 1890, "to": 1899, "perArtist": 2, "count": 14 },
+  { "place": "m4", "theme": "landscape", "from": 1900, "to": 1909, "perArtist": 2, "count": 14 },
+  { "place": "m5", "theme": "landscape", "from": 1910, "perArtist": 2, "count": 14 },
+  { "place": "m6", "themes": ["still", "water"], "perArtist": 2, "count": 14 }
+]

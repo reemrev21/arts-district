@@ -2082,7 +2082,7 @@ def easel_extras():
 
 
 def sign_plates():
-    """표지의 바탕판. 글자("준비 중", "06 SALON · 회화관")는 사이트가 이 판 위에 쓴다. 판에는 글자가 없다."""
+    """표지의 바탕판. 글자("입구", "06 SALON · 회화관")는 사이트가 이 판 위에 쓴다. 판에는 글자가 없다."""
     for sign in LAYOUT['signs']:
         x, y, z = sign['x'], sign['y'], sign['z']
         fx, fz = sign['face']

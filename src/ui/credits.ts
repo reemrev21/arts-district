@@ -1,6 +1,7 @@
 // 출처와 라이선스 페이지. 전시 중인 모든 유물의 출처표시 문구를 빠짐없이 싣는다.
 import type { ExhibitInfo } from '../data/catalog';
 import { MUSEUMS } from '../data/museums';
+import type { PaintingInfo } from '../data/paintings';
 
 export const DISCLAIMER =
   '이 사이트는 공개 3D 데이터를 활용한 비공식 가상 박물관이며, 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.';
@@ -20,8 +21,8 @@ export interface StreetSource {
   verifiedAt: string;
 }
 
-const DISTRICT = '다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 사이트의 코드로 직접 만들었습니다.';
-const NAMES = '박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.';
+const DISTRICT = '다섯 박물관과 회화관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 사이트의 코드로 직접 만들었습니다.';
+const NAMES = '박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE, SALON)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -72,7 +73,32 @@ function streetSection(street: StreetSource[]): HTMLElement {
   return section;
 }
 
-export function renderCredits(catalog: ExhibitInfo[], street: StreetSource[] = []): HTMLElement {
+/** 전시 그림: 그림마다 제목·작가·출처표시·라이선스·확인한 날짜와 원본 링크를 싣는다. */
+function paintingSection(paintings: PaintingInfo[]): HTMLElement {
+  const section = el('section', 'credits-museum credits-paintings');
+  section.append(
+    el('h2', '', `전시 그림 ${paintings.length}점`),
+    el('p', '', '예술의 거리와 회화관(06 SALON)에 건 그림입니다. 출처의 기록과 이미지의 이용조건이 CC0 로 표시된 것 가운데, 작가가 세상을 떠난 지 70년이 넘었거나 작가를 알 수 없는 1880년 이전의 작품만 실었습니다. 그림은 화면에 맞게 크기를 줄이고 WebP 로 바꿨을 뿐, 자르거나 색을 고치지 않았습니다. CC0 자료는 출처표시 의무가 없지만 이 사이트는 작가와 소장처, 원본 주소를 함께 적습니다. 갤러리 이름(들녘 화랑, 식탁 화랑, 물결 화랑)은 이 거리를 위해 지은 이름으로 실제 화랑이나 기관과 관계가 없습니다.'),
+  );
+  const list = el('ul');
+  for (const one of paintings) {
+    // 유물 줄(.credits-item)과 세는 이름을 달리한다. 모양은 같은 규칙을 함께 쓴다.
+    const li = el('li', 'credits-painting');
+    li.append(el('strong', '', one.titleKo));
+    if (one.titleKo !== one.title) li.append(el('span', 'credits-original', one.title));
+    li.append(
+      el('span', 'credits-attribution', [one.artist || '작가 미상', one.date].filter(Boolean).join(', ')),
+      el('span', 'credits-attribution', one.attribution),
+      el('span', 'credits-license', `${one.licenseLabel} · 확인일 ${one.verifiedAt}`),
+    );
+    if (isHttp(one.sourceUrl)) li.append(link(one.sourceUrl, '원본 페이지 열기'));
+    list.append(li);
+  }
+  section.append(list);
+  return section;
+}
+
+export function renderCredits(catalog: ExhibitInfo[], street: StreetSource[] = [], paintings: PaintingInfo[] = []): HTMLElement {
   const root = el('div', 'credits');
   root.append(el('h1', '', CREDITS_TITLE), el('p', 'credits-disclaimer', DISCLAIMER));
 
@@ -129,17 +155,18 @@ export function renderCredits(catalog: ExhibitInfo[], street: StreetSource[] = [
     section.append(list);
     root.append(section);
   }
+  if (paintings.length) root.append(paintingSection(paintings));
   return root;
 }
 
 /** 페이지 전체: 위에 사이트로 돌아가는 링크를 두고, 그 아래에 출처 목록을 싣는다. */
-export function renderCreditsPage(catalog: ExhibitInfo[], street: StreetSource[] = []): HTMLElement {
+export function renderCreditsPage(catalog: ExhibitInfo[], street: StreetSource[] = [], paintings: PaintingInfo[] = []): HTMLElement {
   const root = el('main', 'credits-page');
   const nav = el('nav', 'credits-nav');
   nav.setAttribute('aria-label', '사이트');
   const home = el('a', 'credits-home', 'Museum District 로 돌아가기');
   home.href = '/';
   nav.append(home);
-  root.append(nav, renderCredits(catalog, street));
+  root.append(nav, renderCredits(catalog, street, paintings));
   return root;
 }

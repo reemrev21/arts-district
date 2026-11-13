@@ -1,5 +1,5 @@
 // 도슨트 대본: 박물관마다 코스(처음 인사, 정류장들, 마무리)와 그 검사.
-import { MUSEUMS, type MuseumId } from '../data/museums';
+import { ALL_MUSEUMS, type MuseumId } from '../data/museums';
 import type { Artifact } from '../data/types';
 
 export interface DocentStop {
@@ -66,16 +66,32 @@ function checkLines(lines: unknown, where: string, errors: string[], needOne: bo
   return ok;
 }
 
-/** 오류 메시지 목록. 빈 배열이면 통과 */
+/** 도슨트 검사에 쓰는 그림의 칸 */
+export interface DocentPainting {
+  id: string;
+  place: string;
+  description?: string;
+  facts?: [string, string][];
+}
+
+/**
+ * 오류 메시지 목록. 빈 배열이면 통과.
+ * paintings: 그림 목록. 주면 회화관(그림을 거는 박물관)의 코스도 검사한다. 그 정류장은 그림 목록에 있고 그 박물관의 방에 걸린 그림이어야 한다.
+ * 주지 않으면(그림을 모으지 않은 저장소) 회화관은 보지 않는다.
+ */
 export function validateDocent(
   script: unknown,
   manifest: Pick<Artifact, 'id' | 'floor' | 'description' | 'facts'>[],
+  paintings?: DocentPainting[],
 ): string[] {
   const errors: string[] = [];
   if (!isObject(script)) return ['도슨트 대본이 객체가 아닙니다'];
   const byId = new Map(manifest.map((a) => [a.id, a]));
+  const paintingById = new Map((paintings ?? []).map((one) => [one.id, one]));
 
-  for (const museum of MUSEUMS) {
+  for (const museum of ALL_MUSEUMS) {
+    if (museum.paintings && !paintings) continue;
+    const places = new Set(museum.floors.flatMap((floor) => floor.rooms.map((room) => room.place)));
     const course = script[museum.id];
     if (!isObject(course)) {
       errors.push(`${museum.id}: 코스가 없습니다`);
@@ -101,7 +117,15 @@ export function validateDocent(
       const id = stop.id;
       const where = `${museum.id} › ${id}`;
       const item = byId.get(id);
-      if (!item) errors.push(`${where}: 매니페스트에 없는 유물입니다`);
+      if (museum.paintings) {
+        const picture = paintingById.get(id);
+        if (!picture) errors.push(`${where}: 그림 목록에 없는 그림입니다`);
+        else {
+          if (!places.has(picture.place)) errors.push(`${where}: 회화관에 걸린 그림이 아닙니다`);
+          const described = typeof picture.description === 'string' && picture.description.trim() !== '';
+          if (!described && !(Array.isArray(picture.facts) && picture.facts.length > 0)) errors.push(`${where}: 설명도 facts 도 없는 그림입니다`);
+        }
+      } else if (!item) errors.push(`${where}: 매니페스트에 없는 유물입니다`);
       else {
         if (item.floor !== museum.source) errors.push(`${where}: 이 박물관의 유물이 아닙니다`);
         const hasDescription = typeof item.description === 'string' && item.description.trim() !== '';

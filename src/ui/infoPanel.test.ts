@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { ExhibitInfo } from '../data/catalog';
-import { breakBeforeEmoji, renderInfoPanel } from './infoPanel';
+import type { PaintingInfo } from '../data/paintings';
+import { breakBeforeEmoji, renderInfoPanel, renderPaintingPanel } from './infoPanel';
 
 const info: ExhibitInfo = {
   id: 'si-a',
@@ -129,5 +130,64 @@ describe('renderInfoPanel', () => {
     const panel = renderInfoPanel({ ...info, titleKo: '백자<br>달항아리', facts: [['크기', '높이 41cm<br>지름 40cm']] });
     expect(panel.querySelector('.info-title')!.textContent).toBe('백자 달항아리');
     expect(panel.querySelector('.info-facts dd')!.textContent).toBe('높이 41cm · 지름 40cm');
+  });
+});
+
+describe('renderPaintingPanel', () => {
+  const painting: PaintingInfo = {
+    id: 'si-p-a',
+    source: 'smithsonian',
+    title: 'Roses',
+    titleKo: '장미',
+    artist: 'Walter Shirlaw, born Paisley, Scotland 1838-died Madrid, Spain 1909',
+    date: 'before 1888',
+    heightCm: 61.8,
+    widthCm: 49.5,
+    holder: 'Smithsonian American Art Museum',
+    holderKo: '스미스소니언 미국미술관',
+    description: '',
+    facts: [['재료', 'oil on canvas']],
+    topics: [],
+    image: '/models/paintings/si-p-a.webp',
+    imageSmall: '/models/paintings/si-p-a_1k.webp',
+    imageLarge: '/models/paintings/si-p-a_4k.webp',
+    license: 'CC0',
+    licenseLabel: 'CC0 (퍼블릭 도메인)',
+    attribution: 'Smithsonian American Art Museum, Smithsonian Open Access (CC0)',
+    sourceUrl: 'https://example.org/p/a',
+    licenseEvidenceUrl: 'https://www.si.edu/openaccess',
+    verifiedAt: '2026-11-13',
+    place: 'g2',
+    pixels: [1616, 2048],
+  };
+
+  it('제목·원제·작가·연도·크기·소장처와 출처·이용조건·출처표시·원본 링크·확인일을 모두 보여 준다', () => {
+    const panel = renderPaintingPanel(painting);
+    const text = panel.textContent ?? '';
+    for (const expected of ['장미', 'Roses', 'Walter Shirlaw', 'before 1888', '61.8 × 49.5 cm', '스미스소니언 미국미술관', 'oil on canvas', 'Smithsonian Open Access', 'CC0 (퍼블릭 도메인)', painting.attribution, '2026-11-13']) {
+      expect(text).toContain(expected);
+    }
+    const link = panel.querySelector<HTMLAnchorElement>(`a[href="${painting.sourceUrl}"]`)!;
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
+    expect(panel.querySelector(`a[href="${painting.licenseEvidenceUrl}"]`)).not.toBeNull();
+  });
+
+  it('작가를 모르면 "작가 미상"이라고 적고, 크기를 모르면 크기 줄이 없다', () => {
+    const panel = renderPaintingPanel({ ...painting, artist: '', heightCm: undefined, widthCm: undefined });
+    expect(panel.querySelector('.info-artist')!.textContent).toContain('작가 미상');
+    expect(panel.textContent).not.toContain('cm');
+  });
+
+  it('메트로폴리탄 자료는 출처 이름을 그 기관의 공개 자료로 적는다', () => {
+    const panel = renderPaintingPanel({ ...painting, id: 'met-1', source: 'met' });
+    expect(panel.querySelector('.info-rights')!.textContent).toContain('The Metropolitan Museum of Art Open Access');
+  });
+
+  it('출처에 든 HTML 은 글자로만 보이고, http(s) 가 아닌 원본 주소에는 링크를 걸지 않는다', () => {
+    const panel = renderPaintingPanel({ ...painting, titleKo: '<img src=x onerror=1>', artist: '<b>x</b>', sourceUrl: 'javascript:alert(1)' });
+    expect(panel.querySelector('img')).toBeNull();
+    expect(panel.querySelector('b')).toBeNull();
+    expect([...panel.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([painting.licenseEvidenceUrl]);
   });
 });

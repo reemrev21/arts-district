@@ -122,7 +122,7 @@ export const placeRamp = (p: Placement, ramp: Ramp): Ramp => ({
 /** 가까이 가서 E 키나 클릭으로 쓰는 것 (문, 벤치, 안내판, 엘리베이터) */
 export interface Interactable {
   id: string;
-  kind: 'enter' | 'exit' | 'bench' | 'sign' | 'elevator';
+  kind: 'enter' | 'exit' | 'bench' | 'sign' | 'elevator' | 'picture' | 'gallery' | 'leave';
   /** 가리키는 지점 (눈높이쯤) */
   position: [number, number, number];
   /** 이 거리 안에서 쓸 수 있다 */
@@ -130,6 +130,10 @@ export interface Interactable {
   label: string;
   /** enter: 들어갈 박물관 */
   museum?: string;
+  /** gallery: 들어갈 갤러리, leave: 나갈 갤러리 */
+  gallery?: string;
+  /** picture: 살펴볼 그림의 id */
+  picture?: string;
   /** bench: 앉는 자리(발 위치)와 바라보는 방향 */
   seat?: { position: [number, number, number]; yaw: number };
 }

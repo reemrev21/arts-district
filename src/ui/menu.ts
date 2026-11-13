@@ -1,6 +1,6 @@
 // 메뉴 화면: 지구 지도와 빠른 이동, 설정, 조작법.
 // 전시 안내(층별 전시와 전시실)는 같은 판을 쓰지만 탭 없이 따로 열린다 (안내 바의 전시 안내 버튼).
-import { MUSEUMS, floorLabel, type MuseumDef, type MuseumId } from '../data/museums';
+import { ALL_MUSEUMS, MUSEUMS, countLabel, floorLabel, type MuseumDef, type MuseumId } from '../data/museums';
 import { MUSEUM_TINT } from '../world/emblem';
 import { QUALITIES, QUALITY_LABELS, type Quality } from '../world/lighting';
 import type { Rect } from '../world/types';
@@ -174,12 +174,12 @@ export function createMenu(options: {
 
   const museumList = el('ol', 'menu-museums');
   const museumRows = new Map<MuseumId, HTMLLIElement>();
-  for (const museum of MUSEUMS) {
+  for (const museum of ALL_MUSEUMS) {
     const row = el('li');
     const text = el('div', 'menu-museum-text');
     const name = el('p', 'menu-museum-name');
     name.append(el('span', 'menu-museum-no', museum.no), document.createTextNode(museum.name), el('span', 'menu-museum-title', museum.title));
-    text.append(name, el('p', 'menu-museum-theme', `${museum.theme} · ${options.counts[museum.id]}점 · ${museum.floors.length}개 층`));
+    text.append(name, el('p', 'menu-museum-theme', `${museum.theme} · ${museum.paintings ? countLabel(museum, options.counts[museum.id]) : `${options.counts[museum.id]}점`} · ${museum.floors.length}개 층`));
     const actions = el('div', 'menu-museum-actions');
     const go = el('button', '', '문 앞으로');
     go.setAttribute('aria-label', `${museum.name} 문 앞으로 이동`);
@@ -209,11 +209,11 @@ export function createMenu(options: {
     if (!museum) {
       // 거리: 박물관마다 층 구성을 보여 주고, 여기서 바로 들어갈 수 있게 한다.
       guide.append(el('p', 'menu-note', '둘러볼 박물관을 고르세요. 들어가면 층과 전시실로 바로 이동할 수 있습니다.'));
-      for (const one of MUSEUMS) {
+      for (const one of ALL_MUSEUMS) {
         const block = el('section', 'menu-floor menu-guide-museum');
         const head = el('div', 'menu-guide-museum-head');
         const text = el('div');
-        text.append(guideName(one), el('p', 'menu-guide-theme', `${one.theme} · 유물 ${options.counts[one.id]}점 · ${one.floors.length}개 층`));
+        text.append(guideName(one), el('p', 'menu-guide-theme', `${one.theme} · ${countLabel(one, options.counts[one.id])} · ${one.floors.length}개 층`));
         const actions = el('div', 'menu-guide-actions');
         const door = el('button', 'menu-guide-door', '문 앞으로');
         door.setAttribute('aria-label', `${one.name} 문 앞으로 이동`);
@@ -238,7 +238,7 @@ export function createMenu(options: {
     guide.style.setProperty('--tint', MUSEUM_TINT[museum.id]);
     const total = rooms.reduce((sum, one) => sum + one.count, 0);
     const head = el('div', 'menu-guide-head');
-    head.append(guideName(museum), el('p', 'menu-guide-theme', `${museum.theme} · ${museum.architecture}`), el('p', 'menu-guide-meta', `유물 ${total}점 · ${museum.floors.length}개 층`));
+    head.append(guideName(museum), el('p', 'menu-guide-theme', `${museum.theme} · ${museum.architecture}`), el('p', 'menu-guide-meta', `${countLabel(museum, total)} · ${museum.floors.length}개 층`));
     guide.append(head, el('p', 'menu-note', '층이나 전시실을 누르면 그곳으로 바로 이동합니다.'));
     for (let index = museum.floors.length - 1; index >= 0; index--) {
       const block = el('section', 'menu-floor');

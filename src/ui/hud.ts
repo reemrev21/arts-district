@@ -1,5 +1,5 @@
 // 걷는 동안의 화면 표시: 지금 있는 박물관과 층, 층 이동, 가리킨 유물 이름, 할 수 있는 일 안내.
-import { MUSEUMS, floorLabel, type MuseumDef, type MuseumId } from '../data/museums';
+import { ALL_MUSEUMS, countLabel, floorLabel, type MuseumDef, type MuseumId } from '../data/museums';
 import { THEME_ICONS, THEME_LABELS, type Theme } from './theme';
 
 export const DISTRICT_NAME = 'MUSEUM DISTRICT';
@@ -17,7 +17,8 @@ export function floorFromKey(code: string, floors: number): number | null {
 export interface Hud {
   setVisible(visible: boolean): void;
   /** 지금 있는 곳. museum 이 null 이면 거리이고, 그때 artStreet 가 참이면 예술의 거리다 */
-  setPlace(museum: MuseumDef | null, floor?: number, artStreet?: boolean): void;
+  /** gallery: 예술의 거리의 작은 갤러리 안에 있으면 그 이름과 걸린 그림의 갈래 */
+  setPlace(museum: MuseumDef | null, floor?: number, artStreet?: boolean, gallery?: { name: string; about: string }): void;
   /** 화면 아래 가운데의 띠: 예술의 거리를 받는 동안의 문구와 진행률(0~1). null 이면 숨긴다 */
   setLoading(label: string | null, fraction?: number): void;
   /** 가리킨 유물 이름. null 이면 지운다 */
@@ -115,13 +116,13 @@ export function createHud(options: {
   let museum: MuseumDef | null | undefined;
   let inArt = false;
 
-  // 위쪽 가운데: 안내 바. 다섯 박물관 바로가기와 지도·화면 모드·메뉴를 한 띠에 묶는다.
+  // 위쪽 가운데: 안내 바. 지구의 다섯 박물관과 회화관 바로가기, 지도·화면 모드·메뉴를 한 띠에 묶는다.
   const bar = el('div', 'hud-bar');
   const nav = el('nav', 'hud-nav');
   nav.setAttribute('aria-label', '박물관 바로가기');
   const navList = el('ol');
   nav.append(navList);
-  const navItems = MUSEUMS.map((one) => {
+  const navItems = ALL_MUSEUMS.map((one) => {
     const item = el('li');
     const button = el('button', 'hud-nav-button');
     button.append(el('span', 'hud-nav-no', one.no), el('span', 'hud-nav-name', one.name));
@@ -131,7 +132,7 @@ export function createHud(options: {
     card.append(
       el('p', 'hud-nav-card-title', one.title),
       el('p', 'hud-nav-card-theme', one.theme),
-      el('p', 'hud-nav-card-meta', `유물 ${options.counts[one.id]}점 · ${one.floors.length}개 층`),
+      el('p', 'hud-nav-card-meta', `${countLabel(one, options.counts[one.id])} · ${one.floors.length}개 층`),
     );
     const actions = el('div', 'hud-nav-card-actions');
     const enter = el('button', 'hud-nav-enter', '입장');
@@ -288,11 +289,12 @@ export function createHud(options: {
     setVisible(visible) {
       root.hidden = !visible;
     },
-    setPlace(next, floor = 0, artStreet = false) {
+    setPlace(next, floor = 0, artStreet = false, gallery) {
       museum = next;
       inArt = !next && artStreet;
-      placeName.textContent = next ? `${next.no} ${next.name}` : inArt ? ART_STREET_NAME : DISTRICT_NAME;
-      placeFloor.textContent = next ? `${floorLabel(floor)} · ${next.floors[floor]?.title ?? ''}` : inArt ? ART_STREET_SUB : '박물관 지구 · 거리';
+      const room = inArt ? gallery : undefined;
+      placeName.textContent = next ? `${next.no} ${next.name}` : room ? room.name : inArt ? ART_STREET_NAME : DISTRICT_NAME;
+      placeFloor.textContent = next ? `${floorLabel(floor)} · ${next.floors[floor]?.title ?? ''}` : room ? `${ART_STREET_NAME} · ${room.about}` : inArt ? ART_STREET_SUB : '박물관 지구 · 거리';
       const onStreet = !next && !inArt;
       street.classList.toggle('is-current', onStreet);
       if (onStreet) street.setAttribute('aria-current', 'true');

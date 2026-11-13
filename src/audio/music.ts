@@ -83,6 +83,15 @@ export const SCORES: Record<MuseumId, Score> = {
     voice: { wave: 'sine', attack: 0.7, decay: 5.5, level: 0.07, low: 20, high: 30, density: 0.34, shimmer: 0.2 },
     echo: { time: 0.78, feedback: 0.58, level: 0.5 },
   },
+  // 회화관: 직접 지은 선율이다. 믹솔리디아 선법의 느린 네 화음(I–VII–IV–I) 위에, 하프처럼 뜯는 소리가 띄엄띄엄 놓인다.
+  salon: {
+    root: 116.54,
+    scale: [0, 2, 4, 5, 7, 9, 10],
+    step: 1.05,
+    pad: { chords: [[7, 9, 11, 14], [6, 8, 10, 13], [3, 5, 7, 12], [7, 9, 11, 15]], steps: 8, wave: 'triangle', cutoff: 560, level: 0.036 },
+    voice: { wave: 'sine', attack: 0.006, decay: 3.6, level: 0.11, low: 12, high: 21, density: 0.3, vibrato: 4, shimmer: 0.22 },
+    echo: { time: 0.66, feedback: 0.36, level: 0.32 },
+  },
 };
 
 // 예술의 거리의 골목에서 들리는 음악. 직접 지은 선율이다: 가단조의 느린 3박자 여덟 마디로,

@@ -138,7 +138,7 @@ export function floorFor(dataSource) {
   return null;
 }
 
-function factsOf(freetext) {
+export function factsOf(freetext) {
   const facts = [];
   const seen = new Set();
   for (const [key, label, labelKo] of FACT_FIELDS) {
@@ -154,6 +154,15 @@ function factsOf(freetext) {
     facts.push([labelKo, content]);
   }
   return facts;
+}
+
+/** 박물관이 쓴 해설문(notes 중 정해진 라벨)을 이어 붙인다. */
+export function descriptionOf(freetext) {
+  return (freetext.notes ?? [])
+    .filter((entry) => DESCRIPTION_LABELS.has(entry.label))
+    .map((entry) => cleanText(entry.content))
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 /**
@@ -172,11 +181,7 @@ export function toArtifact(record, today) {
   const sourceUrl = meta.record_link || meta.guid || voyager;
   if (!sourceUrl) return null;
 
-  const description = (freetext.notes ?? [])
-    .filter((entry) => DESCRIPTION_LABELS.has(entry.label))
-    .map((entry) => cleanText(entry.content))
-    .filter(Boolean)
-    .join('\n\n');
+  const description = descriptionOf(freetext);
 
   return {
     id: `si-${meta.record_ID}`,

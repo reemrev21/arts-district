@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Material, MeshStandardMaterial } from 'three';
 import manifest from '../../data/manifest.json';
-import { MUSEUMS, assignArtifacts, museumOf, type AssignItem } from '../data/museums';
+import { ALL_MUSEUMS, assignArtifacts, assignPaintings, type AssignItem } from '../data/museums';
 import { Batcher } from './kit';
 import { buildInterior } from './interior';
 import { CEILING, FLOOR_H, buildInteriorPlan } from './plan';
@@ -62,10 +62,11 @@ beforeAll(() => {
 });
 
 describe('내부 짓기', () => {
-  for (const museum of MUSEUMS) {
+  const pictures = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'].flatMap((place) => Array.from({ length: 14 }, (_, i) => ({ id: `${place}-${i}`, place })));
+  for (const museum of ALL_MUSEUMS) {
     it(`${museum.id}: 재질이 다른 면이 같은 평면에 겹치지 않는다`, () => {
-      const mine = all.filter((item) => museumOf(item.floor)?.id === museum.id);
-      const plan = buildInteriorPlan(museum, assignArtifacts(museum, mine));
+      const mine = all.filter((item) => item.floor === museum.source);
+      const plan = buildInteriorPlan(museum, museum.paintings ? assignPaintings(museum, pictures) : assignArtifacts(museum, mine));
       const boxes: Box[] = [];
       const original = Batcher.prototype.box;
       const spy = vi.spyOn(Batcher.prototype, 'box').mockImplementation(function (this: Batcher, material, x0, y0, z0, x1, y1, z1) {

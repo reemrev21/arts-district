@@ -26,7 +26,7 @@ import {
   Texture,
   Vector3,
 } from 'three';
-import { MUSEUMS, type MuseumId } from '../data/museums';
+import { MUSEUMS, type DistrictId } from '../data/museums';
 import type { Theme } from '../ui/theme';
 import { BOUNDS, PAVE, POOL, REACH, ROAD, type DistrictPlan } from './districtPlan';
 import { MUSEUM_TINT, drawEmblem } from './emblem';
@@ -81,9 +81,9 @@ export interface DistrictView {
   group: Group;
   setTheme(theme: Theme): void;
   /** 박물관 문: 0(닫힘) – 1(열림) */
-  setDoor(id: MuseumId, open: number): void;
+  setDoor(id: DistrictId, open: number): void;
   /** 박물관 문틀의 유리판과 건물이 놓인 자리 */
-  doorway(id: MuseumId): { door: Doorway; matrix: Matrix4; window: Material };
+  doorway(id: DistrictId): { door: Doorway; matrix: Matrix4; window: Material };
   /** 낮은 품질에서는 가벼운 나무를 세우고 풀 포기를 뿌리지 않는다. */
   setQuality(quality: Quality): void;
   /** 받아 온 하늘 그림을 하늘 돔에 입힌다 (지금 화면 모드의 것을 바로 쓴다). 그림은 넘긴 쪽이 치운다. */
@@ -636,7 +636,7 @@ export function buildDistrict(plan: DistrictPlan): DistrictView {
   sky.frustumCulled = false;
 
   // ── 박물관 ──
-  const facades = new Map<MuseumId, Facade>();
+  const facades = new Map<DistrictId, Facade>();
   for (const site of plan.sites) {
     const facade = buildFacade(site, { window: windowMat, paper: paperMat, lamp: lampMat });
     facades.set(site.id, facade);

@@ -16,6 +16,7 @@
     "assets": "blender -b -P scripts/blender/textures.py -- public/street/tex && blender -b -P scripts/blender/street_kit.py -- public/street && blender -b -P scripts/blender/facade_kit.py -- public/street && blender -b -P scripts/blender/interior_kit.py -- public/street && blender -b -P scripts/blender/sky.py -- public/street",
     "shots": "node scripts/shoot.mjs",
     "postinstall": "node scripts/copy-draco.mjs",
+    "collect:paintings": "node scripts/collect/paintings-si.mjs",
     "street:fetch": "node scripts/street-sources/fetch.mjs",
     "assets:artstreet": "blender -b --python-exit-code 1 -P scripts/blender/artstreet.py -- public/artstreet"
   },
@@ -30,6 +31,7 @@
     "adm-zip": "^0.6.1",
     "jsdom": "^29.1.1",
     "obj2gltf": "^3.2.0",
+    "sharp": "^0.35.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.7",

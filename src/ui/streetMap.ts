@@ -8,6 +8,8 @@ export interface StreetMapData {
   footprints: Rect[];
   fountain: { x: number; z: number; r: number };
   labels: { text: string; x: number; z: number }[];
+  /** 작은 갤러리의 문 앞. 지도가 좁아 이름은 적지 않고 표시만 한다(이름은 풀이 글로 단다) */
+  galleries: { name: string; x: number; z: number }[];
 }
 /** 지도 둘레에 두는 여백 */
 export const STREET_MAP_PAD = 2;
@@ -27,9 +29,10 @@ export function streetMapData(plan: ArtStreetPlan): StreetMapData {
       { text: '광장', x: fountain.x, z: (square.rect[1] + fountain.z - fountain.r) / 2 },
       { text: '카페', x: mid(tables.map((one) => one.x)), z: mid(tables.map((one) => one.z)) },
       { text: '음악 골목', x: music.x, z: music.z },
-      { text: '회화관(준비 중)', x: (forecourt[0] + forecourt[2]) / 2, z: (forecourt[1] + forecourt[3]) / 2 },
+      { text: '회화관', x: (forecourt[0] + forecourt[2]) / 2, z: (forecourt[1] + forecourt[3]) / 2 },
       { text: '박물관 지구 ←', x: (passage.x0 + passage.x1) / 2, z: 0 },
     ],
+    galleries: plan.galleries.map((one) => ({ name: one.name, x: one.door.stand.position[0], z: one.door.stand.position[2] })),
   };
 }
 
@@ -52,6 +55,11 @@ export function createStreetMap(data: StreetMapData, options: { size: number; on
     ...data.footprints.map((one) => svg('rect', { ...rectAttrs(one), class: 'streetmap-building' })),
     ...data.floors.map((one) => svg('rect', { ...rectAttrs(one), class: 'streetmap-floor' })),
     svg('circle', { cx: data.fountain.x, cy: data.fountain.z, r: data.fountain.r, class: 'streetmap-fountain' }),
+    ...data.galleries.map((one) => {
+      const mark = svg('circle', { cx: one.x, cy: one.z, r: 1.5, class: 'streetmap-gallery' });
+      mark.append(svg('title', {}, one.name));
+      return mark;
+    }),
     ...data.labels.map((one) => svg('text', { x: one.x, y: round(one.z + font * 0.35), 'font-size': font, class: 'streetmap-label' }, one.text)),
     me,
   );

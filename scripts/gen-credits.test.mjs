@@ -76,7 +76,7 @@ describe('creditsMarkdown', () => {
     });
 
     it('안내 문구는 박물관 지구는 직접 만들었고 예술의 거리는 CC0 공개 자료를 함께 썼다고 말한다', () => {
-      expect(withStreet).toContain('박물관 지구의 거리와 다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다.');
+      expect(withStreet).toContain('박물관 지구의 거리와 다섯 박물관과 회화관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다.');
       expect(withStreet).toContain("예술의 거리는 직접 만든 모델에 CC0 로 공개된 재질을 함께 썼고, 쓴 자료는 아래 '거리에 쓴 공개 자료'에 적었습니다.");
       expect(withStreet).not.toContain('외부 이미지·음원·건축 모델은 쓰지 않았고');
       expect(withStreet).toContain('실제 기관과 관계가 없습니다');
@@ -89,6 +89,58 @@ describe('creditsMarkdown', () => {
 
     it('스미스소니언·국가유산청의 공식 서비스가 아니라는 문구가 그대로 있다', () => {
       expect(withStreet).toContain('스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.');
+    });
+  });
+
+  describe('전시 그림', () => {
+    const painting = (over) => ({
+      id: 'si-p-a', source: 'smithsonian', title: 'Roses [study]', artist: 'Walter Shirlaw, born Paisley, Scotland 1838-died Madrid, Spain 1909',
+      date: 'before 1888', holder: 'Smithsonian American Art Museum', license: 'CC0',
+      attribution: 'Smithsonian American Art Museum, Smithsonian Open Access (CC0)',
+      sourceUrl: 'https://example.org/p/a', licenseEvidenceUrl: 'https://www.si.edu/openaccess', verifiedAt: '2026-11-13', ...over,
+    });
+    const paintings = [painting({}), painting({ id: 'si-p-b', title: 'Moonlight', sourceUrl: 'https://example.org/p/b' })];
+    const withPaintings = creditsMarkdown([item({})], [], paintings);
+
+    it('그림마다 "+ " 로 시작하는 줄이 하나씩 있고 작가·출처표시·라이선스·원본·확인일을 싣는다', () => {
+      expect(withPaintings).toContain('## 전시 그림 2점');
+      const lines = withPaintings.split('\n').filter((line) => line.startsWith('+ '));
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toContain('Roses \\[study\\]');
+      expect(lines[0]).toContain('Walter Shirlaw, born Paisley, Scotland 1838-died Madrid, Spain 1909');
+      expect(lines[0]).toContain('before 1888');
+      expect(lines[0]).toContain('Smithsonian American Art Museum, Smithsonian Open Access (CC0)');
+      expect(lines[0]).toContain('CC0 (퍼블릭 도메인)');
+      expect(lines[0]).toContain('원본 <https://example.org/p/a>');
+      expect(lines[0]).toContain('확인일 2026-11-13');
+    });
+
+    it('그림의 줄은 유물의 "- " 줄 수와 유물 건수 제목을 바꾸지 않는다', () => {
+      expect(withPaintings.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(1);
+      expect(withPaintings).toContain('## 전시 유물 1건');
+    });
+
+    it('그림을 어떻게 골랐고 무엇을 바꿨는지 밝힌다', () => {
+      expect(withPaintings).toContain('이미지의 이용조건이 CC0 로 표시된 것');
+      expect(withPaintings).toContain('크기를 줄이고 WebP 로 바꿨을 뿐');
+    });
+
+    it('회화관(SALON)의 이름도 지은 이름으로 밝히고, 그림이 회화관에도 걸렸다고 적는다', () => {
+      expect(withPaintings).toContain('박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE, SALON)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.');
+      expect(withPaintings).toContain('예술의 거리와 회화관(06 SALON)에 건 그림입니다.');
+    });
+
+    it('갤러리 이름이 지어낸 이름이라고 밝힌다', () => {
+      expect(withPaintings).toContain('갤러리 이름(들녘 화랑, 식탁 화랑, 물결 화랑)은 이 거리를 위해 지은 이름으로 실제 화랑이나 기관과 관계가 없습니다.');
+    });
+
+    it('그림이 없으면 그 항목을 쓰지 않는다', () => {
+      expect(text).not.toContain('전시 그림');
+      expect(creditsMarkdown([item({})], [], [])).not.toContain('전시 그림');
+    });
+
+    it('스미스소니언·국가유산청의 공식 서비스가 아니라는 문구가 그대로 있다', () => {
+      expect(withPaintings).toContain('스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.');
     });
   });
 });

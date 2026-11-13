@@ -5,6 +5,7 @@
 // 건물은 길을 따라 걸을 때의 왼쪽(l)·오른쪽(r)과 길을 따라 잰 거리 s0~s1 로 적는다. 광장과 앞마당의 건물은 변(edge)과 그 변을 따라 잰 좌표로 적는다.
 // 배치 수치는 data/artstreet-layout.json 한 곳에 있고 Blender 스크립트(scripts/blender/)도 같은 파일을 읽는다.
 import raw from '../../data/artstreet-layout.json';
+import { buildGalleryRooms, type GalleryRoom } from './galleryPlan';
 import { box, subtractRect, yawToward, type Box, type Interactable, type Rect, type Walkable } from './types';
 
 export type Zone = 'a1' | 'a2' | 'sq' | 'b';
@@ -83,7 +84,13 @@ export interface ArtStreetLayout {
   extras: { bicycle: Spot; posterColumn: Spot; flowerCart: Spot };
   /** 미술관 문 앞의 기둥 넷(x 자리)과 기둥이 선 줄(z) */
   portico: { columns: number[]; z: number };
-  signs: { text: '준비 중' | '06 SALON · 회화관'; x: number; y: number; z: number; face: [number, number] }[];
+  /** 표지의 글자: 갤러리의 이름(가상의 이름), 미술관 문 옆의 "입구"와 미술관의 이름 */
+  signs: { text: string; x: number; y: number; z: number; face: [number, number] }[];
+  /**
+   * 작은 갤러리 셋. id 는 그림 목록(data/paintings.json)의 place 와 같다. name 은 가상의 이름이고 about 은 걸린 그림의 갈래다.
+   * sign 은 이름을 쓰는 표지(signs 의 순서), door 는 구운 건물의 문 자리, face 는 문이 보는 쪽, wall 은 방의 벽 색이다.
+   */
+  galleries: { id: 'g1' | 'g2' | 'g3'; building: string; name: string; about: string; sign: number; door: Spot; face: [number, number]; wall: string }[];
 }
 export interface SignBoard {
   text: ArtStreetLayout['signs'][number]['text'];
@@ -106,8 +113,14 @@ export interface ArtStreetPlan {
   signBoards: SignBoard[];
   /** 건물이 차지한 자리(layout.buildings 와 같은 순서) */
   footprints: Rect[];
+  /** 작은 갤러리의 방(거리에서 멀리 떨어진 자리에 있고 문으로 드나든다) */
+  galleries: GalleryRoom[];
+  /** 미술관(회화관) 앞: 나왔을 때와 지도에서 골랐을 때 서는 곳 (문을 등진다) */
+  museum: { front: { position: [number, number, number]; yaw: number } };
 }
 
+/** 미술관의 이름을 쓰는 큰 표지 */
+export const MUSEUM_SIGN = '06 SALON · 회화관';
 const LAMP_SIZE = 0.4;
 /** 탁자와 양옆 의자를 한 상자로 막는다: x 로 ±0.85, z 로 ±0.4 */
 const TABLE_REACH = { x: 0.85, z: 0.4, height: 0.9 };
@@ -152,6 +165,103 @@ export function frontOf(layout: ArtStreetLayout, building: Building): { a: [numb
   const reach = street.half + building.setback;
   const at = (s: number) => pair(street.origin[0] + dx * s + side[0] * reach, street.origin[1] + dz * s + side[1] * reach);
   return { a: at(building.s0), b: at(building.s1), out: pair(-side[0], -side[1]) };
+}
+
+/** 그림을 거는 자리 하나: 구운 장면의 액자·화폭 앞에 사이트가 바탕지와 그림 면을 덧댄다 */
+export interface PictureSlot {
+  id: string;
+  kind: 'window' | 'easel' | 'wall';
+  /** 바탕지의 가운데 */
+  position: [number, number, number];
+  /** 그림이 보는 쪽 */
+  face: [number, number];
+  yaw: number;
+  /** 바탕지의 크기(구운 습작을 꼭 덮는다) */
+  width: number;
+  height: number;
+  /** 가로 그림에 맞춰 바탕을 넓힐 수 있는 폭. 액자는 width 와 같다(넓히지 못한다) */
+  widest: number;
+  /** "살펴보기" 를 쓸 수 있는 기준 자리와 거리 */
+  reach: [number, number, number];
+  radius: number;
+}
+
+/** 쇼윈도의 액자는 건물 앞면에서 이만큼(1.2 − inset) 안쪽에 선다. scripts/blender/artstreet.py 의 easel_and_frame 과 같은 수치다. */
+const WINDOW_DEPTH = 1.2;
+/** 금빛 테두리의 폭 */
+const FRAME_BORDER = 0.09;
+/** 액자 면에서 습작(0.02 + 둥근 면 0.004) 바로 앞 */
+const WINDOW_LIFT = 0.027;
+/** 길에 선 이젤의 화폭: 습작 0.58 × 0.76, 가운데 높이 1.15, 화폭 자리에서 습작(0.03 + 0.004) 바로 앞 */
+/** 이젤에는 구운 화폭보다 넓은 가로 화폭을 덧대어 올릴 수 있다(widest). */
+const EASEL = { width: 0.58, height: 0.76, widest: 0.95, centerY: 1.15, lift: 0.037 };
+
+/** 그림을 거는 자리: 쇼윈도의 액자 셋과 길의 이젤 여섯 */
+export function pictureSlots(layout: ArtStreetLayout): PictureSlot[] {
+  const slots: PictureSlot[] = [];
+  for (const one of layout.windows) {
+    const building = layout.buildings.find((b) => b.id === one.building);
+    if (!building) throw new Error(`쇼윈도의 건물 ${one.building} 이 없다`);
+    const { a, b, out } = frontOf(layout, building);
+    const span = building.s1 - building.s0;
+    const t = ((one.s0 + one.s1) / 2 - building.s0) / span;
+    const front = pair(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+    const back = -(WINDOW_DEPTH - one.frame.inset) + WINDOW_LIFT;
+    slots.push({
+      id: `window-${one.building}`,
+      kind: 'window',
+      position: [front[0] + out[0] * back, one.frame.centerY, front[1] + out[1] * back],
+      face: out,
+      yaw: Math.atan2(out[0], out[1]),
+      width: one.frame.width - FRAME_BORDER * 2,
+      height: one.frame.height - FRAME_BORDER * 2,
+      widest: one.frame.width - FRAME_BORDER * 2,
+      reach: [front[0], 1.5, front[1]],
+      radius: 3,
+    });
+  }
+  layout.easels.forEach((one, index) => {
+    slots.push({
+      id: `easel-${index}`,
+      kind: 'easel',
+      position: [one.x + one.face[0] * EASEL.lift, EASEL.centerY, one.z + one.face[1] * EASEL.lift],
+      face: one.face,
+      yaw: Math.atan2(one.face[0], one.face[1]),
+      width: EASEL.width,
+      height: EASEL.height,
+      widest: EASEL.widest,
+      reach: [one.x + one.face[0] * 0.5, 1.5, one.z + one.face[1] * 0.5],
+      radius: 2.4,
+    });
+  });
+  return slots;
+}
+
+/**
+ * 자리마다 그림을 하나씩 나눈다. 자리와 그림을 비율 순으로 세워, 비율 차이의 합이 가장 작게 짝짓는다
+ * (세로 액자에는 가장 덜 넓적한 그림이, 넓은 액자에는 가장 넓적한 그림이 간다).
+ * 비율이 같으면 앞선 자리, id 가 앞선 그림이 먼저이므로 같은 입력이면 늘 같은 결과다. 자리나 그림이 모자라면 있는 만큼만 건다.
+ */
+export function assignPictures<T extends { id: string; pixels: [number, number] }>(slots: PictureSlot[], pictures: T[]): { slot: PictureSlot; picture: T }[] {
+  const s = slots.map((slot, order) => ({ slot, order, shape: Math.log(slot.widest / slot.height) })).sort((a, b) => a.shape - b.shape || a.order - b.order);
+  const p = pictures.map((picture) => ({ picture, shape: Math.log(picture.pixels[0] / picture.pixels[1]) })).sort((a, b) => a.shape - b.shape || (a.picture.id < b.picture.id ? -1 : a.picture.id > b.picture.id ? 1 : 0));
+  // 적은 쪽(few)의 모두를 많은 쪽(many)에 순서를 지켜 짝짓는다: cost[i][j] = few 의 앞 i 개를 many 의 앞 j 개 안에 짝지은 가장 작은 합
+  const swap = p.length > s.length;
+  const few: { shape: number }[] = swap ? s : p;
+  const many: { shape: number }[] = swap ? p : s;
+  const cost = Array.from({ length: few.length + 1 }, (_, i) => Array.from({ length: many.length + 1 }, () => (i === 0 ? 0 : Infinity)));
+  for (let i = 1; i <= few.length; i++)
+    for (let j = i; j <= many.length; j++) cost[i][j] = Math.min(cost[i][j - 1], cost[i - 1][j - 1] + Math.abs(few[i - 1].shape - many[j - 1].shape));
+  const pairs: [number, number][] = [];
+  for (let i = few.length, j = many.length; i > 0; j--) {
+    if (cost[i][j] === cost[i][j - 1]) continue;
+    pairs.push([i - 1, j - 1]);
+    i--;
+  }
+  return pairs
+    .map(([f, m]) => ({ slot: s[swap ? f : m], picture: p[swap ? m : f].picture }))
+    .sort((a, b) => a.slot.order - b.slot.order)
+    .map(({ slot, picture }) => ({ slot: slot.slot, picture }));
 }
 
 const footprintOf = (layout: ArtStreetLayout, building: Building): Rect => {
@@ -219,8 +329,26 @@ export function buildArtStreetPlan(layout: ArtStreetLayout = raw as unknown as A
     seat: { position: [seat.x, 0, seat.z], yaw: yawToward(seat.face[0], seat.face[1]) },
   }));
 
+  // 작은 갤러리: 방은 거리에서 멀리 떨어진 자리에 있어 벽만 더하면 된다. 문으로만 드나든다.
+  const galleries = buildGalleryRooms(layout);
+  for (const room of galleries) {
+    colliders.push(...room.colliders);
+    interactables.push(
+      { id: `artstreet-gallery-${room.id}`, kind: 'gallery', position: room.door.position, radius: room.door.radius, label: `${room.name} 들어가기`, gallery: room.id },
+      { id: `artstreet-leave-${room.id}`, kind: 'leave', position: room.exit.position, radius: room.exit.radius, label: '거리로 나가기', gallery: room.id },
+      { id: `artstreet-gallery-seat-${room.id}`, kind: 'bench', position: [room.bench.position[0], 0.6, room.bench.position[2]], radius: 1.4, label: '앉기', seat: room.bench },
+    );
+  }
+
+  // 미술관(회화관)의 문: 가운데 두 기둥 사이, 건물 앞면 바로 앞. 실내는 따로 짓고 문으로만 드나든다.
+  const doorX = (layout.portico.columns[1] + layout.portico.columns[2]) / 2;
+  const frontZ = layout.forecourt[3];
+  interactables.push({ id: 'artstreet-museum', kind: 'enter', position: [doorX, 1.4, frontZ - 0.5], radius: 2.6, label: '06 SALON 들어가기', museum: 'salon' });
+
   return {
     layout,
+    galleries,
+    museum: { front: { position: [doorX, 0, frontZ - 4.5], yaw: yawToward(0, -1) } },
     walkable: { colliders, groundHeightAt: () => 0 },
     interactables,
     spawn: { position: [passage.swapX + 0.5, 0, 0], yaw: yawToward(1, 0) },
@@ -231,8 +359,8 @@ export function buildArtStreetPlan(layout: ArtStreetLayout = raw as unknown as A
       text: sign.text,
       position: [sign.x - sign.face[0] * 0.004, sign.y, sign.z - sign.face[1] * 0.004],
       yaw: Math.atan2(sign.face[0], sign.face[1]),
-      width: sign.text === '준비 중' ? 0.9 : 3.6,
-      height: sign.text === '준비 중' ? 0.34 : 0.56,
+      width: sign.text === MUSEUM_SIGN ? 3.6 : 0.9,
+      height: sign.text === MUSEUM_SIGN ? 0.56 : 0.34,
     })),
     footprints,
   };

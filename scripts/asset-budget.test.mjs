@@ -61,3 +61,28 @@ describe.skipIf(!existsSync(ART))('예술의 거리 에셋 용량', () => {
     for (const file of files) expect(used.has(file), file).toBe(true);
   });
 });
+
+// 그림 파일(public/models/paintings). git 에 없고 Blob 에 올린다. 목록(data/paintings.json)에 있는 파일만, 빠짐없이 있어야 한다.
+const PAINT = 'public/models/paintings';
+
+describe.skipIf(!existsSync(PAINT))('그림 파일 용량', () => {
+  const files = existsSync(PAINT) ? walk(PAINT) : [];
+  const listed = () =>
+    JSON.parse(readFileSync('data/paintings.json', 'utf8')).flatMap((one) => [one.image, one.imageSmall, one.imageLarge].map((path) => join('public', path)));
+
+  it('그림 폴더는 250MB 이하', () => {
+    expect(files.reduce((sum, file) => sum + statSync(file).size, 0)).toBeLessThanOrEqual(250 * MB);
+  });
+  it('목록의 그림 파일이 모두 있다', () => {
+    for (const file of listed()) expect(existsSync(file), file).toBe(true);
+  });
+  it('폴더에는 목록에 있는 그림 파일만 있다', () => {
+    expect([...files].sort()).toEqual([...new Set(listed())].sort());
+  });
+  it('걸어 두는 그림 한 장은 1.5MB 이하, 낮음 품질용은 0.5MB 이하', () => {
+    for (const one of JSON.parse(readFileSync('data/paintings.json', 'utf8'))) {
+      expect(statSync(join('public', one.image)).size, one.image).toBeLessThanOrEqual(1.5 * MB);
+      expect(statSync(join('public', one.imageSmall)).size, one.imageSmall).toBeLessThanOrEqual(0.5 * MB);
+    }
+  });
+});

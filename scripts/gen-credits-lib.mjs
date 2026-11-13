@@ -12,14 +12,29 @@ const LICENSE_LABELS = { CC0: 'CC0 (퍼블릭 도메인)', 'KOGL-1': '공공누�
 
 const escape = (text) => String(text).replace(/\s+/g, ' ').replace(/([\\|\[\]<>*_`])/g, '\\$1');
 
-const DISTRICT = '다섯 박물관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다.';
-const NAMES = '박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.';
+const DISTRICT = '다섯 박물관과 회화관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다.';
+const NAMES = '박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE, SALON)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.';
 
 /**
+ * paintings: data/paintings.json 의 항목 (예술의 거리에 건 그림). 없으면 그 항목을 쓰지 않는다.
  * street: data/street-sources.json 의 sources (예술의 거리에 쓴 외부 공개 자료). 없으면 그 항목을 쓰지 않는다.
  * 거리 자료의 줄은 "* " 로 시작해, 유물의 "- " 줄과 섞이지 않는다.
  */
-export function creditsMarkdown(manifest, street = []) {
+export function creditsMarkdown(manifest, street = [], paintings = []) {
+  // 그림의 줄은 "+ " 로 시작해, 유물의 "- " 줄이나 거리 자료의 "* " 줄과 섞이지 않는다.
+  const paintingLines = paintings.length
+    ? [
+        '',
+        `## 전시 그림 ${paintings.length}점`,
+        '',
+        '예술의 거리와 회화관(06 SALON)에 건 그림입니다. 출처의 기록과 이미지의 이용조건이 CC0 로 표시된 것 가운데, 작가가 세상을 떠난 지 70년이 넘었거나 작가를 알 수 없는 1880년 이전의 작품만 실었습니다. 그림은 화면에 맞게 크기를 줄이고 WebP 로 바꿨을 뿐, 자르거나 색을 고치지 않았습니다. CC0 자료는 출처표시 의무가 없지만 이 사이트는 작가와 소장처, 원본 주소를 함께 적습니다. 갤러리 이름(들녘 화랑, 식탁 화랑, 물결 화랑)은 이 거리를 위해 지은 이름으로 실제 화랑이나 기관과 관계가 없습니다.',
+        '',
+        ...paintings.map(
+          (one) =>
+            `+ **${escape(one.title)}** / ${escape([one.artist || '작가 미상', one.date].filter(Boolean).join(', '))} / ${escape(one.attribution)} / ${LICENSE_LABELS[one.license] ?? escape(one.license)} / 원본 <${one.sourceUrl}> / 확인일 ${one.verifiedAt}`,
+        ),
+      ]
+    : [];
   const built = street.length
     ? `박물관 지구의 거리와 ${DISTRICT} 예술의 거리는 직접 만든 모델에 CC0 로 공개된 재질을 함께 썼고, 쓴 자료는 아래 '거리에 쓴 공개 자료'에 적었습니다. ${NAMES}`
     : `거리와 ${DISTRICT} 외부 이미지·음원·건축 모델은 쓰지 않았고, ${NAMES}`;
@@ -70,5 +85,6 @@ export function creditsMarkdown(manifest, street = []) {
       out.push(`- **${escape(item.title)}** / ${escape(item.attribution)} / ${LICENSE_LABELS[item.license] ?? escape(item.license)} / 원본 <${item.sourceUrl}> / 확인일 ${item.verifiedAt}`);
     }
   }
+  out.push(...paintingLines);
   return `${out.join('\n')}\n`;
 }

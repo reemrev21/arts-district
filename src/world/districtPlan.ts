@@ -1,5 +1,5 @@
 // 박물관 거리의 배치: 건물 자리, 길, 광장, 나무·가로등·의자, 충돌과 높낮이를 순수 계산으로 정한다.
-import { MUSEUMS, type MuseumId } from '../data/museums';
+import { MUSEUMS, type DistrictId } from '../data/museums';
 import { PASSAGE } from './passagePlan';
 import {
   box,
@@ -41,7 +41,7 @@ export interface Podium {
   back?: number;
 }
 export interface Site {
-  id: MuseumId;
+  id: DistrictId;
   placement: Placement;
   podium: Podium;
   /** 건물이 차지하는 자리 (건물 기준 좌표: 문이 원점, 앞이 +z) */
@@ -67,7 +67,7 @@ const disc = (cx: number, cz: number, r: number, count = 45): Rect[] => {
 };
 
 export const COSMOS_DRUM = { x: 0, z: -21.5, r: 21 };
-export const SITES: Record<MuseumId, Site> = {
+export const SITES: Record<DistrictId, Site> = {
   cosmos: {
     id: 'cosmos',
     placement: { x: -62, z: -28, flip: false },
@@ -169,7 +169,7 @@ export interface DistrictPlan {
   /** 지도 안내판: 자리와 보는 방향 */
   signs: Seat[];
   /** 박물관 이름 기둥 */
-  totems: { id: MuseumId; x: number; z: number; face: [number, number] }[];
+  totems: { id: DistrictId; x: number; z: number; face: [number, number] }[];
   crossings: number[];
   towers: Tower[];
   colliders: Box[];
@@ -182,13 +182,13 @@ export interface DistrictPlan {
 }
 
 /** 박물관 문 앞 (나왔을 때 서는 자리) */
-export function arrival(id: MuseumId): { position: [number, number, number]; yaw: number } {
+export function arrival(id: DistrictId): { position: [number, number, number]; yaw: number } {
   const site = SITES[id];
   const [x, z] = placePoint(site.placement, 0, 2.4);
   return { position: [x, PAVE + site.podium.height, z], yaw: yawToward(0, site.placement.flip ? -1 : 1) };
 }
 /** 박물관 문 (거리 좌표) */
-export function doorOf(id: MuseumId): { position: [number, number, number]; inward: [number, number] } {
+export function doorOf(id: DistrictId): { position: [number, number, number]; inward: [number, number] } {
   const site = SITES[id];
   return { position: [site.placement.x, PAVE + site.podium.height, site.placement.z], inward: [0, site.placement.flip ? 1 : -1] };
 }

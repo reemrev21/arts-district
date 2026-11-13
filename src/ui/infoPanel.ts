@@ -1,5 +1,6 @@
 // 유물 정보 패널. 외부에서 온 문자열은 모두 글자(textContent·텍스트 노드)로만 넣는다. 줄바꿈만 <br> 요소로 만든다.
 import type { ExhibitInfo } from '../data/catalog';
+import type { PaintingInfo } from '../data/paintings';
 
 const SOURCE_NAMES: Record<ExhibitInfo['source'], string> = {
   smithsonian: 'Smithsonian Open Access',
@@ -105,6 +106,51 @@ export function renderInfoPanel(info: ExhibitInfo): HTMLElement {
   // 출처와 이용조건: 유물마다 반드시 보여 준다.
   const rights = el('dl', 'info-rights');
   row(rights, '데이터 출처', SOURCE_NAMES[info.source] ?? info.source);
+  row(rights, '이용조건', link(info.licenseEvidenceUrl, info.licenseLabel));
+  row(rights, '출처표시', info.attribution);
+  row(rights, '원본', link(info.sourceUrl, '원본 페이지 열기'));
+  row(rights, '확인일', info.verifiedAt);
+  panel.append(rights);
+
+  return panel;
+}
+
+const PAINTING_SOURCE_NAMES: Record<PaintingInfo['source'], string> = {
+  smithsonian: 'Smithsonian Open Access',
+  met: 'The Metropolitan Museum of Art Open Access',
+};
+
+const cm = (value: number) => String(Math.round(value * 10) / 10);
+
+/** 그림 정보 패널. 유물 패널과 같은 모양에 작가·연도·크기 줄이 더 있다. 번역은 제목과 소장처뿐이고 설명은 출처 원문이다. */
+export function renderPaintingPanel(info: PaintingInfo): HTMLElement {
+  const panel = el('article', 'info-panel');
+
+  panel.append(el('h2', 'info-title', oneLine(info.titleKo)));
+  if (info.title && info.title !== info.titleKo) panel.append(el('p', 'info-original', oneLine(info.title)));
+
+  panel.append(el('p', 'info-artist', [oneLine(info.artist) || '작가 미상', oneLine(info.date)].filter(Boolean).join(', ')));
+  if (info.heightCm && info.widthCm) panel.append(el('p', 'info-size', `${cm(info.heightCm)} × ${cm(info.widthCm)} cm`));
+
+  const holder = el('p', 'info-holder', info.holderKo);
+  if (info.holder !== info.holderKo) holder.append(el('span', 'info-holder-original', info.holder));
+  panel.append(holder);
+
+  if (info.description) {
+    const description = el('div', 'info-description');
+    appendText(description, info.description);
+    panel.append(description);
+  }
+
+  if (info.facts.length) {
+    const facts = el('dl', 'info-facts');
+    for (const [label, value] of info.facts) row(facts, label, value);
+    panel.append(facts);
+  }
+
+  // 출처와 이용조건: 그림마다 반드시 보여 준다.
+  const rights = el('dl', 'info-rights');
+  row(rights, '데이터 출처', PAINTING_SOURCE_NAMES[info.source] ?? info.source);
   row(rights, '이용조건', link(info.licenseEvidenceUrl, info.licenseLabel));
   row(rights, '출처표시', info.attribution);
   row(rights, '원본', link(info.sourceUrl, '원본 페이지 열기'));

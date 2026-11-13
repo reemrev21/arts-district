@@ -1,5 +1,5 @@
 // 도슨트 컨트롤러: 투어 진행 순서·말하기·관람 자리·도슨트 화면을 묶는다. 앱(이동·전환·살펴보기·소리)과는 DocentHost 로만 이야기한다.
-import type { ExhibitInfo } from '../data/catalog';
+import type { DocentInfo } from './ui';
 import type { MuseumId } from '../data/museums';
 import type { Slot } from '../world/plan';
 import type { Box, Rect } from '../world/types';
@@ -24,7 +24,7 @@ export interface DocentHost {
   colliders(): readonly Box[];
   /** 불러온 모델의 실제 경계. 아직 불러오지 않았거나 실패했으면 null(그때는 자리 정보만으로 관람 자리를 잡는다) */
   bounds(id: string): ModelBounds | null;
-  info(id: string): ExhibitInfo | null;
+  info(id: string): DocentInfo | null;
   camera(): { fov: number; aspect: number };
   position(): { x: number; y: number; z: number };
   yaw(): number;

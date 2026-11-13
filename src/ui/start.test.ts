@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CREDITS_URL, DISCLAIMER } from './credits';
 import { createStart } from './start';
 
-const counts = { heritage: 28, atelier: 35, archive: 31, natura: 99, cosmos: 11 };
+const counts = { heritage: 28, atelier: 35, archive: 31, natura: 99, cosmos: 11, salon: 84 };
 const open = (over: Partial<Parameters<typeof createStart>[0]> = {}) => {
   createStart({ counts, webgl: true, onEnter: () => {}, ...over }).show();
   return document.querySelector('.start') as HTMLElement;
@@ -40,10 +40,14 @@ describe('시작 화면', () => {
     expect(link.getAttribute('href')).toBe(CREDITS_URL);
   });
 
-  it('다섯 박물관과 유물 수를 보여 주고, 합계를 소개 글에 적는다', () => {
+  it('여섯 박물관과 수를 보여 주고, 소개 글의 합계는 3D 유물만 센다', () => {
     const root = open();
-    expect(root.querySelectorAll('.directory li')).toHaveLength(5);
-    expect(root.querySelector('.start-lead')?.textContent).toContain('204점');
+    const rows = [...root.querySelectorAll('.directory li')];
+    expect(rows).toHaveLength(6);
+    expect(rows[0].querySelector('.directory-count')?.textContent).toBe('28점');
+    expect(rows[5].querySelector('.directory-name')?.textContent).toBe('SALON');
+    expect(rows[5].querySelector('.directory-count')?.textContent).toBe('그림 84점');
+    expect(root.querySelector('.start-lead')?.textContent).toContain('3D 유물 204점');
   });
 
   it('WebGL 이 없으면 입장 버튼 대신 안내를 보이고, 출처는 그대로 둔다', () => {

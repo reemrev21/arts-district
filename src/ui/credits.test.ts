@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { ExhibitInfo } from '../data/catalog';
+import type { PaintingInfo } from '../data/paintings';
 import { UNOFFICIAL_NOTE } from '../docent/ui';
 import { CREDITS_TITLE, DOCENT_NOTE, DISCLAIMER, renderCredits, renderCreditsPage } from './credits';
 
@@ -90,6 +91,8 @@ describe('renderCredits', () => {
     const text = renderCredits([khs], []).textContent!;
     expect(text).toContain('외부 이미지·음원·건축 모델은 쓰지 않았고');
     expect(text).toContain('실제 기관과 관계가 없습니다');
+    expect(text).toContain('다섯 박물관과 회화관의 건물');
+    expect(text).toContain('박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE, SALON)은');
   });
 
   it('거리에 쓴 공개 자료가 있으면 자료마다 이름과 자료 페이지 링크, CC0, 확인한 날짜를 싣고 안내 문구를 바꾼다', () => {
@@ -110,6 +113,75 @@ describe('renderCredits', () => {
   it('거리에 쓴 공개 자료가 없으면 그 항목이 없다', () => {
     const heads = [...renderCredits([khs], []).querySelectorAll('.credits-source h3')].map((one) => one.textContent);
     expect(heads).not.toContain('거리에 쓴 공개 자료');
+  });
+
+  describe('전시 그림', () => {
+    const painting = (over: Partial<PaintingInfo>): PaintingInfo => ({
+      id: 'si-p-a',
+      source: 'smithsonian',
+      title: 'Roses',
+      titleKo: '장미',
+      artist: 'Walter Shirlaw, born Paisley, Scotland 1838-died Madrid, Spain 1909',
+      date: 'before 1888',
+      holder: 'Smithsonian American Art Museum',
+      holderKo: '스미스소니언 미국미술관',
+      description: '',
+      facts: [],
+      topics: [],
+      image: '/models/paintings/si-p-a.webp',
+      imageSmall: '/models/paintings/si-p-a_1k.webp',
+      imageLarge: '/models/paintings/si-p-a_4k.webp',
+      license: 'CC0',
+      licenseLabel: 'CC0 (퍼블릭 도메인)',
+      attribution: 'Smithsonian American Art Museum, Smithsonian Open Access (CC0)',
+      sourceUrl: 'https://example.org/p/a',
+      licenseEvidenceUrl: 'https://www.si.edu/openaccess',
+      verifiedAt: '2026-11-13',
+      place: 'g2',
+      pixels: [1616, 2048],
+      ...over,
+    });
+
+    it('"전시 그림 N점" 구역에 그림마다 제목·작가·출처표시·라이선스·확인일과 원본 링크를 싣는다', () => {
+      const el = renderCredits([khs], [], [painting({}), painting({ id: 'si-p-b', sourceUrl: 'javascript:alert(1)' })]);
+      const section = el.querySelector('.credits-paintings')!;
+      expect(section.querySelector('h2')!.textContent).toBe('전시 그림 2점');
+      const rows = [...section.querySelectorAll('.credits-painting')];
+      expect(rows).toHaveLength(2);
+      expect(rows[0].textContent).toContain('장미');
+      expect(rows[0].textContent).toContain('Roses');
+      expect(rows[0].textContent).toContain('Walter Shirlaw');
+      expect(rows[0].textContent).toContain('Smithsonian American Art Museum, Smithsonian Open Access (CC0)');
+      expect(rows[0].textContent).toContain('CC0 (퍼블릭 도메인)');
+      expect(rows[0].textContent).toContain('2026-11-13');
+      expect([...section.querySelectorAll('.credits-painting a')].map((a) => a.getAttribute('href'))).toEqual(['https://example.org/p/a']);
+    });
+
+    it('그림 줄은 유물 줄 수와 비공식 안내 문구를 바꾸지 않는다', () => {
+      const el = renderCredits([item({}), khs], [], [painting({})]);
+      expect(el.querySelectorAll('.credits-item')).toHaveLength(2);
+      expect(el.querySelector('.credits-disclaimer')!.textContent).toBe(DISCLAIMER);
+      expect(el.textContent).toContain('전시 유물 2건');
+    });
+
+    it('그림이 회화관에도 걸렸다고 적는다', () => {
+      expect(renderCredits([khs], [], [painting({})]).querySelector('.credits-paintings')!.textContent).toContain('예술의 거리와 회화관(06 SALON)에 건 그림입니다.');
+    });
+
+    it('갤러리 이름이 지어낸 이름이라고 밝힌다', () => {
+      expect(renderCredits([khs], [], [painting({})]).querySelector('.credits-paintings')!.textContent).toContain(
+        '갤러리 이름(들녘 화랑, 식탁 화랑, 물결 화랑)은 이 거리를 위해 지은 이름으로 실제 화랑이나 기관과 관계가 없습니다.',
+      );
+    });
+
+    it('그림이 없으면 그 구역이 없다', () => {
+      expect(renderCredits([khs], [], []).querySelector('.credits-paintings')).toBeNull();
+      expect(renderCredits([khs]).textContent).not.toContain('전시 그림');
+    });
+
+    it('그림 제목에 든 HTML 은 글자로만 보인다', () => {
+      expect(renderCredits([khs], [], [painting({ titleKo: '<img src=x onerror=1>' })]).querySelector('img')).toBeNull();
+    });
   });
 
   it('페이지에는 제목과 사이트로 돌아가는 링크, 출처 목록이 함께 있다', () => {
