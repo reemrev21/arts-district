@@ -18,7 +18,7 @@
 
 ## 예술의 거리에 쓰는 외부 자료
 
-예술의 거리(시험 토막, `public/artstreet/`)는 유물이 아닌 재질에 한해 외부 공개 자료를 씁니다. 위의 유물 규칙은 그대로이고, 아래는 거리 재질에만 해당합니다.
+예술의 거리(`public/artstreet/`)는 유물이 아닌 재질에 한해 외부 공개 자료를 씁니다. 위의 유물 규칙은 그대로이고, 아래는 거리 재질에만 해당합니다.
 
 - **CC0 로 공개된 자료만 쓴다.** 받는 곳은 모든 자료를 CC0 로 공개하는 Poly Haven 한 곳입니다(<https://polyhaven.com/license>). `scripts/street-sources/` 가 거기서만 받아 `data/street-sources.json` 에 이름·자료 페이지·이용조건 근거·확인일을 적고, CC0 가 아닌 기록은 검사에서 걸립니다. 이 검사를 느슨하게 바꾸지 않고, 다른 사이트의 자료나 CC0 가 아닌 자료를 더하려면 먼저 사용자와 이용조건을 확인합니다.
 - **`data/street-sources.json` 을 손으로 고치지 않는다.** `npm run street:fetch` 로만 씁니다.
