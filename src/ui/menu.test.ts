@@ -192,3 +192,33 @@ describe('설정', () => {
     expect(link.rel).toContain('noopener');
   });
 });
+
+describe('예술의 거리', () => {
+  const withArt: MapData = { ...map, artStreet: [52, 30, 92, 39] };
+  const makeArt = () => {
+    const onArtStreet = vi.fn();
+    const menu = createMenu({ map: withArt, counts, settings, onSettings: vi.fn(), onClose: vi.fn(), onTravel: vi.fn(), onEnter: vi.fn(), onFloor: vi.fn(), onRoom: vi.fn(), onExit: vi.fn(), onArtStreet });
+    return { menu, onArtStreet };
+  };
+
+  it('지구 지도의 "예술의 거리 →" 를 누르면 예술의 거리로 가자고 알린다', () => {
+    const { onArtStreet } = makeArt();
+    const mark = document.querySelector('.chart-art')!;
+    expect(mark.textContent).toBe('예술의 거리 →');
+    mark.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(onArtStreet).toHaveBeenCalledTimes(1);
+  });
+
+  it('거리 지도를 주면 지구 지도 자리에 그것을 보이고, 거두면 지구 지도로 돌아온다', () => {
+    const { menu } = makeArt();
+    const chart = document.querySelector<SVGElement>('.menu-chart')!;
+    const streetMap = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    menu.setStreetMap(streetMap);
+    expect(streetMap.parentElement).toBe(page('map'));
+    expect(chart.style.display).toBe('none');
+    expect(document.querySelector('.menu-where-floor')!.textContent).toBe('해 질 녘의 거리');
+    menu.setStreetMap(null);
+    expect(streetMap.parentElement).toBeNull();
+    expect(chart.style.display).toBe('');
+  });
+});

@@ -1,18 +1,26 @@
 {
   "lightRange": 4,
   "common": [
-    "slice.glb",
+    "street.glb",
     "probe.hdr",
     "sky.webp"
   ],
+  "zones": [
+    "a1",
+    "a2",
+    "sq",
+    "b"
+  ],
   "low": {
-    "light": "light_1k.webp",
+    "light": "light_{zone}_1k.webp",
     "maps": [
       "c"
-    ]
+    ],
+    "tex": "tex/{material}_{map}_1k.webp",
+    "probe": "probe_1k.hdr"
   },
   "medium": {
-    "light": "light_2k.webp",
+    "light": "light_{zone}_2k.webp",
     "maps": [
       "c",
       "n",
@@ -20,7 +28,7 @@
     ]
   },
   "high": {
-    "light": "light_4k.webp",
+    "light": "light_{zone}_4k.webp",
     "maps": [
       "c",
       "n",
@@ -35,5 +43,5 @@
     "wood",
     "roof"
   ],
-  "sceneBytes": 1854084
+  "sceneBytes": 4843068
 }

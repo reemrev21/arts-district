@@ -1,52 +1,115 @@
 {
-  "ground": { "x0": 0, "x1": 30, "half": 3.5, "kerb": 0.9 },
+  "passage": { "x0": -12, "x1": 0, "half": 2.5, "height": 4.5, "swapX": -6 },
+  "streets": [
+    { "id": "main-a", "origin": [0, 0],    "dir": [1, 0],  "length": 60, "half": 3.5,  "kerb": 0.9 },
+    { "id": "main-b", "origin": [71, 11],  "dir": [0, 1],  "length": 48, "half": 4,    "kerb": 1.0 },
+    { "id": "alley",  "origin": [71, -11], "dir": [0, -1], "length": 35, "half": 1.75, "kerb": 0 }
+  ],
+  "square": { "rect": [60, -11, 82, 11], "fountain": { "x": 71, "z": 0, "r": 2.4 } },
+  "forecourt": [59, 59, 83, 69],
   "buildings": [
-    { "id": "n1", "side": "n", "x0": 0,    "x1": 7.5,  "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.1, "roof": "mansard", "wall": "ivory",      "joinery": "paint_navy",     "base": "stone",   "awning": "awning_red",      "head": "plain",    "emblem": "disc" },
-    { "id": "n2", "side": "n", "x0": 7.5,  "x1": 13.5, "setback": 0.5, "depth": 9, "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "terracotta", "joinery": "paint_cream",    "base": "plaster", "awning": "awning_cream",    "head": "arch",     "emblem": "diamond", "windowWidth": 1.0 },
-    { "id": "n3", "side": "n", "x0": 13.5, "x1": 22,   "setback": 0.2, "depth": 9, "floors": 3, "floorHeight": 3.6, "roof": "gable",   "wall": "sand",       "joinery": "paint_navy",     "base": "stone",   "awning": "awning_ochre",    "head": "pediment", "emblem": "square" },
-    { "id": "n4", "side": "n", "x0": 22,   "x1": 30,   "setback": 0.7, "depth": 9, "floors": 2, "floorHeight": 3.4, "roof": "gable",   "wall": "cream",      "joinery": "paint_burgundy", "base": "plaster", "awning": "awning_burgundy", "head": "arch",     "emblem": "disc", "windowWidth": 1.24, "shutters": false },
-    { "id": "s1", "side": "s", "x0": 0,    "x1": 9,    "setback": 0.4, "depth": 9, "floors": 3, "floorHeight": 3.4, "roof": "gable",   "wall": "sand",       "joinery": "paint_burgundy", "base": "plaster", "awning": "awning_cream",    "head": "pediment", "emblem": "diamond" },
-    { "id": "s2", "side": "s", "x0": 9,    "x1": 16,   "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.0, "roof": "mansard", "wall": "ivory",      "joinery": "paint_grey",     "base": "stone",   "awning": "awning_red",      "head": "plain",    "emblem": "square" },
-    { "id": "s3", "side": "s", "x0": 16,   "x1": 21.5, "setback": 0.6, "depth": 9, "floors": 2, "floorHeight": 3.5, "roof": "gable",   "wall": "terracotta", "joinery": "paint_cream",    "base": "plaster", "awning": "awning_burgundy", "head": "arch",     "emblem": "disc", "windowWidth": 1.24, "shutters": false },
-    { "id": "s4", "side": "s", "x0": 21.5, "x1": 30,   "setback": 0.1, "depth": 9, "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "ochre",      "joinery": "paint_navy",     "base": "stone",   "awning": "awning_cream",    "head": "pediment", "emblem": "diamond", "windowWidth": 1.0 }
+    { "id": "g1", "street": "main-a", "side": "l", "s0": -12,  "s1": 0,    "setback": -1.0, "depth": 9, "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "cream",      "joinery": "paint_grey",     "base": "stone",   "awning": "awning_cream",    "head": "plain",    "role": "gate", "zone": "a1" },
+    { "id": "n1", "street": "main-a", "side": "l", "s0": 0,    "s1": 7.5,  "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.1, "roof": "mansard", "wall": "ivory",      "joinery": "paint_navy",     "base": "stone",   "awning": "awning_red",      "head": "plain",    "emblem": "disc", "zone": "a1" },
+    { "id": "n2", "street": "main-a", "side": "l", "s0": 7.5,  "s1": 13.5, "setback": 0.5, "depth": 9, "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "terracotta", "joinery": "paint_cream",    "base": "plaster", "awning": "awning_cream",    "head": "arch",     "emblem": "diamond", "windowWidth": 1.0, "zone": "a1" },
+    { "id": "n3", "street": "main-a", "side": "l", "s0": 13.5, "s1": 22,   "setback": 0.2, "depth": 9, "floors": 3, "floorHeight": 3.6, "roof": "gable",   "wall": "sand",       "joinery": "paint_navy",     "base": "stone",   "awning": "awning_ochre",    "head": "pediment", "emblem": "square", "role": "gallery", "zone": "a1" },
+    { "id": "n4", "street": "main-a", "side": "l", "s0": 22,   "s1": 30,   "setback": 0.7, "depth": 9, "floors": 2, "floorHeight": 3.4, "roof": "gable",   "wall": "cream",      "joinery": "paint_burgundy", "base": "plaster", "awning": "awning_burgundy", "head": "arch",     "emblem": "disc", "windowWidth": 1.24, "shutters": false, "zone": "a1" },
+    { "id": "n5", "street": "main-a", "side": "l", "s0": 30,   "s1": 41,   "setback": 0.3, "depth": 9, "floors": 4, "floorHeight": 3.2, "roof": "mansard", "wall": "rose",       "joinery": "paint_grey",     "base": "stone",   "awning": "awning_cream",    "head": "pediment", "emblem": "diamond", "zone": "a2" },
+    { "id": "n6", "street": "main-a", "side": "l", "s0": 41,   "s1": 51,   "setback": 0.0, "depth": 9, "floors": 3, "floorHeight": 3.5, "roof": "gable",   "wall": "ochre",      "joinery": "paint_navy",     "base": "plaster", "awning": "awning_red",      "head": "arch",     "emblem": "square", "windowWidth": 1.0, "zone": "a2" },
+    { "id": "n7", "street": "main-a", "side": "l", "s0": 51,   "s1": 60,   "setback": 0.4, "depth": 9, "floors": 5, "floorHeight": 3.2, "roof": "mansard", "wall": "ivory",      "joinery": "paint_burgundy", "base": "stone",   "awning": "awning_ochre",    "head": "plain",    "emblem": "disc", "zone": "a2" },
+
+    { "id": "g2", "street": "main-a", "side": "r", "s0": -12,  "s1": 0,    "setback": -1.0, "depth": 9, "floors": 3, "floorHeight": 3.1, "roof": "gable",   "wall": "rose",       "joinery": "paint_cream",    "base": "plaster", "awning": "awning_red",      "head": "arch",     "role": "gate", "zone": "a1" },
+    { "id": "s1", "street": "main-a", "side": "r", "s0": 0,    "s1": 9,    "setback": 0.4, "depth": 9, "floors": 3, "floorHeight": 3.4, "roof": "gable",   "wall": "sand",       "joinery": "paint_burgundy", "base": "plaster", "awning": "awning_cream",    "head": "pediment", "emblem": "diamond", "zone": "a1" },
+    { "id": "s2", "street": "main-a", "side": "r", "s0": 9,    "s1": 16,   "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.0, "roof": "mansard", "wall": "ivory",      "joinery": "paint_grey",     "base": "stone",   "awning": "awning_red",      "head": "plain",    "emblem": "square", "zone": "a1" },
+    { "id": "s3", "street": "main-a", "side": "r", "s0": 16,   "s1": 21.5, "setback": 0.6, "depth": 9, "floors": 2, "floorHeight": 3.5, "roof": "gable",   "wall": "terracotta", "joinery": "paint_cream",    "base": "plaster", "awning": "awning_burgundy", "head": "arch",     "emblem": "disc", "windowWidth": 1.24, "shutters": false, "zone": "a1" },
+    { "id": "s4", "street": "main-a", "side": "r", "s0": 21.5, "s1": 30,   "setback": 0.1, "depth": 9, "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "ochre",      "joinery": "paint_navy",     "base": "stone",   "awning": "awning_cream",    "head": "pediment", "emblem": "diamond", "windowWidth": 1.0, "zone": "a1" },
+    { "id": "s5", "street": "main-a", "side": "r", "s0": 30,   "s1": 39.5, "setback": 0.5, "depth": 9, "floors": 3, "floorHeight": 3.4, "roof": "gable",   "wall": "cream",      "joinery": "paint_burgundy", "base": "plaster", "awning": "awning_ochre",    "head": "arch",     "emblem": "disc", "zone": "a2" },
+    { "id": "s6", "street": "main-a", "side": "r", "s0": 39.5, "s1": 49.5, "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.2, "roof": "mansard", "wall": "sand",       "joinery": "paint_navy",     "base": "stone",   "awning": "awning_burgundy", "head": "pediment", "emblem": "square", "role": "gallery", "zone": "a2" },
+    { "id": "s7", "street": "main-a", "side": "r", "s0": 49.5, "s1": 60,   "setback": 0.2, "depth": 9, "floors": 3, "floorHeight": 3.5, "roof": "gable",   "wall": "terracotta", "joinery": "paint_cream",    "base": "plaster", "awning": "awning_cream",    "head": "arch",     "emblem": "diamond", "windowWidth": 1.24, "zone": "a2" },
+
+    { "id": "qn1", "street": "square", "edge": "n", "side": "l", "s0": 60,    "s1": 69.25, "setback": 0.0, "depth": 7, "floors": 4, "floorHeight": 3.3, "roof": "mansard", "wall": "ochre",      "joinery": "paint_navy",     "base": "stone",   "awning": "awning_cream",    "head": "pediment", "emblem": "disc", "zone": "sq" },
+    { "id": "qn2", "street": "square", "edge": "n", "side": "l", "s0": 72.75, "s1": 82,    "setback": 0.0, "depth": 7, "floors": 3, "floorHeight": 3.4, "roof": "gable",   "wall": "cream",      "joinery": "paint_burgundy", "base": "plaster", "awning": "awning_red",      "head": "arch",     "emblem": "square", "zone": "sq" },
+    { "id": "qs1", "street": "square", "edge": "s", "side": "r", "s0": 60,    "s1": 67,    "setback": 0.0, "depth": 7, "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "rose",       "joinery": "paint_grey",     "base": "plaster", "awning": "awning_cream",    "head": "arch",     "emblem": "diamond", "zone": "sq" },
+    { "id": "qs2", "street": "square", "edge": "s", "side": "r", "s0": 75,    "s1": 82,    "setback": 0.0, "depth": 7, "floors": 4, "floorHeight": 3.2, "roof": "mansard", "wall": "sand",       "joinery": "paint_navy",     "base": "stone",   "awning": "awning_ochre",    "head": "plain",    "emblem": "disc", "zone": "sq" },
+    { "id": "qe1", "street": "square", "edge": "e", "side": "l", "s0": -11,   "s1": 3,     "setback": 0.0, "depth": 9, "floors": 3, "floorHeight": 3.5, "roof": "gable",   "wall": "ivory",      "joinery": "paint_burgundy", "base": "stone",   "awning": "awning_cream",    "head": "arch",     "emblem": "disc", "role": "cafe", "zone": "sq" },
+    { "id": "qe2", "street": "square", "edge": "e", "side": "l", "s0": 3,     "s1": 11,    "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.2, "roof": "mansard", "wall": "terracotta", "joinery": "paint_cream",    "base": "plaster", "awning": "awning_burgundy", "head": "pediment", "emblem": "square", "zone": "sq" },
+
+    { "id": "al1", "street": "alley", "side": "l", "s0": 7,  "s1": 17, "setback": 0.0, "depth": 6, "floors": 3, "floorHeight": 3.2, "roof": "gable", "wall": "sand",       "joinery": "paint_burgundy", "base": "plaster", "awning": "awning_cream",    "head": "plain",    "emblem": "diamond", "zone": "sq" },
+    { "id": "al2", "street": "alley", "side": "l", "s0": 17, "s1": 26, "setback": 0.3, "depth": 6, "floors": 4, "floorHeight": 3.2, "roof": "gable", "wall": "rose",       "joinery": "paint_cream",    "base": "stone",   "awning": "awning_red",      "head": "arch",     "emblem": "disc", "zone": "sq" },
+    { "id": "al3", "street": "alley", "side": "l", "s0": 26, "s1": 35, "setback": 0.0, "depth": 6, "floors": 3, "floorHeight": 3.4, "roof": "gable", "wall": "cream",      "joinery": "paint_navy",     "base": "plaster", "awning": "awning_ochre",    "head": "arch",     "emblem": "square", "zone": "sq" },
+    { "id": "ar1", "street": "alley", "side": "r", "s0": 7,  "s1": 16, "setback": 0.2, "depth": 6, "floors": 3, "floorHeight": 3.3, "roof": "gable", "wall": "terracotta", "joinery": "paint_cream",    "base": "plaster", "awning": "awning_cream",    "head": "arch",     "emblem": "disc", "zone": "sq" },
+    { "id": "ar2", "street": "alley", "side": "r", "s0": 16, "s1": 27, "setback": 0.0, "depth": 6, "floors": 3, "floorHeight": 3.5, "roof": "gable", "wall": "ivory",      "joinery": "paint_grey",     "base": "stone",   "awning": "awning_burgundy", "head": "plain",    "emblem": "diamond", "zone": "sq" },
+    { "id": "ar3", "street": "alley", "side": "r", "s0": 27, "s1": 35, "setback": 0.3, "depth": 6, "floors": 4, "floorHeight": 3.2, "roof": "gable", "wall": "ochre",      "joinery": "paint_navy",     "base": "plaster", "awning": "awning_cream",    "head": "pediment", "emblem": "square", "zone": "sq" },
+
+    { "id": "bl1", "street": "main-b", "side": "l", "s0": 7,  "s1": 18, "setback": 0.3, "depth": 9, "floors": 4, "floorHeight": 3.3, "roof": "mansard", "wall": "ochre",      "joinery": "paint_navy",     "base": "stone",   "awning": "awning_cream",    "head": "pediment", "emblem": "diamond", "zone": "b" },
+    { "id": "bl2", "street": "main-b", "side": "l", "s0": 18, "s1": 31, "setback": 0.0, "depth": 9, "floors": 3, "floorHeight": 3.5, "roof": "gable",   "wall": "ivory",      "joinery": "paint_burgundy", "base": "plaster", "awning": "awning_red",      "head": "arch",     "emblem": "disc", "zone": "b" },
+    { "id": "bl3", "street": "main-b", "side": "l", "s0": 31, "s1": 48, "setback": 0.5, "depth": 9, "floors": 4, "floorHeight": 3.4, "roof": "mansard", "wall": "rose",       "joinery": "paint_grey",     "base": "stone",   "awning": "awning_ochre",    "head": "plain",    "emblem": "square", "zone": "b" },
+    { "id": "br1", "street": "main-b", "side": "r", "s0": 7,  "s1": 16, "setback": 0.4, "depth": 9, "floors": 3, "floorHeight": 3.4, "roof": "gable",   "wall": "cream",      "joinery": "paint_burgundy", "base": "plaster", "awning": "awning_burgundy", "head": "arch",     "emblem": "disc", "zone": "b" },
+    { "id": "br2", "street": "main-b", "side": "r", "s0": 16, "s1": 26, "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.2, "roof": "mansard", "wall": "sand",       "joinery": "paint_navy",     "base": "stone",   "awning": "awning_cream",    "head": "pediment", "emblem": "square", "role": "gallery", "zone": "b" },
+    { "id": "br3", "street": "main-b", "side": "r", "s0": 26, "s1": 38, "setback": 0.6, "depth": 9, "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "terracotta", "joinery": "paint_cream",    "base": "plaster", "awning": "awning_cream",    "head": "arch",     "emblem": "diamond", "windowWidth": 1.24, "zone": "b" },
+    { "id": "br4", "street": "main-b", "side": "r", "s0": 38, "s1": 48, "setback": 0.1, "depth": 9, "floors": 5, "floorHeight": 3.2, "roof": "mansard", "wall": "ivory",      "joinery": "paint_grey",     "base": "stone",   "awning": "awning_red",      "head": "plain",    "emblem": "disc", "zone": "b" },
+
+    { "id": "fw",     "street": "forecourt", "edge": "w", "side": "r", "s0": 59, "s1": 69, "setback": 0.0, "depth": 7,  "floors": 3, "floorHeight": 3.4, "roof": "gable",   "wall": "sand",  "joinery": "paint_navy",     "base": "stone", "awning": "awning_cream", "head": "arch",     "zone": "b" },
+    { "id": "fe",     "street": "forecourt", "edge": "e", "side": "l", "s0": 59, "s1": 69, "setback": 0.0, "depth": 7,  "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "ochre", "joinery": "paint_burgundy", "base": "stone", "awning": "awning_cream", "head": "arch",     "zone": "b" },
+    { "id": "museum", "street": "forecourt", "edge": "s", "side": "r", "s0": 57, "s1": 85, "setback": 0.0, "depth": 14, "floors": 3, "floorHeight": 5,   "roof": "mansard", "wall": "ivory", "joinery": "paint_navy",     "base": "stone", "awning": "awning_cream", "head": "pediment", "role": "museum", "zone": "b" }
   ],
-  "scenery": [
-    { "id": "w1", "side": "n", "x0": -10, "x1": 0,  "setback": 0.3, "depth": 9, "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "cream",      "joinery": "paint_grey",     "base": "stone",   "awning": "awning_cream",    "head": "plain" },
-    { "id": "w2", "side": "s", "x0": -10, "x1": 0,  "setback": 0.0, "depth": 9, "floors": 3, "floorHeight": 3.1, "roof": "gable",   "wall": "rose",       "joinery": "paint_cream",    "base": "plaster", "awning": "awning_red",      "head": "arch" },
-    { "id": "q1", "side": "n", "x0": 30,  "x1": 38, "setback": 7.5, "depth": 9, "floors": 3, "floorHeight": 3.2, "roof": "gable",   "wall": "ochre",      "joinery": "paint_sage",     "base": "plaster", "awning": "awning_cream",    "head": "pediment" },
-    { "id": "q2", "side": "n", "x0": 38,  "x1": 46, "setback": 7.5, "depth": 9, "floors": 4, "floorHeight": 3.0, "roof": "mansard", "wall": "ivory",      "joinery": "paint_navy",     "base": "stone",   "awning": "awning_burgundy", "head": "plain" },
-    { "id": "q3", "side": "s", "x0": 30,  "x1": 39, "setback": 7.5, "depth": 9, "floors": 3, "floorHeight": 3.4, "roof": "gable",   "wall": "sand",       "joinery": "paint_burgundy", "base": "stone",   "awning": "awning_ochre",    "head": "arch" },
-    { "id": "q4", "side": "s", "x0": 39,  "x1": 46, "setback": 7.5, "depth": 9, "floors": 2, "floorHeight": 3.6, "roof": "gable",   "wall": "terracotta", "joinery": "paint_cream",    "base": "plaster", "awning": "awning_cream",    "head": "plain" },
-    { "id": "e1", "side": "n", "x0": 0,   "x1": 14, "setback": 0.0, "depth": 9, "floors": 3, "floorHeight": 3.5, "roof": "gable",   "wall": "cream",      "joinery": "paint_sage",     "base": "plaster", "awning": "awning_red",      "head": "arch",     "turn": [42.5, -11] },
-    { "id": "e2", "side": "n", "x0": 0,   "x1": 6,  "setback": 0.0, "depth": 9, "floors": 4, "floorHeight": 3.1, "roof": "mansard", "wall": "sand",       "joinery": "paint_navy",     "base": "stone",   "awning": "awning_cream",    "head": "plain",    "turn": [42.5, 5.5] },
-    { "id": "e3", "side": "n", "x0": 0,   "x1": 12, "setback": 0.0, "depth": 6, "floors": 3, "floorHeight": 3.3, "roof": "gable",   "wall": "rose",       "joinery": "paint_grey",     "base": "plaster", "awning": "awning_cream",    "head": "pediment", "turn": [56.5, -3] }
-  ],
-  "square": { "x1": 46, "z0": -11, "z1": 11, "statue": { "x": 38, "z": 0 } },
-  "terrace": { "x": -10 },
-  "specimens": { "geranium": { "building": "n2", "x": 9.0 }, "ivy": "n2" },
+  "specimens": { "geranium": { "building": "n2", "s": 9.0 }, "ivy": "n2" },
   "trees": [
-    { "x": 34.6, "z": -6.4, "height": 6.5, "crown": 2.3 },
-    { "x": 40.6, "z": 6.2,  "height": 7.2, "crown": 2.6 }
+    { "x": 62.6, "z": -7.6, "height": 6.5, "crown": 2.3 },
+    { "x": 62.6, "z": 7.6,  "height": 7.2, "crown": 2.6 }
   ],
   "lamps": [
-    { "id": "lamp-a", "x": 8,  "z": -2.9, "height": 4.2 },
-    { "id": "lamp-b", "x": 22, "z": 2.9,  "height": 4.2 }
+    { "id": "lamp-a", "x": 8,    "z": -2.9, "height": 4.2 },
+    { "id": "lamp-b", "x": 22,   "z": 2.9,  "height": 4.2 },
+    { "id": "lamp-c", "x": 36,   "z": -2.9, "height": 4.2 },
+    { "id": "lamp-d", "x": 50,   "z": 2.9,  "height": 4.2 },
+    { "id": "lamp-e", "x": 66,   "z": -9.8, "height": 4.2 },
+    { "id": "lamp-f", "x": 76,   "z": -9.8, "height": 4.2 },
+    { "id": "lamp-g", "x": 65.5, "z": 9.8,  "height": 4.2 },
+    { "id": "lamp-h", "x": 76.5, "z": 9.8,  "height": 4.2 },
+    { "id": "lamp-i", "x": 74.3, "z": 24,   "height": 4.2 },
+    { "id": "lamp-j", "x": 67.7, "z": 36,   "height": 4.2 },
+    { "id": "lamp-k", "x": 74.3, "z": 48,   "height": 4.2 },
+    { "id": "lamp-l", "x": 61.5, "z": 61,   "height": 4.2 },
+    { "id": "lamp-m", "x": 80.5, "z": 61,   "height": 4.2 }
   ],
-  "window": {
-    "building": "n3", "x0": 17.4, "x1": 20.6, "sill": 0.6, "top": 3.0,
-    "frame": { "width": 1.2, "height": 0.9, "centerY": 1.6, "inset": 0.5 }
-  },
+  "windows": [
+    { "building": "n3",  "s0": 17.4, "s1": 20.6, "sill": 0.6, "top": 3.0, "frame": { "width": 1.2, "height": 0.9, "centerY": 1.6, "inset": 0.5 } },
+    { "building": "s6",  "s0": 42,   "s1": 46,   "sill": 0.6, "top": 3.0, "frame": { "width": 1.4, "height": 1.0, "centerY": 1.65, "inset": 0.5 } },
+    { "building": "br2", "s0": 18,   "s1": 22,   "sill": 0.6, "top": 3.0, "frame": { "width": 1.0, "height": 1.3, "centerY": 1.7, "inset": 0.5 } }
+  ],
   "strings": [
-    { "xn": 11, "xs": 7,  "height": 5.4 },
-    { "xn": 11, "xs": 15, "height": 5.6 },
-    { "xn": 19, "xs": 15, "height": 5.4 }
+    { "street": "main-a", "l": 11, "r": 7,  "height": 5.4 },
+    { "street": "main-a", "l": 11, "r": 15, "height": 5.6 },
+    { "street": "main-a", "l": 19, "r": 15, "height": 5.4 },
+    { "street": "main-a", "l": 38, "r": 34, "height": 5.5 },
+    { "street": "main-a", "l": 38, "r": 42, "height": 5.6 },
+    { "street": "main-a", "l": 46, "r": 42, "height": 5.4 },
+    { "street": "alley",  "l": 12, "r": 15, "height": 4.4 },
+    { "street": "alley",  "l": 18, "r": 15, "height": 4.6 },
+    { "street": "alley",  "l": 18, "r": 22, "height": 4.4 },
+    { "street": "alley",  "l": 26, "r": 22, "height": 4.6 },
+    { "street": "alley",  "l": 26, "r": 30, "height": 4.4 },
+    { "street": "main-b", "l": 14, "r": 10, "height": 5.6 },
+    { "street": "main-b", "l": 14, "r": 19, "height": 5.8 },
+    { "street": "main-b", "l": 24, "r": 19, "height": 5.6 },
+    { "street": "main-b", "l": 24, "r": 30, "height": 5.8 },
+    { "street": "main-b", "l": 36, "r": 30, "height": 5.6 },
+    { "street": "main-b", "l": 36, "r": 42, "height": 5.8 }
   ],
   "tables": [
     { "x": 4.6,  "z": 3.35 },
     { "x": 25.8, "z": -3.6 },
     { "x": 28.0, "z": -3.6 },
-    { "x": 33.5, "z": -8.4 },
-    { "x": 35.8, "z": -8.8 }
+    { "x": 79.4, "z": -7.8 },
+    { "x": 79.4, "z": -5.2 },
+    { "x": 79.4, "z": -2.6 },
+    { "x": 79.4, "z": 0.0 }
+  ],
+  "seats": [
+    { "x": 80.0, "z": -7.8, "face": [-1, 0] },
+    { "x": 80.0, "z": -5.2, "face": [-1, 0] },
+    { "x": 80.0, "z": -2.6, "face": [-1, 0] },
+    { "x": 80.0, "z": 0.0,  "face": [-1, 0] }
   ],
   "planters": [
     { "x": 7.85,  "z": -3.72, "plant": "lavender" },
@@ -56,19 +119,60 @@
     { "x": 12.9,  "z": -3.7,  "kind": "pot",   "plant": "rosemary" },
     { "x": 9.4,   "z": 3.2,   "kind": "pot",   "plant": "lavender" },
     { "x": 26.6,  "z": 3.3,   "kind": "tree",  "plant": "olive" },
-    { "x": 27.2,  "z": 3.3,   "kind": "pot",   "plant": "rosemary" }
+    { "x": 27.2,  "z": 3.3,   "kind": "pot",   "plant": "rosemary" },
+    { "x": 33.0,  "z": -3.45, "kind": "pot",   "plant": "rosemary" },
+    { "x": 41.4,  "z": -3.2,  "plant": "lavender" },
+    { "x": 38.8,  "z": 3.65,  "plant": "lavender" },
+    { "x": 47.6,  "z": 3.2,   "kind": "tree",  "plant": "olive" },
+    { "x": 55.0,  "z": -3.5,  "kind": "pot",   "plant": "lavender" },
+    { "x": 77.2,  "z": -9.4,  "kind": "olive", "plant": "olive" },
+    { "x": 77.2,  "z": 1.4,   "kind": "pot",   "plant": "lavender" },
+    { "x": 69.6,  "z": -22,   "kind": "pot",   "plant": "lavender" },
+    { "x": 72.4,  "z": -31,   "kind": "pot",   "plant": "rosemary" },
+    { "x": 69.6,  "z": -38,   "kind": "pot",   "plant": "lavender" },
+    { "x": 67.5,  "z": 21,    "kind": "pot",   "plant": "rosemary" },
+    { "x": 74.5,  "z": 33,    "plant": "lavender" },
+    { "x": 67.5,  "z": 44,    "kind": "tree",  "plant": "olive" },
+    { "x": 74.5,  "z": 52,    "kind": "pot",   "plant": "lavender" },
+    { "x": 60.2,  "z": 67.8,  "kind": "olive", "plant": "olive" },
+    { "x": 81.8,  "z": 67.8,  "kind": "olive", "plant": "olive" }
   ],
   "climbers": [
-    { "building": "n2", "x": 7.85,  "direction": 1, "kind": "ivy" },
-    { "building": "s3", "x": 16.35, "direction": 1, "kind": "ivy" },
-    { "building": "n4", "x": 22.35, "direction": 1, "kind": "wisteria" }
+    { "building": "n2",  "s": 7.85,  "direction": 1,  "kind": "ivy" },
+    { "building": "s3",  "s": 16.35, "direction": 1,  "kind": "ivy" },
+    { "building": "n4",  "s": 22.35, "direction": 1,  "kind": "wisteria" },
+    { "building": "n6",  "s": 41.4,  "direction": 1,  "kind": "wisteria" },
+    { "building": "s5",  "s": 38.8,  "direction": -1, "kind": "ivy" },
+    { "building": "al2", "s": 20,    "direction": 1,  "kind": "ivy" },
+    { "building": "ar3", "s": 30,    "direction": 1,  "kind": "wisteria" },
+    { "building": "br3", "s": 30,    "direction": 1,  "kind": "ivy" }
   ],
   "easels": [
-    { "x": 19.2, "z": 3.55, "faces": -1 },
-    { "x": 34.5, "z": 4.0,  "faces": -1 }
+    { "x": 19.2, "z": 3.55, "face": [0, -1] },
+    { "x": 40,   "z": -2.4, "face": [0, 1] },
+    { "x": 52,   "z": 2.4,  "face": [0, -1] },
+    { "x": 65,   "z": -6,   "face": [1, 0] },
+    { "x": 76,   "z": 6,    "face": [-1, 0] },
+    { "x": 73.6, "z": 30,   "face": [-1, 0] }
   ],
   "boards": [
     { "x": 10.4, "z": -3.55 },
-    { "x": 24.6, "z": 3.2 }
+    { "x": 24.6, "z": 3.2 },
+    { "x": 40.9, "z": 3.0 },
+    { "x": 67.8, "z": 34.2 }
+  ],
+  "music": { "x": 71, "z": -44 },
+  "extras": {
+    "bicycle": { "x": 45.5, "z": -3.25 },
+    "posterColumn": { "x": 74.0, "z": 41.0 },
+    "flowerCart": { "x": 67.5, "z": 7.5 }
+  },
+  "portico": { "columns": [67.0, 69.3, 72.7, 75.0], "z": 67.5 },
+  "signs": [
+    { "text": "준비 중", "x": 21.0,  "y": 1.5, "z": -3.66, "face": [0, 1] },
+    { "text": "준비 중", "x": 41.2,  "y": 1.5, "z": 3.46,  "face": [0, -1] },
+    { "text": "준비 중", "x": 67.04, "y": 1.5, "z": 28.2,  "face": [1, 0] },
+    { "text": "준비 중", "x": 73.4,  "y": 1.6, "z": 68.94, "face": [0, -1] },
+    { "text": "06 SALON · 회화관", "x": 71, "y": 6.2, "z": 68.9, "face": [0, -1] }
   ]
 }

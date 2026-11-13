@@ -1,10 +1,14 @@
 // 은은한 환경음. 음원 파일 없이 Web Audio 로 직접 만든다:
 // 거리는 먼 도시의 낮은 소음과 바람, 실내는 조용한 공간의 울림, 그리고 발소리와 문소리.
 // 전시관 안에서는 그 위에 전시관마다 다른 음악(music.ts 의 악보)을 얹는다.
+// 예술의 거리는 조용한 저녁 소리 위에, 골목의 악기 자리에서 나는 음악이 거리와 방향에 맞춰 들린다.
 import type { MuseumId } from '../data/museums';
-import { SCORES, degreeHz, nextDegree, type Score } from './music';
+import { alleyLevel, alleyPan } from './alley';
+import { ALLEY_SCORE, SCORES, degreeHz, nextDegree, type Score } from './music';
 
-export type Place = 'street' | 'indoor';
+export type Place = 'street' | 'indoor' | 'artstreet';
+/** 흐르는 음악: 전시관의 것이거나 골목의 것 */
+type Tune = MuseumId | 'alley';
 
 export interface Audio {
   /** 첫 사용자 입력 뒤에 불러야 소리가 난다 (브라우저 정책) */
@@ -17,6 +21,10 @@ export interface Audio {
   setMuted(muted: boolean): void;
   /** 도슨트가 말하는 동안 음악만 줄인다(발소리·환경음은 그대로) */
   setDucked(ducked: boolean): void;
+  /** 듣는 사람의 자리와 보는 방향. 예술의 거리에서 프레임마다 부른다 */
+  setListener(x: number, z: number, yaw: number): void;
+  /** 골목 음악이 나는 자리. null 이면 음악이 없다 */
+  setSource(source: { x: number; z: number } | null): void;
   step(): void;
   door(): void;
 }
@@ -37,6 +45,13 @@ export function createAudio(): Audio {
   let music: GainNode | null = null;
   let street: GainNode | null = null;
   let indoor: GainNode | null = null;
+  /** 예술의 거리의 저녁 소리 */
+  let evening: GainNode | null = null;
+  /** 골목 음악의 크기와 좌우. 마스터로 바로 가므로 음량·음소거·메뉴 줄임을 그대로 따른다 */
+  let alley: GainNode | null = null;
+  let alleySide: StereoPannerNode | null = null;
+  let listener = { x: 0, z: 0, yaw: 0 };
+  let source: { x: number; z: number } | null = null;
   let noise: AudioBuffer | null = null;
   let volume = 0.5;
   let muted = false;
@@ -44,7 +59,7 @@ export function createAudio(): Audio {
   let place: Place = 'street';
   let museum: MuseumId | null = null;
   /** 지금 흐르는 음악: 전시관을 옮기면 이 줄기를 줄여 없애고 새 줄기를 만든다 */
-  let playing: { id: MuseumId; score: Score; out: GainNode; send: GainNode; next: number; beat: number; chord: number; degree: number } | null = null;
+  let playing: { id: Tune; score: Score; out: GainNode; send: GainNode; next: number; beat: number; chord: number; degree: number } | null = null;
   let timer = 0;
 
   const ramp = (param: AudioParam, value: number, seconds: number) => {
@@ -57,8 +72,22 @@ export function createAudio(): Audio {
     ramp(master.gain, (muted ? volume * 0.25 : volume) * OUTPUT_LEVEL, 0.4);
     ramp(street.gain, place === 'street' ? 1 : 0, 1.2);
     ramp(indoor.gain, place === 'indoor' ? 1 : 0, 1.2);
+    if (evening) ramp(evening.gain, place === 'artstreet' ? 1 : 0, 1.2);
     if (music) ramp(music.gain, ducked ? DUCK_LEVEL : 1, 0.6);
+    hear(0.5);
   };
+  /** 골목 음악을 지금 자리에서 들리는 크기와 방향으로 맞춘다 */
+  const hear = (seconds: number) => {
+    if (!alley || !alleySide) return;
+    const on = place === 'artstreet' && source;
+    const level = on ? alleyLevel(Math.hypot(on.x - listener.x, on.z - listener.z)) : 0;
+    const side = on ? alleyPan(listener, on) : 0;
+    // 프레임마다 불리므로 바뀐 때만 다시 건다.
+    if (level !== heard.level) ramp(alley.gain, level, seconds);
+    if (side !== heard.side) ramp(alleySide.pan, side, seconds);
+    heard = { level, side };
+  };
+  let heard = { level: -1, side: 2 };
 
   /** 잡음을 걸러 계속 흐르는 소리 한 줄기를 만든다 */
   const bed = (ctx: AudioContext, out: AudioNode, type: BiquadFilterType, frequency: number, q: number, level: number, sway: number, swayRate: number) => {
@@ -151,13 +180,13 @@ export function createAudio(): Audio {
     window.setTimeout(() => out.disconnect(), 6000);
   };
 
-  const startMusic = (id: MuseumId) => {
-    if (!context || !music) return;
+  const startMusic = (id: Tune) => {
+    if (!context || !music || !alley) return;
     const ctx = context;
-    const score = SCORES[id];
+    const score = id === 'alley' ? ALLEY_SCORE : SCORES[id];
     const out = ctx.createGain();
     out.gain.value = 0;
-    out.connect(music);
+    out.connect(id === 'alley' ? alley : music);
     // 울림: 되먹임이 있는 지연으로 넓은 방처럼 들리게 한다.
     const send = ctx.createGain();
     send.gain.value = score.echo.level;
@@ -204,16 +233,16 @@ export function createAudio(): Audio {
   /** 있는 곳에 맞는 음악이 흐르게 한다 */
   const syncMusic = () => {
     if (!context) return;
-    const want = place === 'indoor' ? museum : null;
+    const want: Tune | null = place === 'indoor' ? museum : place === 'artstreet' && source ? 'alley' : null;
     if (playing?.id === want) return;
     if (playing) stopMusic();
     if (want) startMusic(want);
     if (!timer) timer = window.setInterval(schedule, 120);
   };
 
-  const burst = (frequency: number, q: number, level: number, attack: number, decay: number, type: BiquadFilterType = 'bandpass') => {
+  const burst = (frequency: number, q: number, level: number, attack: number, decay: number, type: BiquadFilterType = 'bandpass', delay = 0) => {
     if (!context || !master || !noise || context.state !== 'running') return;
-    const now = context.currentTime;
+    const now = context.currentTime + delay;
     const source = context.createBufferSource();
     source.buffer = noise;
     const filter = context.createBiquadFilter();
@@ -260,6 +289,13 @@ export function createAudio(): Audio {
       indoor.connect(master);
       music = ctx.createGain();
       music.connect(master);
+      evening = ctx.createGain();
+      evening.gain.value = 0;
+      evening.connect(master);
+      alley = ctx.createGain();
+      alley.gain.value = 0;
+      alleySide = ctx.createStereoPanner();
+      alley.connect(alleySide).connect(master);
       // 거리: 먼 도시의 낮은 소음, 지나가는 바람, 나뭇잎
       bed(ctx, street, 'lowpass', 220, 0.4, 0.5, 0.25, 0.05);
       bed(ctx, street, 'bandpass', 620, 0.7, 0.16, 0.7, 0.083);
@@ -267,6 +303,9 @@ export function createAudio(): Audio {
       // 실내: 큰 방의 낮은 울림과 공조기 소리
       bed(ctx, indoor, 'lowpass', 140, 0.5, 0.36, 0.15, 0.04);
       bed(ctx, indoor, 'bandpass', 420, 1.4, 0.035, 0.4, 0.07);
+      // 예술의 거리: 지구보다 조용한 저녁. 낮은 바람 한 겹과 잔잔한 소음 한 겹
+      bed(ctx, evening, 'lowpass', 180, 0.4, 0.3, 0.3, 0.04);
+      bed(ctx, evening, 'bandpass', 520, 0.6, 0.07, 0.6, 0.06);
       apply();
       syncMusic();
       void ctx.resume();
@@ -289,8 +328,21 @@ export function createAudio(): Audio {
       ducked = next;
       apply();
     },
+    setListener(x, z, yaw) {
+      listener = { x, z, yaw };
+      hear(0.12);
+    },
+    setSource(next) {
+      source = next;
+      hear(0.5);
+      syncMusic();
+    },
     step() {
-      if (place === 'indoor') burst(900 + Math.random() * 300, 1.2, 0.22, 0.004, 0.09);
+      // 돌바닥: 더 낮고 짧게, 뒤꿈치와 앞꿈치가 두 번 닿는다.
+      if (place === 'artstreet') {
+        burst(1000 + Math.random() * 250, 1.6, 0.13, 0.003, 0.04);
+        burst(1250 + Math.random() * 250, 1.6, 0.08, 0.003, 0.035, 'bandpass', 0.07);
+      } else if (place === 'indoor') burst(900 + Math.random() * 300, 1.2, 0.22, 0.004, 0.09);
       else burst(1500 + Math.random() * 500, 0.8, 0.14, 0.004, 0.07);
     },
     door() {

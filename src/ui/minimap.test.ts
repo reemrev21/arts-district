@@ -205,3 +205,44 @@ describe('createMinimap', () => {
     expect(minimap.element.hidden).toBe(true);
   });
 });
+
+describe('예술의 거리 표시', () => {
+  const withArt: MapData = { ...map, artStreet: [52, 30, 92, 39] };
+  const make = (data: MapData) => {
+    document.body.innerHTML = '';
+    const onMuseum = vi.fn();
+    const onSpot = vi.fn();
+    const onArtStreet = vi.fn();
+    const minimap = createMinimap({ map: data, onMuseum, onSpot, onArtStreet });
+    document.body.append(minimap.element);
+    const chart = minimap.element.querySelector('svg')!;
+    const view = mapView(data);
+    chart.getBoundingClientRect = () => ({ left: 0, top: 0, width: view[2] - view[0], height: view[3] - view[1] }) as DOMRect;
+    const at = (type: string, x: number, z: number) => chart.dispatchEvent(new MouseEvent(type, { clientX: x - view[0], clientY: z - view[1] }));
+    return { minimap, onSpot, onArtStreet, at };
+  };
+
+  it('그 자리를 고르면 예술의 거리로 간다', () => {
+    expect(pickDestination(withArt, 80, 34)).toEqual({ kind: 'artstreet' });
+    expect(pickDestination(withArt, 40, 34)).toEqual({ kind: 'spot', x: 40, z: 34 });
+    expect(pickDestination(map, 80, 34)).toEqual({ kind: 'spot', x: 80, z: 34 });
+  });
+
+  it('차도 동쪽 끝에 "예술의 거리 →" 를 적고, 누르면 예술의 거리로 가자고 알린다', () => {
+    const { minimap, onSpot, onArtStreet, at } = make(withArt);
+    expect(minimap.element.querySelector('.minimap-art')!.textContent).toBe('예술의 거리 →');
+    at('click', 80, 34);
+    expect(onArtStreet).toHaveBeenCalledTimes(1);
+    expect(onSpot).not.toHaveBeenCalled();
+  });
+
+  it('마우스를 올리면 어디로 가는지 적는다', () => {
+    const { minimap, at } = make(withArt);
+    at('pointermove', 80, 34);
+    expect(minimap.element.querySelector('.minimap-caption')!.textContent).toBe('예술의 거리로 이동');
+  });
+
+  it('표시할 자리를 주지 않으면 적지 않는다', () => {
+    expect(make(map).minimap.element.querySelector('.minimap-art')).toBeNull();
+  });
+});

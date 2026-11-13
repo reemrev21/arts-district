@@ -26,18 +26,19 @@ describe.skipIf(!existsSync(ROOT))('거리 에셋 용량', () => {
   });
 });
 
-// 예술의 거리 시험 토막(public/artstreet). 받을 파일은 load.json 이 품질별로 정한다.
+// 예술의 거리(public/artstreet). 받을 파일은 load.json 이 품질별로 정한다. 구운 빛은 구역마다 한 장이다.
 const ART = 'public/artstreet';
 
 describe.skipIf(!existsSync(ART))('예술의 거리 에셋 용량', () => {
   const files = existsSync(ART) ? walk(ART) : [];
   const size = (name) => statSync(join(ART, name)).size;
   const load = () => JSON.parse(readFileSync(join(ART, 'load.json'), 'utf8'));
-  /** 그 품질로 들어설 때 받는 파일 이름. */
+  /** 그 품질로 들어설 때 받는 파일 이름. 품질이 반사 그림(probe)이나 재질 그림의 이름 틀(tex)을 따로 정하면 그것을 받는다. */
   const arrival = (plan, tier) => [
-    ...plan.common,
-    plan[tier].light,
-    ...plan.materials.flatMap((material) => plan[tier].maps.map((map) => `tex/${material}_${map}.webp`)),
+    ...plan.common.map((name) => (name.endsWith('.hdr') ? (plan[tier].probe ?? name) : name)),
+    ...plan.zones.map((zone) => plan[tier].light.replace('{zone}', zone)),
+    ...plan.materials.flatMap((material) =>
+      plan[tier].maps.map((map) => (plan[tier].tex ?? 'tex/{material}_{map}.webp').replace('{material}', material).replace('{map}', map))),
   ];
   const TIERS = ['low', 'medium', 'high'];
 

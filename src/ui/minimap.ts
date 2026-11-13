@@ -35,9 +35,12 @@ export function mapView(map: Pick<MapData, 'bounds' | 'sites'>): Rect {
   ];
 }
 
-export type Destination = { kind: 'museum'; id: MuseumId } | { kind: 'spot'; x: number; z: number };
-/** 지도에서 고른 곳: 박물관 자리면 그 박물관, 아니면 그 자리 */
+export type Destination = { kind: 'museum'; id: MuseumId } | { kind: 'spot'; x: number; z: number } | { kind: 'artstreet' };
+/** 지도에 적는 예술의 거리 표시 */
+export const ART_STREET_MARK = '예술의 거리 →';
+/** 지도에서 고른 곳: 예술의 거리 표시면 그곳, 박물관 자리면 그 박물관, 아니면 그 자리 */
 export function pickDestination(map: MapData, x: number, z: number): Destination {
+  if (map.artStreet && inRect(map.artStreet, x, z)) return { kind: 'artstreet' };
   const site = map.sites.find((one) => inRect(one.rect, x, z));
   return site ? { kind: 'museum', id: site.id } : { kind: 'spot', x, z };
 }
@@ -92,6 +95,8 @@ export function createMinimap(options: {
   onMuseum: (id: MuseumId) => void;
   /** 박물관이 아닌 자리를 눌렀다 (거리 좌표) */
   onSpot: (x: number, z: number) => void;
+  /** 예술의 거리 표시를 눌렀다 */
+  onArtStreet?: () => void;
   /** 그 자리에 설 수 있는지. 설 수 없는 자리에는 갈 곳 표시를 하지 않는다 (주지 않으면 어디든 설 수 있다고 본다) */
   canStand?: (x: number, z: number) => boolean;
 }): Minimap {
@@ -124,6 +129,8 @@ export function createMinimap(options: {
     if (site.door) chart.append(svg('line', { x1: site.door[0] - 5, y1: site.door[1], x2: site.door[0] + 5, y2: site.door[1], class: 'minimap-door', stroke: tint }));
     chart.append(svg('text', { x: x + width / 2, y: y + height / 2 + 2.2, class: 'minimap-name' }, museum.name));
   }
+  // 차도 동쪽 끝: 예술의 거리로 가는 표시
+  if (map.artStreet) chart.append(svg('text', { x: map.artStreet[2] - 2, y: (map.artStreet[1] + map.artStreet[3]) / 2 + 2.4, class: 'minimap-art' }, ART_STREET_MARK));
   const trailPath = svg('path', { class: 'minimap-trail', d: '' });
   const me = svg('g', { class: 'minimap-me' });
   me.append(
@@ -151,8 +158,9 @@ export function createMinimap(options: {
   const preview = (goal: Destination | null) => {
     const spot = goal?.kind === 'spot' && (options.canStand?.(goal.x, goal.z) ?? true) ? goal : null;
     const museum = goal?.kind === 'museum' ? MUSEUMS.find((one) => one.id === goal.id) : null;
-    caption.textContent = museum ? `${museum.name} 앞으로 이동` : spot ? '이 자리로 이동' : MAP_HINT;
-    caption.classList.toggle('is-live', Boolean(museum || spot));
+    const art = goal?.kind === 'artstreet';
+    caption.textContent = art ? '예술의 거리로 이동' : museum ? `${museum.name} 앞으로 이동` : spot ? '이 자리로 이동' : MAP_HINT;
+    caption.classList.toggle('is-live', Boolean(art || museum || spot));
     pin.classList.toggle('is-shown', Boolean(spot));
     if (spot) pin.setAttribute('transform', `translate(${spot.x} ${spot.z})`);
   };
@@ -171,7 +179,8 @@ export function createMinimap(options: {
   chart.addEventListener('click', (event) => {
     endNudge();
     const goal = goalAt(event);
-    if (goal.kind === 'museum') options.onMuseum(goal.id);
+    if (goal.kind === 'artstreet') options.onArtStreet?.();
+    else if (goal.kind === 'museum') options.onMuseum(goal.id);
     else options.onSpot(goal.x, goal.z);
   });
 

@@ -9,6 +9,7 @@ import {
   Color,
   ConeGeometry,
   CylinderGeometry,
+  ExtrudeGeometry,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
@@ -20,6 +21,7 @@ import {
   PlaneGeometry,
   Quaternion,
   SRGBColorSpace,
+  Shape,
   SphereGeometry,
   Texture,
   Vector3,
@@ -30,8 +32,9 @@ import { BOUNDS, PAVE, POOL, REACH, ROAD, type DistrictPlan } from './districtPl
 import { MUSEUM_TINT, drawEmblem } from './emblem';
 import { loadFacadeKit } from './facadeKit';
 import { buildFacade, type Doorway, type Facade } from './facades';
-import { Batcher, FONTS, disposeGroup, faceAlong, mat, textPlane, worldUV } from './kit';
+import { Batcher, FONTS, disposeGroup, faceAlong, mat, raisedText, textPlane, worldUV } from './kit';
 import type { Quality } from './lighting';
+import { PASSAGE, setGateBox } from './passagePlan';
 import { loadStreetKit, type StreetKit } from './streetKit';
 import { buildTowers } from './towers';
 import { tuftSpots } from './tufts';
@@ -85,6 +88,8 @@ export interface DistrictView {
   setQuality(quality: Quality): void;
   /** 받아 온 하늘 그림을 하늘 돔에 입힌다 (지금 화면 모드의 것을 바로 쓴다). 그림은 넘긴 쪽이 치운다. */
   setSky(dome: Record<Theme, Texture>): void;
+  /** 예술의 거리로 가는 통로의 철문을 열거나 닫는다 (모양과 충돌을 함께 바꾼다). 처음에는 닫혀 있다 */
+  setGate(open: boolean): void;
   dispose(): void;
 }
 
@@ -173,6 +178,12 @@ function mapTexture(plan: DistrictPlan, here: [number, number]): Texture {
     ctx.fillStyle = 'rgba(242,239,232,0.62)';
     ctx.fillText(museum.title, 784, y + 30);
   });
+  // 차도 동쪽 끝: 입구 건물 너머가 예술의 거리다.
+  ctx.font = `600 20px ${FONTS.sans}`;
+  ctx.fillStyle = '#f0cf96';
+  ctx.textAlign = 'right';
+  ctx.fillText('예술의 거리 →', px(BOUNDS[2]) - 10, pz((PASSAGE.z0 + PASSAGE.z1) / 2) + 7);
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#ff5a4d';
   ctx.beginPath();
   ctx.arc(px(here[0]), pz(here[1]), 9, 0, Math.PI * 2);
@@ -237,6 +248,8 @@ export function buildDistrict(plan: DistrictPlan): DistrictView {
   const mid = (ROAD[1] + ROAD[3]) / 2;
   for (let x = -REACH + 2; x < REACH; x += 7) {
     if (plan.crossings.some((cx) => Math.abs(x + 1.5 - cx) < 6)) continue;
+    // 통로 안은 돌바닥이라 차선을 긋지 않는다.
+    if (x + 3 > PASSAGE.x0 - 2) continue;
     flat.floor(paint, x, mid - 0.07, x + 3, mid + 0.07, 0.012);
   }
 
@@ -284,6 +297,117 @@ export function buildDistrict(plan: DistrictPlan): DistrictView {
     emblemMap.colorSpace = SRGBColorSpace;
     const emblem = new Mesh(new PlaneGeometry(0.62, 0.62), own(new MeshBasicMaterial({ map: emblemMap, transparent: true, depthWrite: false, toneMapped: false })));
     labels.add(faceAlong(emblem, totem.x, PAVE + 2.75, totem.z + totem.face[1] * 0.15, totem.face));
+  }
+
+  // ── 예술의 거리로 가는 입구: 차도 동쪽 끝을 막아 선 낡은 4층 건물과 그 밑의 아치 통로 ──
+  // 간판의 글자는 장소 이름뿐이다(기관 이름·로고를 쓰지 않는다).
+  const gateLeaves: Group[] = [];
+  {
+    const { x0, x1, z0, z1, height, swapX, building, buildingHeight: top } = PASSAGE;
+    const [, bz0, , bz1] = building;
+    const mid = (z0 + z1) / 2;
+    const half = (z1 - z0) / 2;
+    /** 아치가 시작하는 높이 */
+    const spring = height - half;
+    /** 돌로 쌓은 1층의 높이 */
+    const base = height + 0.3;
+    const stucco = mat('stucco', 0xd8c49c, { roughness: 0.95, bump: 0.4 });
+    const ashlar = mat('ashlar', 0xb9ad97, { roughness: 0.9, bump: 0.5 });
+    const trim = mat('stone', 0xcabfa9, { roughness: 0.85, bump: 0.3 });
+    const slate = mat('roof', 0x4b4a50, { roughness: 0.8, bump: 0.4 });
+    const shutter = mat('wood', 0x58705f, { roughness: 0.8 });
+    const dark = mat(null, 0x08090c, { roughness: 1 });
+    // 몸통: 통로 양옆과 그 위
+    for (const [a, c] of [[bz0, z0], [z1, bz1]]) {
+      b.box(ashlar, x0, 0, a, x1, base, c);
+      b.box(stucco, x0, base, a, x1, top, c);
+    }
+    b.box(stucco, x0, base, z0, x1, top, z1);
+    // 둥근 천장: 아치 위쪽을 채운 덩어리를 통로 길이만큼 민다.
+    const spandrel = new Shape();
+    spandrel.moveTo(-half, 0);
+    spandrel.absarc(0, 0, half, Math.PI, 0, true);
+    spandrel.lineTo(half, base - spring);
+    spandrel.lineTo(-half, base - spring);
+    spandrel.closePath();
+    b.add(ashlar, new ExtrudeGeometry(spandrel, { depth: x1 - x0, bevelEnabled: false, curveSegments: 24 }).rotateY(Math.PI / 2).translate(x0, spring, mid));
+    // 아치 둘레의 쐐기돌과 문설주
+    const ring = 11;
+    for (let i = 0; i < ring; i++) {
+      const a = ((i + 0.5) / ring) * Math.PI;
+      const key = i === (ring - 1) / 2;
+      const long = key ? 0.95 : 0.62;
+      const r = half + long / 2;
+      b.add(trim, new BoxGeometry(key ? 0.44 : 0.3, long, (Math.PI * half) / ring + 0.06).rotateX(Math.PI / 2 - a).translate(x0 - (key ? 0.06 : 0.02), spring + Math.sin(a) * r, mid + Math.cos(a) * r));
+    }
+    for (const z of [z0 - 0.62, z1]) {
+      b.box(trim, x0 - 0.17, 0, z, x0 + 0.13, spring, z + 0.62);
+      b.box(trim, x0 - 0.24, spring - 0.22, z - 0.04, x0 + 0.13, spring, z + 0.66);
+    }
+    // 띠와 처마, 지붕
+    b.box(trim, x0 - 0.14, base, bz0, x0, base + 0.26, bz1);
+    b.box(trim, x0 - 0.3, top - 0.55, bz0 - 0.1, x1, top, bz1 + 0.1);
+    b.box(slate, x0 - 0.35, top, bz0 - 0.2, x1 + 0.1, top + 0.3, bz1 + 0.2);
+    b.box(slate, x0 + 1.2, top + 0.3, bz0 + 1.2, x1 - 1, top + 2.1, bz1 - 1.2);
+    // 창: 세 층, 덧문을 열어 둔 모습
+    const floor = (top - 0.55 - base) / 3;
+    for (let level = 0; level < 3; level++) {
+      const sill = base + level * floor + 0.95;
+      for (let z = bz0 + 2; z < bz1 - 1; z += 3) {
+        // 글자 판이 붙는 자리(통로 바로 위 첫 층)는 비운다.
+        if (level === 0 && Math.abs(z + 0.6 - mid) < 3.2) continue;
+        b.box(windowMat, x0 - 0.03, sill, z, x0 + 0.02, sill + 1.9, z + 1.2);
+        b.box(trim, x0 - 0.12, sill - 0.14, z - 0.1, x0, sill, z + 1.3);
+        b.box(trim, x0 - 0.1, sill + 1.9, z - 0.06, x0, sill + 2.04, z + 1.26);
+        for (const side of [z - 0.62, z + 1.22]) b.box(shutter, x0 - 0.07, sill, side, x0, sill + 1.9, side + 0.6);
+      }
+    }
+    // 통로 바닥과 막힌 끝 (면 너머의 모습은 예술의 거리를 받은 뒤에 보인다)
+    flat.floor(SURFACE.pavers, x0 - 0.6, z0, x1, z1, 0.03);
+    b.box(dark, x1 - 0.1, 0, z0, x1, height, z1);
+    // 벽등: 아치 양옆과 통로 안. 해질녘에 켜진다.
+    for (const z of [z0 - 1.5, z1 + 1.5]) {
+      b.box(metal, x0 - 0.5, 3.52, z - 0.03, x0, 3.58, z + 0.03);
+      b.box(metal, x0 - 0.62, 3.0, z - 0.15, x0 - 0.32, 3.06, z + 0.15);
+      b.box(metal, x0 - 0.64, 3.44, z - 0.17, x0 - 0.3, 3.52, z + 0.17);
+      b.box(lampMat, x0 - 0.58, 3.06, z - 0.11, x0 - 0.36, 3.44, z + 0.11);
+    }
+    b.box(metal, x0 + 3 - 0.02, height - 0.75, mid - 0.02, x0 + 3 + 0.02, height - 0.05, mid + 0.02);
+    b.box(lampMat, x0 + 3 - 0.14, height - 1.15, mid - 0.14, x0 + 3 + 0.14, height - 0.75, mid + 0.14);
+    // 글자: 아치 위의 짙은 판에 금빛 글자 (낮에도 해질녘에도 읽힌다)
+    const board = mat(null, 0x1d2622, { roughness: 0.7 });
+    b.box(trim, x0 - 0.09, base + 0.86, mid - 3.5, x0, base + 2.24, mid + 3.5);
+    b.box(board, x0 - 0.12, base + 0.95, mid - 3.41, x0, base + 2.15, mid + 3.41);
+    const title = raisedText([{ text: '예술의 거리', size: 0.62, weight: 600, tracking: 0.22, font: 'serif' }], { width: 6, height: 1, color: '#ecd9a4', depth: 0.04 });
+    labels.add(faceAlong(title, x0 - 0.125, base + 1.55, mid, [-1, 0]));
+    // 철문: 살로 된 두 짝이 설주에 달려 바깥쪽(서쪽)으로 열리고, 그 위 부채꼴 살은 붙박이다.
+    const leafTop = 2.3;
+    const gx = swapX - 0.2;
+    for (const sign of [-1, 1]) {
+      const leaf = new Batcher();
+      // 짝의 좌표: 경첩이 원점, 문 폭이 +z·sign 쪽
+      for (let i = 0; i <= 12; i++) {
+        const d = 0.06 + (i / 12) * (half - 0.12);
+        leaf.box(metal, -0.014, 0.08, sign * d - 0.014, 0.014, leafTop + (i % 2 ? 0 : 0.14), sign * d + 0.014);
+      }
+      for (const y of [0.1, 0.42, leafTop - 0.3, leafTop - 0.04]) leaf.box(metal, -0.02, y, 0, 0.02, y + 0.05, sign * (half - 0.03));
+      leaf.box(metal, -0.03, 0, sign * 0.005, 0.03, leafTop + 0.04, sign * 0.07);
+      const hung = leaf.build({ cast: true, name: 'gate-leaf' });
+      // Batcher 는 제자리에 놓인 도형을 묶으므로 묶음을 통째로 옮기려면 행렬을 다시 쓰게 한다.
+      const pivot = new Group();
+      pivot.add(hung);
+      pivot.position.set(gx, 0, sign < 0 ? z1 - 0.02 : z0 + 0.02);
+      pivot.userData.sign = sign;
+      gateLeaves.push(pivot);
+    }
+    b.box(metal, gx - 0.03, leafTop + 0.05, z0, gx + 0.03, leafTop + 0.12, z1);
+    for (let i = 1; i < 10; i++) {
+      const a = (i / 10) * Math.PI;
+      // 가운데에서 아치까지 뻗는 살: 가로대 높이에서 시작한다.
+      const reach = Math.hypot(Math.cos(a) * half, spring + Math.sin(a) * half - leafTop - 0.12) - 0.04;
+      const tilt = Math.atan2(Math.cos(a) * half, spring + Math.sin(a) * half - leafTop - 0.12);
+      b.add(metal, new BoxGeometry(0.028, reach, 0.028).translate(0, reach / 2, 0).rotateX(tilt).translate(gx, leafTop + 0.12, mid));
+    }
   }
 
   // ── 나무·관목·의자·가로등 ──
@@ -487,7 +611,11 @@ export function buildDistrict(plan: DistrictPlan): DistrictView {
   const night = instanced(
     new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     poolMat,
-    plan.lamps.map(([x, z]) => ({ p: [x, (z > ROAD[1] && z < ROAD[3] ? 0 : PAVE) + 0.03, z] as [number, number, number], s: [11, 1, 11] as [number, number, number] })),
+    [
+      ...plan.lamps.map(([x, z]) => ({ p: [x, (z > ROAD[1] && z < ROAD[3] ? 0 : PAVE) + 0.03, z] as [number, number, number], s: [11, 1, 11] as [number, number, number] })),
+      // 통로 입구의 벽등
+      ...[PASSAGE.z0 - 1.5, PASSAGE.z1 + 1.5].map((z) => ({ p: [PASSAGE.x0 - 1.4, 0.04, z] as [number, number, number], s: [6, 1, 6] as [number, number, number] })),
+    ],
     false,
   );
   night.renderOrder = 2;
@@ -524,7 +652,23 @@ export function buildDistrict(plan: DistrictPlan): DistrictView {
     (error) => console.warn('외관 부품을 받지 못해 기본 모습으로 보입니다.', error),
   );
 
-  group.add(flat.build({ cast: false, name: 'ground' }), b.build({ cast: true, name: 'street' }), towers.group, props, night, labels, sky);
+  group.add(flat.build({ cast: false, name: 'ground' }), b.build({ cast: true, name: 'street' }), towers.group, props, night, labels, sky, ...gateLeaves);
+
+  // 철문은 0.9초에 걸쳐 열리고 닫힌다. 충돌은 바로 바뀐다.
+  let gateOpen = 0;
+  let gateWant = 0;
+  let gateFrame = 0;
+  let gateAt = 0;
+  const swingGate = (now: number) => {
+    const step = Math.min(0.1, (now - gateAt) / 1000) / 0.9;
+    gateAt = now;
+    gateOpen = gateWant > gateOpen ? Math.min(gateWant, gateOpen + step) : Math.max(gateWant, gateOpen - step);
+    const k = gateOpen * gateOpen * (3 - 2 * gateOpen);
+    // 안쪽(동쪽, +x)으로 벽에 붙을 때까지 돈다.
+    // 바깥(서쪽, 박물관 지구 쪽)으로 열린다. 안쪽으로 열리면 장소가 바뀌는 면에 걸친다.
+    for (const leaf of gateLeaves) leaf.rotation.y = -leaf.userData.sign * k * (Math.PI / 2 - 0.04);
+    gateFrame = gateOpen === gateWant ? 0 : requestAnimationFrame(swingGate);
+  };
   group.updateMatrixWorld(true);
 
   return {
@@ -554,6 +698,13 @@ export function buildDistrict(plan: DistrictPlan): DistrictView {
       skyMat.map = domes[current];
       skyMat.needsUpdate = true;
     },
+    setGate(open) {
+      setGateBox(plan.passage.gate, open);
+      gateWant = open ? 1 : 0;
+      if (gateFrame || disposed) return;
+      gateAt = performance.now();
+      gateFrame = requestAnimationFrame(swingGate);
+    },
     setDoor(id, open) {
       facades.get(id)?.setDoor(open);
     },
@@ -563,6 +714,7 @@ export function buildDistrict(plan: DistrictPlan): DistrictView {
     },
     dispose() {
       disposed = true;
+      cancelAnimationFrame(gateFrame);
       kit?.dispose();
       disposeGroup(group);
       for (const thing of owned) thing.dispose();

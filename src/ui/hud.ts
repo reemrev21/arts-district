@@ -3,6 +3,9 @@ import { MUSEUMS, floorLabel, type MuseumDef, type MuseumId } from '../data/muse
 import { THEME_ICONS, THEME_LABELS, type Theme } from './theme';
 
 export const DISTRICT_NAME = 'MUSEUM DISTRICT';
+/** 예술의 거리에 있을 때 이름 아래에 적는 글 */
+export const ART_STREET_SUB = '해 질 녘의 거리';
+export const ART_STREET_NAME = '예술의 거리';
 
 /** 숫자 키(1–9)를 층 번호(0부터)로 바꾼다. 그 박물관에 없는 층과 다른 키는 null */
 export function floorFromKey(code: string, floors: number): number | null {
@@ -13,8 +16,10 @@ export function floorFromKey(code: string, floors: number): number | null {
 
 export interface Hud {
   setVisible(visible: boolean): void;
-  /** 지금 있는 곳. museum 이 null 이면 거리 */
-  setPlace(museum: MuseumDef | null, floor?: number): void;
+  /** 지금 있는 곳. museum 이 null 이면 거리이고, 그때 artStreet 가 참이면 예술의 거리다 */
+  setPlace(museum: MuseumDef | null, floor?: number, artStreet?: boolean): void;
+  /** 화면 아래 가운데의 띠: 예술의 거리를 받는 동안의 문구와 진행률(0~1). null 이면 숨긴다 */
+  setLoading(label: string | null, fraction?: number): void;
   /** 가리킨 유물 이름. null 이면 지운다 */
   setTarget(title: string | null): void;
   /** 가까이 있어서 쓸 수 있는 것 (문, 벤치, 안내판, 유물). null 이면 지운다 */
@@ -68,8 +73,10 @@ export function createHud(options: {
   onEnter: (id: MuseumId) => void;
   /** 그 박물관 문 앞(거리)으로 간다 */
   onTravel: (id: MuseumId) => void;
-  /** 박물관 안에서 거리(그 박물관 문 앞)로 나간다 */
+  /** 박물관 안에서 거리(그 박물관 문 앞)로, 예술의 거리에서 박물관 지구로 나간다 */
   onExit: () => void;
+  /** 안내 바의 "예술의 거리": 그곳으로 간다 */
+  onArtStreet?: () => void;
   /** 안내에 적힌 일을 한다 (E 키와 같다) */
   onInteract: () => void;
   /** 오른쪽 위에 놓을 미니맵 */
@@ -100,9 +107,13 @@ export function createHud(options: {
     options.onDocent?.();
     placeDocent.blur();
   });
-  place.append(placeName, placeFloor, placeGuide, placeDocent, placeStreet);
+  // 좁은 화면에서는 안내 바의 "예술의 거리" 단추 대신 여기에서 간다 (지구의 거리에 있을 때만 보인다).
+  const placeArt = el('button', 'hud-place-art', ART_STREET_NAME);
+  placeArt.addEventListener('click', () => options.onArtStreet?.());
+  place.append(placeName, placeFloor, placeGuide, placeDocent, placeArt, placeStreet);
 
   let museum: MuseumDef | null | undefined;
+  let inArt = false;
 
   // 위쪽 가운데: 안내 바. 다섯 박물관 바로가기와 지도·화면 모드·메뉴를 한 띠에 묶는다.
   const bar = el('div', 'hud-bar');
@@ -141,10 +152,17 @@ export function createHud(options: {
   const street = el('button', 'hud-street');
   street.innerHTML =
     '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.6 3.5 3.5 16.5M12.4 3.5l4.1 13M10 4.5v2M10 9v2.2M10 13.8v2.2"/></svg>'; // 이 파일에 적어 둔 그림뿐이다.
-  street.append(el('span', 'hud-street-label', '거리'), el('span', 'hud-tip', '거리로 나가기'));
+  const streetTip = el('span', 'hud-tip', '거리로 나가기');
+  street.append(el('span', 'hud-street-label', '거리'), streetTip);
   street.addEventListener('click', () => {
-    if (museum) options.onExit();
+    if (museum || inArt) options.onExit();
   });
+  // 안내 바 박물관들 뒤: 예술의 거리. 그곳에 있을 때는 지금 있는 곳으로 표시된다.
+  const art = el('button', 'hud-nav-art', ART_STREET_NAME);
+  art.addEventListener('click', () => {
+    if (!inArt) options.onArtStreet?.();
+  });
+  nav.append(art);
 
   const tools = el('div', 'hud-tools');
   const tool = (className: string, icon: string, label: string, key = '') => {
@@ -251,7 +269,13 @@ export function createHud(options: {
   prompt.addEventListener('click', options.onInteract);
   const fps = el('p', 'hud-fps');
   fps.hidden = true;
-  root.append(place, bar, hint, sound, room, target, prompt, fps);
+  const loading = el('div', 'hud-loading');
+  loading.setAttribute('role', 'status');
+  loading.hidden = true;
+  const loadingLabel = el('span', 'hud-loading-label');
+  const loadingBar = el('span', 'hud-loading-bar');
+  loading.append(loadingLabel, loadingBar);
+  root.append(place, bar, hint, sound, room, target, prompt, loading, fps);
   if (options.minimap) root.append(options.minimap);
   if (options.floorMap) root.append(options.floorMap);
 
@@ -264,15 +288,24 @@ export function createHud(options: {
     setVisible(visible) {
       root.hidden = !visible;
     },
-    setPlace(next, floor = 0) {
+    setPlace(next, floor = 0, artStreet = false) {
       museum = next;
-      placeName.textContent = next ? `${next.no} ${next.name}` : DISTRICT_NAME;
-      placeFloor.textContent = next ? `${floorLabel(floor)} · ${next.floors[floor]?.title ?? ''}` : '박물관 지구 · 거리';
-      street.classList.toggle('is-current', !next);
-      if (next) street.removeAttribute('aria-current');
-      else street.setAttribute('aria-current', 'true');
-      street.setAttribute('aria-label', next ? '거리로 나가기' : '거리 · 지금 있는 곳');
-      placeStreet.hidden = !next;
+      inArt = !next && artStreet;
+      placeName.textContent = next ? `${next.no} ${next.name}` : inArt ? ART_STREET_NAME : DISTRICT_NAME;
+      placeFloor.textContent = next ? `${floorLabel(floor)} · ${next.floors[floor]?.title ?? ''}` : inArt ? ART_STREET_SUB : '박물관 지구 · 거리';
+      const onStreet = !next && !inArt;
+      street.classList.toggle('is-current', onStreet);
+      if (onStreet) street.setAttribute('aria-current', 'true');
+      else street.removeAttribute('aria-current');
+      street.setAttribute('aria-label', next ? '거리로 나가기' : inArt ? '박물관 지구로 나가기' : '거리 · 지금 있는 곳');
+      streetTip.textContent = inArt ? '박물관 지구로 나가기' : '거리로 나가기';
+      placeStreet.hidden = onStreet;
+      placeArt.hidden = !onStreet;
+      placeStreet.textContent = inArt ? '박물관 지구로 나가기' : '거리로 나가기';
+      art.classList.toggle('is-current', inArt);
+      if (inArt) art.setAttribute('aria-current', 'true');
+      else art.removeAttribute('aria-current');
+      art.setAttribute('aria-label', inArt ? `${ART_STREET_NAME} · 지금 있는 곳` : `${ART_STREET_NAME}로 가기`);
       for (const one of navItems) {
         const current = one.museum === next;
         one.item.classList.toggle('is-current', current);
@@ -282,6 +315,12 @@ export function createHud(options: {
         one.enter.hidden = current;
         one.here.hidden = !current;
       }
+    },
+    setLoading(label, fraction = 0) {
+      loading.hidden = !label;
+      if (!label) return;
+      loadingLabel.textContent = label;
+      loadingBar.style.transform = `scaleX(${Math.min(1, Math.max(0, fraction))})`;
     },
     setTarget(title) {
       target.hidden = !title;

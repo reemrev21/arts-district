@@ -22,10 +22,10 @@ import { standAt } from './player/stepPlayer';
 import './style.css';
 import { createFloorMap } from './ui/floorMap';
 import { createFullscreen, isFullscreenKey } from './ui/fullscreen';
-import { createHud, floorFromKey } from './ui/hud';
+import { ART_STREET_NAME, createHud, floorFromKey } from './ui/hud';
 import { createMenu, type GuideRoom, type MapData, type MenuTab } from './ui/menu';
 import { createMapNudge } from './ui/mapNudge';
-import { createMinimap } from './ui/minimap';
+import { MAP_HINT, createMinimap } from './ui/minimap';
 import { DEFAULT_VOLUME, loadSettings, loadSound, saveSettings, saveSound, type Settings } from './ui/settings';
 import { createStart } from './ui/start';
 import { PALETTES, applyPageTheme, loadTheme, saveTheme, type Theme } from './ui/theme';
@@ -40,7 +40,9 @@ import { setAssetQuality } from './world/kit';
 import { loadSky, pickEnvironment, type Sky } from './world/sky';
 import { createLighting, type Quality } from './world/lighting';
 import type { Environment } from './world/types';
-import { DOOR_TIME, LOBBY_PLANE, STREET_PLANE, SWAP_AT, createPortal, planDoorWalk } from './world/portal';
+import { DOOR_TIME, LOBBY_PLANE, STREET_PLANE, SWAP_AT, createPortal, planDoorWalk, type Portal } from './world/portal';
+import { PASSAGE, STREET_OFFSET, crossing, nearPassage, toDistrict, toStreet } from './world/passagePlan';
+import { createGate, jumpStands, loadFollowing } from './artStreetGate';
 import { FLOOR_H, buildInteriorPlan, floorAt, roomAt, type InteriorPlan, type PlanRoom } from './world/plan';
 import { placePoint, placeRect, yawToward, type Interactable, type Rect, type Walkable } from './world/types';
 
@@ -123,8 +125,18 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 상단 소리 버튼: 끄면 음량 설정은 그대로 두고 소리만 멈춘다 */
   let soundOn = loadSound();
   let inside: Inside | null = null;
-  /** 예술의 거리 시험 토막 (?artstreet=1 로만 열린다). 있으면 박물관 지구 대신 이곳을 걷는다. */
-  let street: { plan: ArtStreetPlan; view: ArtStreetView; env: Environment } | null = null;
+  /** 받아 둔 예술의 거리. 한 번 받으면 박물관 지구로 돌아와도 버리지 않는다. */
+  type ArtStreet = {
+    plan: ArtStreetPlan;
+    view: ArtStreetView;
+    env: Environment;
+    /** 거리 지도: 미니맵 자리의 작은 것(box 에 담긴다)과 메뉴의 큰 것 */
+    maps: { box: HTMLElement; small: StreetMap; large: StreetMap };
+  };
+  type StreetMap = ReturnType<typeof import('./ui/streetMap').createStreetMap>;
+  let art: ArtStreet | null = null;
+  /** 지금 예술의 거리에 있으면 그곳(art 와 같은 것). 있으면 박물관 지구 대신 이곳을 걷는다. */
+  let street: ArtStreet | null = null;
   let entered = false;
   /** 장소를 옮기는 중 (문이 열리고 화면이 덮였다 걷히는 동안) */
   let busy = false;
@@ -162,7 +174,14 @@ function run(renderer: THREE.WebGLRenderer) {
 
   /** 문을 드나드는 동안 문틀 안에 비출 건너편 장소 */
   const portal = createPortal(floatTarget);
-  let beyond: { toOther: THREE.Matrix4; env: Environment; interior: InteriorView } | null = null;
+  /** 따로 그려 둘 건너편 장소. show(true) 는 건너편만 보이게 하고 show(false) 는 되돌린다 */
+  interface Beyond {
+    portal: Portal;
+    toOther: THREE.Matrix4;
+    env: Environment;
+    show(other: boolean, dt: number): void;
+  }
+  let beyond: Beyond | null = null;
   const exhibitGroup = scene.getObjectByName('exhibits')!;
 
   const world = (): Walkable => (street ? street.plan.walkable : inside ? inside.plan.walkable : districtPlan.walkable);
@@ -200,9 +219,10 @@ function run(renderer: THREE.WebGLRenderer) {
   const showPlace = () => {
     // 같은 자리에서 거리에서는 지구 지도를, 박물관 안에서는 지금 층의 평면도를 보여 준다.
     minimap.setVisible(!inside && !street);
+    if (art) art.maps.box.hidden = !street;
     floorMap.setPlan(inside?.plan ?? null);
     if (inside) floorMap.update(controls.position.x, controls.position.z, controls.yaw, floor, room?.id ?? null);
-    hud.setPlace(inside?.museum ?? null, floor);
+    hud.setPlace(inside?.museum ?? null, floor, Boolean(street));
     menu.setPlace(inside?.museum ?? null, floor, inside?.rooms ?? [], room?.id ?? null);
   };
 
@@ -245,7 +265,7 @@ function run(renderer: THREE.WebGLRenderer) {
       lighting.setQuality(next.quality);
       setAssetQuality(next.quality);
       district.setQuality(next.quality);
-      street?.view.setQuality(next.quality).catch((error) => console.warn('예술의 거리의 품질을 바꾸지 못했습니다:', error));
+      art?.view.setQuality(next.quality).catch((error) => console.warn('예술의 거리의 품질을 바꾸지 못했습니다:', error));
       resize();
     }
   };
@@ -284,6 +304,8 @@ function run(renderer: THREE.WebGLRenderer) {
       return { id: museum.id, rect: siteRect(museum.id), round: museum.id === 'cosmos', door: [x, z] as [number, number] };
     }),
     lawns: districtPlan.lawns,
+    // 차도 동쪽 끝(입구 건물 앞)의 "예술의 거리 →" 표시
+    artStreet: [BOUNDS[2] - 40, ROAD[1], BOUNDS[2], ROAD[3]],
   };
   const minimap = createMinimap({
     map: mapData,
@@ -294,6 +316,10 @@ function run(renderer: THREE.WebGLRenderer) {
     onSpot: (x, z) => {
       mapNudge.used();
       void travelTo(x, z);
+    },
+    onArtStreet: () => {
+      mapNudge.used();
+      void goArtStreet();
     },
     canStand: (x, z) => standAt(districtPlan.walkable, x, z) !== null,
   });
@@ -328,7 +354,8 @@ function run(renderer: THREE.WebGLRenderer) {
       mapNudge.used();
       void travel(id);
     },
-    onExit: () => void exitMuseum(),
+    onExit: () => void (street ? goDistrict() : exitMuseum()),
+    onArtStreet: () => void goArtStreet(),
     onInteract: () => interact(),
   });
 
@@ -350,6 +377,11 @@ function run(renderer: THREE.WebGLRenderer) {
       menu.close();
       mapNudge.used();
       void enterMuseum(id, false);
+    },
+    onArtStreet: () => {
+      menu.close();
+      mapNudge.used();
+      void goArtStreet();
     },
     onFloor: (index) => {
       menu.close();
@@ -478,9 +510,9 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 빛과 공기만 바꾼다 (문 너머를 따로 그릴 때도 쓴다) */
   const setLight = (env: Environment) => {
     lighting.setEnvironment(env);
-    if (street) {
-      // 거리의 재질은 제 반사 그림을 따로 들고 있다. 장면의 환경도 같은 것으로 맞춘다.
-      scene.environment = street.view.environment;
+    if (art && env === art.env) {
+      // 예술의 거리의 재질은 제 반사 그림을 따로 들고 있다. 장면의 환경도 같은 것으로 맞춘다.
+      scene.environment = art.view.environment;
       scene.environmentIntensity = 1;
       return;
     }
@@ -592,6 +624,234 @@ function run(renderer: THREE.WebGLRenderer) {
   };
 
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+  // ── 예술의 거리: 받기, 통로로 걸어 드나들기, 안내 바로 가기 ─────────────────
+  const PASSAGE_MID = (PASSAGE.z0 + PASSAGE.z1) / 2;
+  const FAILED_TEXT = '지금은 예술의 거리에 들어갈 수 없습니다';
+  /** 안내 바에서 눌러 받기를 기다리는 중 */
+  let jumpWanted = false;
+  let bandText = '';
+  /** 받는 동안의 띠: 통로 안에서 기다리거나 안내 바에서 눌렀을 때만 보인다 */
+  const showBand = () => {
+    const at = controls.position;
+    const inPassage = !inside && !street && at.x >= PASSAGE.x0 && at.z > PASSAGE.z0 && at.z < PASSAGE.z1;
+    const text = gate.state === 'loading' && (jumpWanted || inPassage) ? `예술의 거리를 준비하는 중 · ${Math.round(gate.progress * 100)}%` : '';
+    if (text === bandText) return;
+    bandText = text;
+    hud.setLoading(text || null, gate.progress);
+  };
+  const gate = createGate(
+    async (onProgress) => {
+      // 박물관 지구만 다니는 사람은 이 모듈과 파일을 받지 않는다.
+      const [planModule, viewModule, filesModule, mapModule] = await Promise.all([
+        import('./world/artStreetPlan'),
+        import('./world/artStreet'),
+        import('./world/artStreetFiles'),
+        import('./ui/streetMap'),
+      ]);
+      const plan = planModule.buildArtStreetPlan();
+      // 받는 사이에 메뉴에서 품질을 바꿨으면(아직 거리가 없어 그 요청은 닿지 않는다) 받은 뒤에 맞춘다.
+      const view = await loadFollowing(
+        () => settings.quality,
+        (quality) => viewModule.loadArtStreet(renderer, quality, onProgress),
+        (loaded, quality) => loaded.setQuality(quality),
+      );
+      view.addSigns(plan.signBoards);
+      view.group.visible = false;
+      scene.add(view.group);
+      // 거리 지도: 미니맵 자리에 작은 것, 메뉴의 지도에 큰 것. 누른 자리로 옮겨 준다.
+      const mapData = mapModule.streetMapData(plan);
+      const small = mapModule.createStreetMap(mapData, { size: 248, onSpot: (x, z) => void travelTo(x, z) });
+      const large = mapModule.createStreetMap(mapData, {
+        size: 420,
+        onSpot: (x, z) => {
+          if (!standAt(plan.walkable, x, z)) return;
+          menu.close();
+          void travelTo(x, z);
+        },
+      });
+      const box = document.createElement('div');
+      box.className = 'hud-minimap hud-streetmap';
+      box.hidden = true;
+      const caption = document.createElement('p');
+      caption.className = 'minimap-caption';
+      caption.textContent = MAP_HINT;
+      box.append(small.element, caption);
+      minimap.element.after(box);
+      art = { plan, view, env: filesModule.ART_STREET_ENV, maps: { box, small, large } };
+    },
+    (one) => {
+      // 받았으면 철문이 열린다. 받지 못했으면 닫힌 채로 알린다.
+      if (one.state === 'ready') district.setGate(true);
+      if (one.state === 'failed') hud.showRoom(FAILED_TEXT);
+      showBand();
+    },
+  );
+  /** 박물관 지구 대신 예술의 거리를 보이고 걷게 한다 (서는 자리는 부르는 쪽이 정한다) */
+  const showArtStreet = () => {
+    if (!art) return;
+    unloadInterior();
+    street = art;
+    street.view.group.visible = true;
+    district.group.visible = false;
+    controls.setWorld(street.plan.walkable);
+    document.body.classList.add('is-artstreet');
+    menu.setStreetMap(street.maps.large.element);
+    audio.setPlace('artstreet');
+    audio.setSource(street.plan.layout.music);
+    applyEnvironment();
+  };
+  /** 예술의 거리를 접고 박물관 지구를 보인다. 거리에 있지 않으면 아무 일도 하지 않는다 */
+  const hideArtStreet = () => {
+    if (!street) return;
+    street.view.group.visible = false;
+    street = null;
+    district.group.visible = true;
+    controls.setWorld(districtPlan.walkable);
+    document.body.classList.remove('is-artstreet');
+    menu.setStreetMap(null);
+    audio.setSource(null);
+    audio.setPlace('street');
+    applyEnvironment();
+  };
+  /** 통로의 면을 넘었다: 두 장소의 같은 자리로 옮겨 걷던 대로 이어 걷는다 */
+  const crossPassage = (way: 'east' | 'west') => {
+    // 눌러서 걸어가던 길은 어두워지는 동안 지워지므로 미리 적어 둔다.
+    const { walkTarget } = controls;
+    const change = () => {
+      const { x, z } = controls.position;
+      const { yaw, pitch } = controls;
+      const move = way === 'east' ? toStreet : toDistrict;
+      if (way === 'east') showArtStreet();
+      else hideArtStreet();
+      const [nx, nz] = move(x, z);
+      controls.place(nx, world().groundHeightAt(nx, nz, 4), nz, yaw, pitch);
+      // 눌러서 걸어가던 길이면 건너편에서도 그 자리까지 간다.
+      if (walkTarget) controls.walkTo(...move(walkTarget[0], walkTarget[1]));
+      showPlace();
+    };
+    // 낮은 품질에서는 건너편을 미리 비추지 않으므로 짧게 어두워졌다 밝아지며 바뀐다.
+    if (settings.quality === 'low') void transit(change, 200);
+    else change();
+    if (way === 'east') hud.showRoom(ART_STREET_NAME);
+  };
+  let wasNear = false;
+  /** 프레임마다: 입구에 다가오면 받기 시작하고, 통로의 면을 넘으면 장소를 바꾼다 */
+  const watchPassage = (lastX: number) => {
+    if (!entered || inside) return;
+    const { x, z } = controls.position;
+    if (!street) {
+      // 받지 못했으면 한 번 멀어졌다가 다시 다가올 때 다시 받는다.
+      const near = nearPassage(x, z);
+      if (near && !wasNear) gate.want();
+      wasNear = near;
+    }
+    showBand();
+    if (busy) return;
+    if (street) {
+      if (crossing(lastX, x, street.plan.layout.passage.swapX) === 'west') crossPassage('west');
+    } else if (art && z > PASSAGE.z0 && z < PASSAGE.z1 && crossing(lastX, x, PASSAGE.swapX) === 'east') crossPassage('east');
+  };
+  /** 안내 바의 "예술의 거리": 받은 뒤 거리의 도착 자리에 선다 (박물관 안이면 먼저 나온다) */
+  async function goArtStreet(): Promise<boolean> {
+    if (busy || street || jumpWanted) return false;
+    jumpWanted = true;
+    const sceneNow = () => ({ place: inside?.museum.id ?? null, inspecting: inspect.isOpen, menuOpen: menu.isOpen, touring: docent.active || docent.inviteOpen });
+    const pressed = sceneNow();
+    /** 기다리는 사이에 다른 일(박물관 드나들기, 살펴보기, 메뉴, 해설)을 시작했으면 끌어가지 않는다 */
+    const stands = () => jumpStands(pressed, sceneNow());
+    gate.want();
+    showBand();
+    const ready = await gate.whenReady();
+    // 문을 지나는 중처럼 잠깐 바쁜 때에 끝났으면 그것이 끝나기를 기다린다 (누른 것이 말없이 사라지지 않게).
+    while (ready && busy && !street && stands()) await nextFrame();
+    jumpWanted = false;
+    showBand();
+    if (!ready || !art || busy || street || !stands()) return false;
+    docent.left();
+    await transit(() => {
+      showArtStreet();
+      const { arrival: at } = art!.plan;
+      controls.place(...at.position, at.yaw);
+    });
+    hud.showRoom(ART_STREET_NAME);
+    return true;
+  }
+  /** 예술의 거리에서 박물관 지구로: 입구 건물 앞에 선다 */
+  async function goDistrict() {
+    if (busy || !street) return;
+    await transit(() => {
+      hideArtStreet();
+      const x = PASSAGE.x0 - 6;
+      controls.place(x, districtPlan.walkable.groundHeightAt(x, PASSAGE_MID, 4), PASSAGE_MID, yawToward(-1, 0));
+    });
+  }
+
+  // 통로의 면에 건너편 장소를 비추는 판 둘(보통·높음 품질). 면을 넘기 전에 건너편이 보이고, 넘는 순간에도 그림이 그대로 이어진다.
+  // 판은 장소가 바뀌는 면보다 조금 뒤에 둔다. 면에 딱 붙이면 넘는 순간 판이 카메라 앞면에 잘린다.
+  const PREVIEW_REACH = 20;
+  const paneEast = new THREE.Mesh(new THREE.PlaneGeometry(PASSAGE.z1 - PASSAGE.z0, PASSAGE.height).rotateY(-Math.PI / 2));
+  paneEast.position.set(PASSAGE.swapX + 0.3, PASSAGE.height / 2, PASSAGE_MID);
+  // 거리 쪽 판은 철문의 살(지구 x 97.8)보다 동쪽에 있어야 살이 잘리지 않는다.
+  const paneWest = new THREE.Mesh(new THREE.PlaneGeometry(PASSAGE.z1 - PASSAGE.z0, PASSAGE.height).rotateY(Math.PI / 2));
+  paneWest.position.set(PASSAGE.swapX - 0.14 - STREET_OFFSET[0], PASSAGE.height / 2, PASSAGE_MID - STREET_OFFSET[2]);
+  for (const pane of [paneEast, paneWest]) {
+    pane.visible = false;
+    pane.geometry.computeBoundingSphere();
+    scene.add(pane);
+  }
+  let passagePortal: Portal | null = null;
+  const districtToStreet = new THREE.Matrix4().makeTranslation(-STREET_OFFSET[0], -STREET_OFFSET[1], -STREET_OFFSET[2]);
+  const streetToDistrict = districtToStreet.clone().invert();
+  const frustum = new THREE.Frustum();
+  const viewMatrix = new THREE.Matrix4();
+  const passageSide: Beyond = {
+    portal,
+    toOther: districtToStreet,
+    env: districtEnvironment(theme),
+    show: (other) => {
+      // 건너편을 그릴 때는 그 장소만, 다 그리면 지금 있는 장소와 그 판만 보인다.
+      const here = Boolean(street);
+      const artVisible = other ? !here : here;
+      if (art) art.view.group.visible = artVisible;
+      district.group.visible = !artVisible;
+      paneEast.visible = !other && !here;
+      paneWest.visible = !other && here;
+    },
+  };
+  /** 통로 너머를 그려야 하면 그 내용, 아니면 null (판도 숨긴다) */
+  const passageBeyond = (): Beyond | null => {
+    const at = controls.position;
+    const pane = street ? paneWest : paneEast;
+    const other = street ? paneEast : paneWest;
+    other.visible = false;
+    const distance = street ? Math.hypot(Math.max(0, at.x), at.z) : Math.hypot(Math.min(0, at.x - PASSAGE.x0), at.z - PASSAGE_MID);
+    let shown = Boolean(art) && !inside && settings.quality !== 'low' && distance <= PREVIEW_REACH;
+    if (shown) {
+      // 판이 화면에 들지 않으면(등지고 있으면) 건너편을 그리지 않는다.
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      shown = frustum.intersectsObject(pane);
+    }
+    pane.visible = shown;
+    if (!shown || !art) {
+      passagePortal?.release();
+      return null;
+    }
+    passagePortal ??= createPortal(floatTarget);
+    paneEast.material = paneWest.material = passagePortal.material;
+    const here = environment();
+    passageSide.portal = passagePortal;
+    passageSide.toOther = street ? streetToDistrict : districtToStreet;
+    passageSide.env = street ? districtEnvironment(theme) : art.env;
+    // 건너편 좌표에서 판이 놓인 면: 그보다 이쪽에 있는 것(통로의 이쪽 절반)은 그리지 않는다.
+    if (street) passagePortal.clip.set(new THREE.Vector3(-1, 0, 0), paneWest.position.x + STREET_OFFSET[0]);
+    else passagePortal.clip.set(new THREE.Vector3(1, 0, 0), -(paneEast.position.x - STREET_OFFSET[0]));
+    passagePortal.fit(renderer);
+    passagePortal.setGain(passageSide.env.exposure / here.exposure);
+    passagePortal.setReveal(1);
+    return passageSide;
+  };
   const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
   const point = new THREE.Vector3();
 
@@ -636,7 +896,20 @@ function run(renderer: THREE.WebGLRenderer) {
     portal.setReveal(0);
     opts.glass.material = portal.material;
     opts.glass.visible = true;
-    beyond = { toOther, env: opts.env, interior: opts.interior };
+    beyond = {
+      portal,
+      toOther,
+      env: opts.env,
+      show: (other, dt) => {
+        // 걸어 들어갈 때는 실내가, 걸어 나올 때는 거리가 건너편이다.
+        const indoors = Boolean(inside);
+        const outdoors = other ? indoors : !indoors;
+        district.group.visible = outdoors;
+        opts.interior.group.visible = !outdoors;
+        exhibitGroup.visible = !outdoors;
+        if (other && !indoors) exhibits.update(portal.camera.position, dt);
+      },
+    };
     // 건너편이 처음 그려지며 재질이 준비되는 동안의 멈칫거림이 걸음에 섞이지 않게 두 프레임 기다린다.
     await nextFrame();
     await nextFrame();
@@ -670,9 +943,9 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 박물관에 들어간다. walk 면 문이 열리고, 문 너머로 보이는 로비로 그대로 걸어 들어간다. */
   async function enterMuseum(id: MuseumId, walk: boolean) {
     const museum = museumById(id);
-    if (!museum || busy || street || inside?.museum.id === id) return;
+    if (!museum || busy || inside?.museum.id === id) return;
     docent.left();
-    if (walk && !inside) {
+    if (walk && !inside && !street) {
       busy = true;
       controls.enabled = false;
       clearPointing();
@@ -708,7 +981,11 @@ function run(renderer: THREE.WebGLRenderer) {
       busy = false;
       controls.enabled = free();
     } else {
-      await transit(() => loadInterior(museum), 520);
+      // 예술의 거리에서 눌렀으면 그곳을 접고 들어간다.
+      await transit(() => {
+        hideArtStreet();
+        loadInterior(museum);
+      }, 520);
     }
     const first = roomAt(inside!.plan, controls.position.x, controls.position.z, controls.position.y);
     hud.showRoom(`${museum.no} ${museum.name}`, `${museum.title} · ${museum.theme}`);
@@ -767,15 +1044,18 @@ function run(renderer: THREE.WebGLRenderer) {
 
   /** 지도에서 고른 박물관 앞으로 간다 */
   async function travel(id: MuseumId) {
-    if (busy || street) return;
+    if (busy) return;
     docent.left();
-    await transit(() => showStreet(id, true));
+    await transit(() => {
+      hideArtStreet();
+      showStreet(id, true);
+    });
   }
 
-  /** 미니맵에서 고른 거리의 한 자리로 간다. 설 수 없는 자리면 가지 않는다. */
+  /** 미니맵에서 고른 거리의 한 자리로 간다 (박물관 지구에서도 예술의 거리에서도). 설 수 없는 자리면 가지 않는다. */
   async function travelTo(x: number, z: number) {
-    if (busy || inside || street || !entered || !controls.enabled) return;
-    const spot = standAt(districtPlan.walkable, x, z);
+    if (busy || inside || !entered || !controls.enabled) return;
+    const spot = standAt((street?.plan ?? districtPlan).walkable, x, z);
     if (!spot) return;
     const yaw = controls.yaw;
     await transit(() => controls.place(...spot, yaw), 260);
@@ -1033,33 +1313,16 @@ function run(renderer: THREE.WebGLRenderer) {
     const [x = 0, y = 0, z = 0, yaw = 0, pitch = 0] = shot.split(',').map(Number);
     controls.place(x, y, z, yaw, pitch);
   };
-  /** 예술의 거리 시험 토막을 연다. 열지 못하면 false (그러면 평소처럼 박물관 지구로 시작한다). */
+  /** 확인용 주소 ?artstreet=1: 바로 예술의 거리에 선다. 열지 못하면 false (그러면 평소처럼 박물관 지구로 시작한다). */
   const openArtStreet = async (): Promise<boolean> => {
-    try {
-      // 박물관 지구만 다니는 사람은 이 모듈과 파일을 받지 않는다.
-      const [planModule, viewModule, filesModule] = await Promise.all([
-        import('./world/artStreetPlan'),
-        import('./world/artStreet'),
-        import('./world/artStreetFiles'),
-      ]);
-      const plan = planModule.buildArtStreetPlan();
-      const view = await viewModule.loadArtStreet(renderer, settings.quality);
-      street = { plan, view, env: filesModule.ART_STREET_ENV };
-    } catch (error) {
-      console.warn('예술의 거리를 열 수 없습니다:', error);
-      return false;
-    }
-    scene.add(street.view.group);
-    district.group.visible = false;
-    controls.setWorld(street.plan.walkable);
-    document.body.classList.add('is-artstreet');
-    hud.setDocent('hidden');
-    applyEnvironment();
+    gate.want();
+    if (!(await gate.whenReady()) || !art) return false;
+    showArtStreet();
     showPlace();
     entered = true;
     hud.setVisible(true);
     controls.enabled = true;
-    controls.place(...street.plan.spawn.position, street.plan.spawn.yaw);
+    controls.place(...art.plan.arrival.position, art.plan.arrival.yaw);
     placeShot();
     return true;
   };
@@ -1098,6 +1361,9 @@ function run(renderer: THREE.WebGLRenderer) {
         enter: (id: MuseumId, walk = false) => enterMuseum(id, walk),
         exit: (walk = false) => exitMuseum(walk),
         travel,
+        artstreet: () => goArtStreet(),
+        district: () => goDistrict(),
+        walkTo: (x: number, z: number) => controls.walkTo(x, z),
         floor: goToFloor,
         room: goToRoom,
         open: openInspect,
@@ -1116,6 +1382,7 @@ function run(renderer: THREE.WebGLRenderer) {
         },
         state: () => ({
           place: street ? 'artstreet' : inside ? 'interior' : 'district',
+          gate: gate.state,
           frameMs: frameTimes.length ? frameTimes.reduce((sum, one) => sum + one, 0) / frameTimes.length : 0,
           museum: inside?.museum.id ?? null,
           floor,
@@ -1197,9 +1464,15 @@ function run(renderer: THREE.WebGLRenderer) {
         one.done();
       }
     }
+    const lastX = controls.position.x;
     controls.update(dt);
+    watchPassage(lastX);
     lighting.follow(controls.position);
     if (!inside && !street) minimap.update(controls.position.x, controls.position.z, controls.yaw);
+    if (street) {
+      for (const map of [street.maps.small, street.maps.large]) map.update(controls.position.x, controls.position.z, controls.yaw);
+      audio.setListener(controls.position.x, controls.position.z, controls.yaw);
+    }
 
     // 발소리
     const moved = Math.hypot(controls.position.x - lastFeet.x, controls.position.z - lastFeet.z);
@@ -1252,24 +1525,19 @@ function run(renderer: THREE.WebGLRenderer) {
       pendingOpen = null;
       return;
     }
-    if (beyond) {
-      // 건너편 장소를 같은 눈으로 따로 그려 둔다 (문틀의 판이 이 그림을 비춘다).
-      const indoors = Boolean(inside);
+    // 건너편 장소를 같은 눈으로 따로 그려 둔다 (문틀이나 통로의 판이 이 그림을 비춘다).
+    const through = beyond ?? passageBeyond();
+    if (through) {
       const here = environment();
-      portal.aim(camera, beyond.toOther);
-      district.group.visible = indoors;
-      beyond.interior.group.visible = !indoors;
-      exhibitGroup.visible = !indoors;
-      if (!indoors) exhibits.update(portal.camera.position, dt);
-      setLight(beyond.env);
-      lighting.follow(portal.camera.position);
-      renderer.setRenderTarget(portal.target);
+      through.portal.aim(camera, through.toOther);
+      through.show(true, dt);
+      setLight(through.env);
+      lighting.follow(through.portal.camera.position);
+      renderer.setRenderTarget(through.portal.target);
       renderer.clear();
-      renderer.render(scene, portal.camera);
+      renderer.render(scene, through.portal.camera);
       renderer.setRenderTarget(null);
-      district.group.visible = !indoors;
-      beyond.interior.group.visible = indoors;
-      exhibitGroup.visible = indoors;
+      through.show(false, dt);
       setLight(here);
       lighting.follow(controls.position);
     }

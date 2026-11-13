@@ -17,7 +17,7 @@
     "shots": "node scripts/shoot.mjs",
     "postinstall": "node scripts/copy-draco.mjs",
     "street:fetch": "node scripts/street-sources/fetch.mjs",
-    "assets:artstreet": "blender -b --python-exit-code 1 -P scripts/blender/artstreet_slice.py -- public/artstreet"
+    "assets:artstreet": "blender -b --python-exit-code 1 -P scripts/blender/artstreet.py -- public/artstreet"
   },
   "dependencies": {
     "@fontsource-variable/bodoni-moda": "^5.3.0",

@@ -1,5 +1,6 @@
 // 박물관 거리의 배치: 건물 자리, 길, 광장, 나무·가로등·의자, 충돌과 높낮이를 순수 계산으로 정한다.
 import { MUSEUMS, type MuseumId } from '../data/museums';
+import { PASSAGE } from './passagePlan';
 import {
   box,
   groundHeight,
@@ -174,6 +175,8 @@ export interface DistrictPlan {
   colliders: Box[];
   terrain: Terrain;
   interactables: Interactable[];
+  /** 예술의 거리로 가는 통로. gate 는 닫힌 철문의 충돌 상자(colliders 에도 들어 있다) */
+  passage: { gate: Box };
   spawn: { position: [number, number, number]; yaw: number };
   walkable: Walkable;
 }
@@ -226,7 +229,14 @@ export function buildDistrictPlan(): DistrictPlan {
   zones.push({ rect: ROAD, surface: 'asphalt', y: 0 });
 
   // 경계
-  colliders.push(box(bx0 - 2, 0, bz0 - 2, bx0, 30, bz1 + 2), box(bx1, 0, bz0 - 2, bx1 + 2, 30, bz1 + 2), box(bx0, 0, bz0 - 2, bx1, 30, bz0), box(bx0, 0, bz1, bx1, 30, bz1 + 2));
+  colliders.push(box(bx0 - 2, 0, bz0 - 2, bx0, 30, bz1 + 2), box(bx0, 0, bz0 - 2, bx1, 30, bz0), box(bx0, 0, bz1, bx1, 30, bz1 + 2));
+  // 동쪽 경계는 통로 자리에서 끊긴다. 통로 양옆은 입구 건물의 벽이다.
+  const gap = PASSAGE;
+  colliders.push(box(bx1, 0, bz0 - 2, bx1 + 2, 30, gap.building[1]), box(bx1, 0, gap.building[3], bx1 + 2, 30, bz1 + 2));
+  colliders.push(box(gap.x0, 0, gap.building[1], gap.x1, 30, gap.z0), box(gap.x0, 0, gap.z1, gap.x1, 30, gap.building[3]));
+  // 닫힌 철문은 면 바로 앞에 선다. 문이 열려도 지구에서는 면을 조금 지난 데까지만 걷는다(그 너머는 예술의 거리).
+  const gate = box(gap.swapX - 0.4, 0, gap.z0, gap.swapX, gap.height, gap.z1);
+  colliders.push(gate, box(gap.swapX + 0.75, 0, gap.z0, gap.x1, 30, gap.z1));
   // 광장의 얕은 못
   colliders.push(box(POOL[0], 0, POOL[1], POOL[2], PAVE + 0.5, POOL[3]));
 
@@ -275,8 +285,8 @@ export function buildDistrictPlan(): DistrictPlan {
   // 골목의 화단
   for (const x of [-36.6, -25.4, 25.4, 36.6]) for (const z of [-36, -50, -64]) planters.push([x - 0.9, z - 2.2, x + 0.9, z + 2.2]);
   for (const x of [-8.6, 8.6]) for (const z of [64, 78, 92]) planters.push([x - 0.9, z - 2.2, x + 0.9, z + 2.2]);
-  // 거리 끝의 화단 (차도는 여기서 보행자 구역으로 끝난다)
-  for (const x of [bx0 + 1.2, bx1 - 1.2]) for (const z of [31.6, 34.5, 37.4]) planters.push([x - 0.9, z - 1.1, x + 0.9, z + 1.1]);
+  // 거리 서쪽 끝의 화단 (차도는 여기서 보행자 구역으로 끝난다). 동쪽 끝은 예술의 거리로 가는 통로다.
+  for (const x of [bx0 + 1.2]) for (const z of [31.6, 34.5, 37.4]) planters.push([x - 0.9, z - 1.1, x + 0.9, z + 1.1]);
   for (const rect of planters) colliders.push(box(rect[0], 0, rect[1], rect[2], PAVE + 0.75, rect[3]));
   for (const tree of trees) colliders.push(box(tree.x - 0.3, 0, tree.z - 0.3, tree.x + 0.3, 6, tree.z + 0.3));
 
@@ -369,6 +379,7 @@ export function buildDistrictPlan(): DistrictPlan {
     colliders,
     terrain,
     interactables,
+    passage: { gate },
     spawn: { position: [0, PAVE, 21], yaw: 0 },
     walkable: { colliders, groundHeightAt: (x, z, y) => groundHeight(terrain, x, z, y) },
   };

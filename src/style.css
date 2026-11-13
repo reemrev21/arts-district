@@ -185,6 +185,8 @@ select option { background: var(--ink-2); color: var(--paper); }
 .hud-place-guide::after { content: ' →'; }
 .hud-place-street { display: none; pointer-events: auto; padding: 0.35rem 0; width: 100%; text-align: left; font-size: 0.8rem; color: var(--paper); border-top: 1px solid var(--line); }
 .hud-place-street::before { content: '← '; }
+.hud-place-art { display: none; pointer-events: auto; padding: 0.35rem 0; width: 100%; text-align: left; font-size: 0.8rem; color: var(--paper); border-top: 1px solid var(--line); }
+.hud-place-art::after { content: ' →'; }
 /* 안내 바: 박물관 바로가기와 도구를 한 띠에 묶는다 */
 .hud-bar {
   position: absolute; left: 50%; top: 12px; z-index: 2; transform: translateX(-50%); display: flex; align-items: stretch;
@@ -227,6 +229,29 @@ select option { background: var(--ink-2); color: var(--paper); }
 .hud-nav li:hover .hud-nav-no, .hud-nav li.is-current .hud-nav-no { color: var(--paper-dim); }
 .hud-nav li:hover .hud-nav-button::after, .hud-nav-button:focus-visible::after, .hud-nav li.is-current .hud-nav-button::after { transform: scaleX(1); }
 .hud-nav li:hover:not(.is-current) .hud-nav-button::after { opacity: 0.45; }
+/* 박물관들 뒤의 "예술의 거리" */
+.hud-nav { display: flex; }
+.hud-nav-art {
+  position: relative; height: 42px; padding: 0 1rem; font-size: 0.76rem; letter-spacing: 0.12em; color: var(--paper-dim);
+  white-space: nowrap; border-left: 1px solid var(--line); transition: color 160ms;
+}
+.hud-nav-art::after {
+  content: ''; position: absolute; left: 1rem; right: 1rem; bottom: -1px; height: 1px; background: var(--paper);
+  transform: scaleX(0); transform-origin: left; transition: transform 220ms ease;
+}
+.hud-nav-art:hover, .hud-nav-art:focus-visible, .hud-nav-art.is-current { color: var(--paper); }
+.hud-nav-art.is-current { cursor: default; }
+.hud-nav-art:hover::after, .hud-nav-art:focus-visible::after, .hud-nav-art.is-current::after { transform: scaleX(1); }
+.hud-nav-art:not(.is-current):hover::after { opacity: 0.45; }
+/* 예술의 거리를 받는 동안 화면 아래 가운데에 뜨는 띠 */
+.hud-loading {
+  position: absolute; left: 50%; bottom: 9vh; transform: translateX(-50%); width: max-content; max-width: 86vw; overflow: hidden;
+  pointer-events: none; padding: 0.6rem 1.4rem 0.7rem; font-size: 0.8rem; letter-spacing: 0.06em; color: var(--paper); text-shadow: none;
+  font-variant-numeric: tabular-nums; background: rgba(var(--ink-rgb), 0.7); border: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
+}
+.hud-loading[hidden] { display: none; }
+.hud-loading-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--paper); transform-origin: left; transform: scaleX(0); transition: transform 240ms; }
 .hud-nav-card {
   position: absolute; left: 50%; top: calc(100% + 9px); z-index: 1; width: 15.5rem; padding: 0.95rem 1.05rem 0.8rem;
   background: rgba(var(--ink-rgb), 0.93); border: 1px solid var(--line);
@@ -330,6 +355,17 @@ select option { background: var(--ink-2); color: var(--paper); }
 .minimap-site:hover { fill-opacity: 0.48; }
 .minimap-door { stroke-width: 2.2; stroke-linecap: round; pointer-events: none; }
 .minimap-name { fill: var(--paper); text-anchor: middle; font-family: var(--sans); font-size: 6px; font-weight: 500; letter-spacing: 0.9px; pointer-events: none; }
+.minimap-art { fill: var(--paper); text-anchor: end; font-family: var(--sans); font-size: 5.4px; font-weight: 500; letter-spacing: 0.3px; pointer-events: none; }
+/* 예술의 거리의 지도 (미니맵 자리와 메뉴) */
+.streetmap { display: block; width: 100%; height: auto; cursor: pointer; }
+.streetmap-building { fill: rgba(128, 128, 122, 0.2); }
+.streetmap-floor { fill: rgba(214, 188, 150, 0.34); }
+.streetmap-fountain { fill: rgba(110, 160, 190, 0.7); }
+.streetmap-label { fill: var(--paper); text-anchor: middle; font-family: var(--sans); font-weight: 600; pointer-events: none; paint-order: stroke; stroke: rgba(var(--ink-rgb), 0.85); stroke-width: 1.2px; }
+.streetmap-me { pointer-events: none; }
+.streetmap-arrow { fill: var(--paper-strong); stroke: var(--ink); stroke-width: 0.6; stroke-linejoin: round; }
+.hud-streetmap { width: 200px; }
+.menu-page > .streetmap { max-height: 56vh; border: 1px solid var(--line); }
 .minimap-trail { fill: none; stroke: var(--paper); stroke-opacity: 0.7; stroke-width: 1; stroke-dasharray: 0.1 2.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .minimap-me { pointer-events: none; }
 .minimap-cone-near { stop-color: var(--paper-strong); stop-opacity: 0.42; }
@@ -439,6 +475,8 @@ select option { background: var(--ink-2); color: var(--paper); }
 .chart-no, .chart-name { fill: var(--paper); text-anchor: middle; font-family: var(--sans); }
 .chart-no { font-size: 7px; font-weight: 300; }
 .chart-name { font-size: 4.2px; letter-spacing: 0.5px; }
+.chart-art { fill: var(--paper); text-anchor: end; font-family: var(--sans); font-size: 5px; font-weight: 500; cursor: pointer; }
+.chart-art:hover { fill: var(--paper-strong); text-decoration: underline; }
 .chart-here-dot { fill: var(--paper-strong); }
 .chart-here-ring { fill: none; stroke: var(--paper-strong); stroke-width: 0.6; animation: here 2.4s ease-out infinite; transform-origin: center; transform-box: fill-box; }
 @keyframes here { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
@@ -654,6 +692,9 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .hud-place-guide { display: block; min-height: 40px; }
   .hud-street { display: none; }
   .hud-place-street { display: block; min-height: 40px; }
+  /* 안내 바에 "예술의 거리" 를 두면 도구 단추가 화면 밖으로 밀린다. 곳 이름 칸의 단추로 간다. */
+  .hud-nav-art { display: none; }
+  .hud-place-art { display: block; min-height: 40px; }
   .hud-nav-no { font-size: 0.8rem; color: inherit; }
   .hud-nav-button { padding: 0 0.8rem; }
   .hud-nav-button::after { left: 0.8rem; right: 0.8rem; }
@@ -680,9 +721,8 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .minimap-nudge { transition: none; }
 }
 
-/* 예술의 거리 시험 토막(?artstreet=1): 박물관 지구용 이동·안내는 쓰지 않는다. */
-body.is-artstreet .hud-nav,
-body.is-artstreet .hud-street,
+/* 예술의 거리: 전시 안내와 도슨트는 박물관의 것이라 쓰지 않는다. */
 body.is-artstreet .hud-guide,
+body.is-artstreet .hud-place-guide,
 body.is-artstreet .hud-docent,
-body.is-artstreet .hud-place { display: none; }
+body.is-artstreet .hud-place-docent { display: none; }

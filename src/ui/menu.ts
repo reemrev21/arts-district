@@ -5,8 +5,8 @@ import { MUSEUM_TINT } from '../world/emblem';
 import { QUALITIES, QUALITY_LABELS, type Quality } from '../world/lighting';
 import type { Rect } from '../world/types';
 import { CREDITS_TITLE, CREDITS_URL } from './credits';
-import { DISTRICT_NAME } from './hud';
-import { mapView } from './minimap';
+import { ART_STREET_NAME, ART_STREET_SUB, DISTRICT_NAME } from './hud';
+import { ART_STREET_MARK, mapView } from './minimap';
 import type { Settings } from './settings';
 
 export type MenuTab = 'map' | 'guide' | 'settings' | 'help';
@@ -27,6 +27,8 @@ export interface MapData {
   sites: { id: MuseumId; rect: Rect; round: boolean; door?: [number, number] }[];
   /** 잔디밭 (미니맵에 그린다) */
   lawns?: Rect[];
+  /** 차도 동쪽 끝의 "예술의 거리 →" 표시가 놓이는 자리. 누르면 예술의 거리로 간다 */
+  artStreet?: Rect;
 }
 export interface GuideRoom {
   id: string;
@@ -44,6 +46,8 @@ export interface Menu {
   setPlace(museum: MuseumDef | null, floor: number, rooms: GuideRoom[], roomId?: string | null): void;
   /** 지도에 찍을 현재 위치 (거리 좌표) */
   setPosition(x: number, z: number): void;
+  /** 예술의 거리에 있는 동안 지구 지도 자리에 보일 거리 지도. null 이면 지구 지도로 돌아온다 */
+  setStreetMap(map: Element | null): void;
   /** 메뉴 밖(상단 소리 버튼)에서 음량이 바뀌었을 때 설정 화면을 맞춘다 */
   setVolume(volume: number): void;
 }
@@ -92,6 +96,8 @@ export function createMenu(options: {
   onFloor: (floor: number) => void;
   onRoom: (roomId: string) => void;
   onExit: () => void;
+  /** 지도의 "예술의 거리 →" 를 눌렀다 */
+  onArtStreet?: () => void;
 }): Menu {
   const settings = { ...options.settings };
   const root = el('div', 'menu');
@@ -103,7 +109,7 @@ export function createMenu(options: {
   const head = el('header', 'menu-head');
   const where = el('div', 'menu-where');
   const whereName = el('h2');
-  const whereFloor = el('p');
+  const whereFloor = el('p', 'menu-where-floor');
   where.append(whereName, whereFloor);
   const resume = el('button', 'primary', '돌아가기');
   resume.addEventListener('click', () => api.close());
@@ -155,6 +161,13 @@ export function createMenu(options: {
       svg('text', { x: x + width / 2, y: y + height / 2 + 5.5, class: 'chart-name' }, museum.name),
     );
   }
+  if (options.map.artStreet) {
+    const [, z0, x1, z1] = options.map.artStreet;
+    const mark = svg('text', { x: x1 - 2, y: (z0 + z1) / 2 + 2, class: 'chart-art', role: 'button', 'aria-label': '예술의 거리로 이동' }, ART_STREET_MARK);
+    mark.addEventListener('click', () => options.onArtStreet?.());
+    chart.append(mark);
+  }
+  let streetMap: Element | null = null;
   const here = svg('g', { class: 'chart-here' });
   here.append(svg('circle', { r: 5.5, class: 'chart-here-ring' }), svg('circle', { r: 2.2, class: 'chart-here-dot' }));
   chart.append(here);
@@ -364,8 +377,9 @@ export function createMenu(options: {
       options.onClose();
     },
     setPlace(museum, floor, rooms, roomId = null) {
-      whereName.textContent = museum ? `${museum.no} ${museum.name}` : DISTRICT_NAME;
-      whereFloor.textContent = museum ? `${museum.title} · ${floorLabel(floor)} ${museum.floors[floor]?.title ?? ''}` : '박물관 지구 · 거리';
+      const art = !museum && Boolean(streetMap);
+      whereName.textContent = museum ? `${museum.no} ${museum.name}` : art ? ART_STREET_NAME : DISTRICT_NAME;
+      whereFloor.textContent = museum ? `${museum.title} · ${floorLabel(floor)} ${museum.floors[floor]?.title ?? ''}` : art ? ART_STREET_SUB : '박물관 지구 · 거리';
       exit.hidden = !museum;
       for (const [id, row] of museumRows) row.classList.toggle('is-current', id === museum?.id);
       for (const [id, shape] of siteShapes) shape.classList.toggle('is-current', id === museum?.id);
@@ -373,6 +387,13 @@ export function createMenu(options: {
     },
     setPosition(x, z) {
       here.setAttribute('transform', `translate(${x.toFixed(1)} ${z.toFixed(1)})`);
+    },
+    setStreetMap(map) {
+      streetMap?.remove();
+      streetMap = map;
+      (chart as SVGElement).style.display = map ? 'none' : '';
+      if (map) pages.get('map')!.prepend(map);
+      api.setPlace(null, 0, []);
     },
     setVolume(next) {
       settings.volume = next;

@@ -1,16 +1,17 @@
-# 예술의 거리 시험 토막(해 질 녘 금빛 햇살의 거리 30m)을 짓고 내보낸다. 모델은 모두 이 스크립트가 만들고,
+# 예술의 거리(해 질 녘 금빛 햇살의 거리)를 짓고 내보낸다. 모델은 모두 이 스크립트가 만들고,
 # 재질 그림만 CC0 자료(data/raw/street, 출처는 data/street-sources.json)를 쓴다.
 #
-#   blender -b -P scripts/blender/artstreet_slice.py -- public/artstreet [--no-bake] [--preview 그림.png [--eye x,y,z,x,y,z]]
-#   (--eye 는 미리 보기의 눈 자리와 바라보는 점. 없으면 출발 자리에서 길을 따라 본다.)
+#   blender -b -P scripts/blender/artstreet.py -- public/artstreet [--only 구역] [--no-bake] [--lists] [--preview 그림.png [--eye x,y,z,x,y,z]]
+#   (--only 는 그 구역의 빛만 다시 굽는다. --eye 는 미리 보기의 눈 자리와 바라보는 점.
+#    --lists 는 GLB 와 구운 빛을 그대로 두고 재질 그림, 낮음 품질용 작은 반사 그림, load.json 만 다시 쓴다.)
 #
-# 결과: slice.glb (Draco, 재질은 이름만), tex/<쓰임새>_{c,n,orm}.webp
+# 결과: street.glb (Draco, 재질은 이름만), light_<구역>_{1k,2k,4k}.webp, probe.hdr, sky.webp, load.json, tex/<쓰임새>_{c,n,orm}.webp
 # 배치 수치는 data/artstreet-layout.json 에서 읽는다. 사이트 좌표(+x 동, +z 남, y 가 위)로 짓고
 # P() 에서 Blender 좌표로 바꾼다. 사람·간판 글자·실재하는 상표는 넣지 않는다.
-# 줄조명·차양·꽃 상자·카페 테이블·화분·발코니·덩굴·벽등·걸이 간판(글자 없는 판)도 모두 이 스크립트가 만든 모양이고 색만 칠한 재질을 쓴다.
-# 길에 세운 이젤·안내판·토분·조형물, 걷는 구간 밖의 배경(서쪽 난간과 아랫마을, 동쪽 작은 광장)도 이 스크립트가 만든 모양이다.
+# 줄조명·차양·꽃 상자·카페 테이블·화분·발코니·덩굴·벽등·걸이 간판(글자 없는 판)·이젤·안내판도 모두 이 스크립트가 만든 모양이다.
 # 액자와 이젤의 화면은 이 스크립트가 색 면 몇 개로 그린 습작이고, 어디서 가져온 그림이 아니다.
-# 회벽은 건물마다 색이 달라, 재질 이름을 "plaster@색" 으로 내보내고 사이트가 그 색을 그림에 곱한다(TINTS).
+# 거리는 구역(a1, a2, sq, b)으로 나뉜다. 구역마다 바닥(ground_<구역>)과 빛 받는 것(lit_<구역>) 메시가 하나씩이고 구운 빛도 구역마다 한 장이다.
+# 벽·칠·꽃·잎의 색은 재질이 아니라 꼭짓점 색(COLOR_0)으로 내보낸다. 재질은 열두 가지 이름만 쓴다.
 import json
 import math
 import os
@@ -26,9 +27,11 @@ from mathutils import Matrix, Vector
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
-NO_BAKE = '--no-bake' in ARGS
+LISTS = '--lists' in ARGS
+NO_BAKE = '--no-bake' in ARGS or LISTS
 EYE = [float(n) for n in ARGS[ARGS.index('--eye') + 1].split(',')] if '--eye' in ARGS else None
-PLAIN = [a for i, a in enumerate(ARGS) if not a.startswith('--') and (i == 0 or ARGS[i - 1] not in ('--preview', '--eye'))]
+ONLY = ARGS[ARGS.index('--only') + 1] if '--only' in ARGS else None
+PLAIN = [a for i, a in enumerate(ARGS) if not a.startswith('--') and (i == 0 or ARGS[i - 1] not in ('--preview', '--eye', '--only'))]
 OUT = os.path.abspath(PLAIN[0] if PLAIN else 'public/artstreet')
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RAW = os.path.join(ROOT, 'data', 'raw', 'street')
@@ -41,6 +44,9 @@ with open(os.path.join(ROOT, 'scripts', 'street-sources', 'wanted.json'), encodi
 
 SEED = 20261112
 TEX_SIZE = 2048
+# 낮음 품질이 받는 색 그림과 반사 그림의 크기 (들어설 때 받는 양 8MB 를 지키려고 따로 둔다)
+TEX_LOW = 1024
+PROBE_LOW = (512, 256)
 LIGHT_SIZE = 4096
 # 재질 그림 한 장이 덮는 길이(m)
 TILE = {'cobble': 2.0, 'paving': 2.0, 'plaster': 2.5, 'stone': 2.0, 'wood': 1.5, 'roof': 2.0}
@@ -74,9 +80,47 @@ class Facade:
         return Facade(self.z + self.out * d, self.out)
 
 
+def lin(h):
+    """0xRRGGBB → 선형 RGB."""
+    return tuple((((h >> k) & 255) / 255) ** 2.2 for k in (16, 8, 0))
+
+
+ZONES = ['a1', 'a2', 'sq', 'b']
+ZONE = ['a1']  # 지금 짓는 것이 속한 구역
+UNLIT = ('window_glass', 'glow', 'wires', 'ends')  # 구역과 무관하고 구운 빛을 받지 않는 메시
+READY = {'a1'}  # 건물과 소품을 지은 구역. 나머지는 바닥과 가로등만 있다.
+WHITE = (1.0, 1.0, 1.0)
+# 건물마다 다른 회벽 색(재질 그림에 곱한다). 건물의 벽 색·문틀 색·차양 색은 배치 수치에 있다.
+TINTS = {'ivory': 0xfff3dc, 'sand': 0xecd6b0, 'terracotta': 0xdd9c78, 'cream': 0xfff2d6, 'ochre': 0xf0cf8e, 'rose': 0xf2c4b0}
+# 매끈한 칠(재질 flat)의 색. 짓는 쪽에서는 이 이름을 재질처럼 쓰고, poly() 가 재질 flat + 꼭짓점 색으로 바꾼다.
+FLAT = {'canvas_blank': (0.82, 0.81, 0.77), 'awning_red': (0.45, 0.06, 0.05), 'awning_cream': (0.78, 0.7, 0.52),
+        'awning_ochre': lin(0xc98a2b), 'awning_burgundy': lin(0x6e2233), 'paint_sage': lin(0x8a9a7b), 'terracotta': lin(0xb5653f),
+        'art_sky': lin(0x7fa8c9), 'art_ochre': lin(0xd9a441), 'art_rose': lin(0xc9736b), 'art_teal': lin(0x2f6f6a),
+        'art_ink': lin(0x2b2f4a), 'art_cream': lin(0xf1e6cf), 'leaf': (0.07, 0.2, 0.05), 'leaf_dark': (0.035, 0.11, 0.035),
+        'leaf_light': (0.17, 0.33, 0.07), 'leaf_olive': lin(0x5a6b3c), 'leaf_sage': lin(0x9aa68a), 'bark': lin(0x6e665a),
+        'terracotta_old': lin(0x9a7560), 'flower_red': (0.75, 0.06, 0.1), 'flower_yellow': (0.9, 0.62, 0.08), 'marble': (0.8, 0.78, 0.74),
+        'flower_pink': lin(0xf08fb0), 'flower_purple': lin(0xa98be0), 'flower_white': lin(0xf3efe2), 'paint_navy': lin(0x2c4672),
+        'paint_cream': lin(0xe9e2d0), 'paint_burgundy': lin(0x451a23), 'paint_grey': lin(0x7388a0)}
+# 금속(재질 iron)의 색: 주철, 금칠, 청동
+METAL = {'iron': (0.03, 0.03, 0.035), 'frame_gilt': (0.83, 0.6, 0.22), 'bronze': lin(0x6b5a3c)}
+
+
+def paint_of(mat):
+    """짓는 쪽에서 쓴 이름 → (내보내는 재질, 꼭짓점 색)."""
+    if mat.startswith('plaster@'):
+        return 'plaster', lin(TINTS[mat[8:]])
+    if mat in METAL:
+        return 'iron', METAL[mat]
+    if mat in FLAT:
+        return 'flat', FLAT[mat]
+    return mat, WHITE
+
+
 PARTS = []
 XF = [None]  # 지금 짓는 것을 돌려 놓는 변환 (점, 방향). 없으면 그대로.
 SCALE = [1.0]  # 지금 짓는 것의 빛 그림 촘촘함 배율(배경은 낮춘다)
+DETAIL = [0.6]  # 꽃 상자 식물의 촘촘함. 첫 30m(8.1) 밖에서는 낮춘다.
+NOSUN = [False]  # 켜 둔 동안 지은 것은 해를 가리지 않는다(통로 위의 문루와 굴). setup_lights() 가 쓴다.
 
 
 def turned(tx, tz):
@@ -102,11 +146,14 @@ class Part:
     density 는 구운 빛 그림에서 차지하는 촘촘함(1 = 보통).
     빛 그림용 UV 는 면을 '섬'으로 묶어 길이 그대로(m) 펴 두었다가 pack_light() 가 한 장에 놓는다."""
 
-    def __init__(self, target, density=1.0, lit=True):
-        self.target, self.density, self.lit = target, density * SCALE[0], lit
-        self.v, self.f, self.uv, self.mi, self.smooth, self.mats = [], [], [], [], [], []
+    def __init__(self, kind, density=1.0, lit=True):
+        # 구역과 무관한 것(빛나는 면, 유리, 줄, 길 끝 가림)은 제 이름의 메시로, 나머지는 구역의 바닥이나 빛 받는 메시로 간다.
+        self.kind, self.zone = kind, None if kind in UNLIT or kind == 'ghost' else ZONE[0]
+        self.target = kind if self.zone is None else f'ground_{self.zone}' if kind == 'ground' else f'lit_{self.zone}'
+        self.density, self.lit = density * SCALE[0], lit and self.zone is not None
+        self.v, self.f, self.uv, self.mi, self.smooth, self.mats, self.col = [], [], [], [], [], [], []
         self.luv, self.islands = [], []
-        self.ob = None
+        self.ob, self.nosun = None, NOSUN[0]
         PARTS.append(self)
 
     def island(self):
@@ -117,6 +164,7 @@ class Part:
         """luv 는 섬 안에서의 자리(m). 없으면 면을 제 평면에 편다. island 가 없으면 이 면 혼자 섬이 된다."""
         pts = [Vector(p) for p in pts]
         n = Vector(normal)
+        mat, colour = paint_of(mat)
         if XF[0]:
             pts, n = [Vector(XF[0][0](q)) for q in pts], Vector(XF[0][1](n))
         if luv is None:
@@ -127,7 +175,7 @@ class Part:
             pts.reverse()
             luv.reverse()
         axis = max(range(3), key=lambda i: abs(n[i]))
-        tile = TILE.get(mat.split('@')[0], 1.0)
+        tile = TILE.get(mat, 1.0)
         if axis == 1:
             uvs = [(p.x / tile, p.z / tile) for p in pts]
         elif axis == 2:
@@ -143,6 +191,7 @@ class Part:
         self.uv.append(uvs)
         self.luv.append(luv)
         self.mi.append(self.mats.index(mat))
+        self.col.append(colour)
         self.smooth.append(smooth)
 
     def box(self, lo, hi, mat, skip=(), front='+y'):
@@ -246,6 +295,12 @@ class Part:
         me.polygons.foreach_set('use_smooth', self.smooth)
         for m in self.mats:
             me.materials.append(material(m))
+        if self.lit and self.kind != 'ground':
+            # 꼭짓점 색: 면마다 한 색(선형). 바닥은 그림만 쓰므로 두지 않는다.
+            attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+            rgba = np.array([(*c, 1.0) for c in self.col], np.float32)
+            attr.data.foreach_set('color', np.repeat(rgba, [len(f) for f in self.f], axis=0).ravel())
+            me.color_attributes.active_color = attr
         # 같은 자리에 겹친 꼭짓점을 합쳐야 매끈한 면의 법선이 이어진다.
         bm = bmesh.new()
         bm.from_mesh(me)
@@ -253,6 +308,9 @@ class Part:
         bm.to_mesh(me)
         bm.free()
         me.update()
+        if self.nosun:
+            # 합친 뒤에도 이 면들을 다시 골라낼 수 있게 면마다 표시를 남긴다(GLB 로는 나가지 않는다).
+            me.attributes.new('nosun', 'INT', 'FACE').data.foreach_set('value', [1] * len(me.polygons))
         self.ob = bpy.data.objects.new(name, me)
         scene.collection.objects.link(self.ob)
         return self.ob
@@ -266,7 +324,7 @@ def shared(target, like):
     """여러 건물에 흩어진 같은 종류의 면(꽃과 잎, 습작 화면)을 한 메시로 모은다. 건물마다 재질이 늘면 그리기 호출이 늘기 때문이다."""
     if GHOST[0]:
         return GHOST[0]
-    key = (target, like.density)
+    key = (target, like.density, ZONE[0])
     if key not in SHARED:
         SHARED[key] = Part(target)
         SHARED[key].density = like.density
@@ -285,11 +343,52 @@ def ghost(fn, *args):
 
 GLASS = Part('window_glass', lit=False)
 GLOW = Part('glow', lit=False)
-G = LAYOUT['ground']
-HALF, KERB = G['half'], G['kerb']
-ROAD = HALF - KERB
-# 건물마다 다른 회벽 색(재질 그림에 곱한다). 사이트의 ART_TINTS 와 맞춘다. 건물의 벽 색·문틀 색·차양 색은 배치 수치에 있다.
-TINTS = {'ivory': 0xfff3dc, 'sand': 0xecd6b0, 'terracotta': 0xdd9c78, 'cream': 0xfff2d6, 'ochre': 0xf0cf8e, 'rose': 0xf2c4b0}
+STREETS = {s['id']: s for s in LAYOUT['streets']}
+BY_ID = {b['id']: b for b in LAYOUT['buildings']}
+POOL = {}
+
+
+def pool(kind, density=1.0):
+    """지금 구역에서 이 종류의 면을 모으는 Part(구역마다 하나)."""
+    key = (ZONE[0], kind, density)
+    if key not in POOL:
+        POOL[key] = Part(kind, density)
+    return POOL[key]
+
+
+def zone_at(x, z):
+    """자리 → 구역. 큰길 A 의 앞 30m 와 통로가 a1, 그 뒤가 a2, 광장과 골목이 sq, 큰길 B 와 앞마당이 b."""
+    return 'a1' if x < 30 else 'a2' if x < 60 else 'b' if z > 11 else 'sq'
+
+
+def street_xf(ox, oz, dx, dz):
+    """길의 좌표(u = 길을 따라 간 거리, y, 길 가운데에서 오른쪽으로 벗어난 거리) → 사이트 좌표. 돌리기와 옮기기뿐이다."""
+    if (ox, oz, dx, dz) == (0, 0, 1, 0):
+        return None
+    return ((lambda p: (ox + dx * p[0] - dz * p[2], p[1], oz + dz * p[0] + dx * p[2])),
+            (lambda n: (dx * n[0] - dz * n[2], n[1], dz * n[0] + dx * n[2])))
+
+
+def placing(b):
+    """건물을 지을 좌표계와 그 안에서 앞면이 놓이는 자리, 길 쪽 방향. src/world/artStreetPlan.ts 의 frontOf 와 같은 계산이다."""
+    if 'edge' in b:
+        x0, z0, x1, z1 = LAYOUT['square']['rect'] if b['street'] == 'square' else LAYOUT['forecourt']
+        edge, setback = b['edge'], b['setback']
+        if edge == 'n':
+            return None, z0 - setback, 1
+        if edge == 's':
+            return None, z1 + setback, -1
+        return (street_xf(0, 0, 0, 1), -(x1 + setback), 1) if edge == 'e' else (street_xf(0, 0, 0, 1), -(x0 - setback), -1)
+    street = STREETS[b['street']]
+    side = -1 if b['side'] == 'l' else 1
+    return street_xf(*street['origin'], *street['dir']), side * (street['half'] + b['setback']), -side
+
+
+def setback_at(street, side, u):
+    """길의 그쪽(l/r)에서 u 자리에 선 건물이 물러난 거리. 건물이 없으면 0."""
+    return max((b['setback'] for b in LAYOUT['buildings'] if b['street'] == street and b['side'] == side and 'edge' not in b and b['s0'] <= u <= b['s1']), default=0.0)
+
+
 PAINT = {'plaster': 'plaster', 'wood': 'wood'}  # 지금 짓는 건물의 벽과 문틀 재질
 FLOWERS = ['flower_red', 'flower_yellow', 'flower_pink', 'flower_white']
 LIGHTS = []  # (종류, 자리) — 굽거나 미리 볼 때 Blender 조명으로 놓는다.
@@ -1199,22 +1298,23 @@ def door_bay(main, F, u0, u1, top):
     D = F.shifted(-0.3)
     hole = (u0 + 0.22, u1 - 0.22, 1.05, top - 0.3)
     main.wall(D, u0, u1, 0, top, [hole], PAINT['wood'])
-    main.reveal(D, hole, 0.04, PAINT['wood'])
+    main.reveal(D, hole, 0.08, PAINT['wood'])  # 유리 뒤 가림막(-0.08)까지 잇는다. 짧으면 그 사이로 하늘이 비친다.
     pane(D, *hole, -0.04, False)
     main.fbox(D, u1 - 0.2, u1 - 0.16, 1.0, 1.18, 0, 0.05, 'iron')
 
 
-def building(b, target=None):
-    out = 1 if b['side'] == 'n' else -1
-    F = Facade(-out * (HALF + b['setback']), out)
-    x0, x1, fh, floors, depth = b['x0'], b['x1'], b['floorHeight'], b['floors'], b['depth']
-    name = target or f"building_{b['id']}"
+def building(b, zl, out):
+    """건물 하나. 길의 좌표계에서 짓는다: 앞면은 zl 에 있고 out 쪽이 길이다(XF 가 사이트 좌표로 돌려 놓는다)."""
+    F = Facade(zl, out)
+    x0, x1, fh, floors, depth = b['s0'], b['s1'], b['floorHeight'], b['floors'], b['depth']
+    name, target = 'building', None
     main = Part(name)
     far = Part(name, density=0.5)  # 지붕·옆벽처럼 길에서 멀리 보이는 면
     gh = fh + 0.4
     H = gh + (floors - 1) * fh
-    win = LAYOUT['window'] if LAYOUT['window']['building'] == b['id'] else None
+    win = next(({**w, 'x0': w['s0'], 'x1': w['s1']} for w in LAYOUT['windows'] if w['building'] == b['id']), None)
     TOP, SILL = 3.0, 0.6
+    cafe = b.get('role') == 'cafe'  # 카페는 모든 칸에 불을 켜고 차양을 친다.
     PAINT.update(plaster=f"plaster@{b['wall']}", wood=b['joinery'])
     PL, grand = PAINT['plaster'], b['roof'] == 'mansard'  # grand: 발코니가 있는 큰 건물
     BASE = 'stone' if b.get('base', 'stone') == 'stone' else PL  # 1층 벽: 오래된 돌이거나 밝은 회벽
@@ -1222,7 +1322,7 @@ def building(b, target=None):
     shutters = b.get('shutters', not grand)
     # 대표 식물을 심을 꽃 상자(배치 수치의 specimens)
     spec = LAYOUT.get('specimens', {}).get('geranium', {})
-    specimen, spot = ('geranium', spec['x']) if spec.get('building') == b['id'] and not target else (None, 1e9)
+    specimen, spot = ('geranium', spec['s']) if spec.get('building') == b['id'] and not target else (None, 1e9)
 
     # 1층: 가게 앞
     def bays(a, c):
@@ -1238,18 +1338,24 @@ def building(b, target=None):
     for i, (a, c) in enumerate(spans):
         if i == door:
             # 문이 건물 끝에 붙으면 문머리와 간판이 옆 건물 앞으로 넘어가므로 안쪽으로 당긴다.
-            m = min(max((a + c) / 2, b['x0'] + 1.25), b['x1'] - 1.25)
+            m = min(max((a + c) / 2, x0 + 1.25), x1 - 1.25)
             holes.append((m - 0.7, m + 0.7, 0, 2.75))
             door_bay(main, F, m - 0.7, m + 0.7, 2.75)
             wall_lantern(main, F, m - 1.0, 2.05)
             hanging_sign(main, F, m + 1.05, 3.02, b.get('emblem'))
+        elif b['street'] == 'alley':
+            # 골목의 1층은 가게가 아니라 살림집이다: 덧문 달린 작은 창
+            m = (a + c) / 2
+            holes.append((m - 0.55, m + 0.55, 1.0, 2.55))
+            upper_window(main, F, holes[-1], rng.random() < 0.3, True, False)
+            continue
         else:
             holes.append((a, c, 0, TOP))
-            lit = rng.random() < 0.85
+            lit = rng.random() < 0.85 or cafe
             shop_bay(main, F, a, c, SILL, TOP, 1.0, lit, c - a > 2.4)
             if lit:
                 pictures(main, F.shifted(-1.0), a, c, SILL, TOP)
-            if rng2.random() < 0.65:
+            if rng2.random() < 0.65 or cafe:
                 awning(main, F, a - 0.1, c + 0.1, TOP + 0.3, awning_colour)
         main.fbox(F, a - 0.15, c + 0.15, TOP + 0.12, gh - 0.34, 0, 0.06, PAINT['wood'])
     if win:
@@ -1278,9 +1384,9 @@ def building(b, target=None):
             upper_window(main, F, hole, lit_window, shutters, f == 1 and not grand)
             if f == 1 and rng2.random() < 0.7:
                 if grand:
-                    flower_box(main, F, hole[0] - 0.1, hole[1] + 0.1, hole[2] + 0.3, 0.66, seed=f"{b['id']}:{hole[0]:.2f}", detail=0.3 if target else 0.6)
+                    flower_box(main, F, hole[0] - 0.1, hole[1] + 0.1, hole[2] + 0.3, 0.66, seed=f"{b['id']}:{hole[0]:.2f}", detail=DETAIL[0])
                 else:
-                    flower_box(main, F, hole[0], hole[1], hole[2] + 0.1, species=specimen if abs((hole[0] + hole[1]) / 2 - spot) < 0.3 else None, seed=f"{b['id']}:{hole[0]:.2f}", detail=0.3 if target else 0.6)
+                    flower_box(main, F, hole[0], hole[1], hole[2] + 0.1, species=specimen if abs((hole[0] + hole[1]) / 2 - spot) < 0.3 else None, seed=f"{b['id']}:{hole[0]:.2f}", detail=DETAIL[0])
             if not grand and head == 'pediment' and f == 1:
                 pediment(main, F, hole[0] - 0.24, hole[1] + 0.24, hole[3] + 0.2)
             if not grand and head == 'arch':
@@ -1297,14 +1403,14 @@ def building(b, target=None):
             main.fbox(F, u, u + 0.3, gh, H - 0.48, 0, 0.05, 'stone', skip=('back', 'top', 'bottom'))
     for c in LAYOUT.get('climbers', []):
         if c['building'] == b['id']:
-            ghost(climber, main, F, c['x'], c['direction'], gh, x0, x1)
+            ghost(climber, main, F, c['s'], c['direction'], gh, x0, x1)
             if c['building'] == LAYOUT['specimens']['ivy']:
-                wall_ivy(main, F, c['x'], gh, x0)  # 대표 식물
+                wall_ivy(main, F, c['s'], gh, x0)  # 대표 식물
             elif c['kind'] == 'ivy':
                 # 덜 자란 아이비: 돌림띠 아래까지만 오르고 줄기도 적다.
-                grow(f"ivy:{b['id']}", wall_ivy, main, F, c['x'], gh, x0, ((-0.2, 58), (-0.04, 34), (0.14, 20)), -0.45)
+                grow(f"ivy:{b['id']}", wall_ivy, main, F, c['s'], gh, x0, ((-0.2, 58), (-0.04, 34), (0.14, 20)), -0.45)
             else:
-                grow(f"wisteria:{b['id']}", wisteria, main, F, c['x'], c['direction'], gh, x0, x1)
+                grow(f"wisteria:{b['id']}", wisteria, main, F, c['s'], c['direction'], gh, x0, x1)
 
     # 지붕과 옆벽
     back = -depth / 2
@@ -1316,7 +1422,7 @@ def building(b, target=None):
             d0, d1 = H + 0.45, H + 1.95
             hole = (c - 0.4, c + 0.4, d0 + 0.3, d1 - 0.25)
             far.wall(F, c - 0.65, c + 0.65, d0, d1, [hole], PL)
-            far.reveal(F, hole, 0.06, PL)
+            far.reveal(F, hole, 0.10, PL)  # 유리 뒤 가림막(-0.10)까지 잇는다.
             pane(F, *hole, -0.06, rng.random() < 0.5)
             far.poly([F.p(c - 0.65, d0), F.p(c - 0.65, d1), F.p(c - 0.65, d1, -0.9), F.p(c - 0.65, d0, -0.9)], PL, (-1, 0, 0))
             far.poly([F.p(c + 0.65, d0), F.p(c + 0.65, d1), F.p(c + 0.65, d1, -0.9), F.p(c + 0.65, d0, -0.9)], PL, (1, 0, 0))
@@ -1339,70 +1445,114 @@ def building(b, target=None):
     PAINT.update(plaster='plaster', wood='wood')
 
 
-for one in LAYOUT['buildings']:
-    building(one)
-# 걷는 구간 밖의 배경 건물: 서쪽으로 이어지는 길, 동쪽 작은 광장을 두른 집들. 멀리 보이므로 빛 그림을 성기게 쓴다.
-SCALE[0] = 0.4
-for one in LAYOUT.get('scenery', []):
+def place_building(b):
+    ZONE[0] = b['zone']
+    xf, zl, out = placing(b)
     before = len(LIGHTS)
-    XF[0] = turned(*one['turn']) if 'turn' in one else None
-    building(one, 'backdrop')
-    if XF[0]:
-        LIGHTS[before:] = [(kind, XF[0][0](at), size) for kind, at, size in LIGHTS[before:]]
+    XF[0] = xf
+    building(b, zl, out)
+    if xf:
+        LIGHTS[before:] = [(kind, xf[0](at), size) for kind, at, size in LIGHTS[before:]]
     XF[0] = None
-SCALE[0] = 1.0
+
+
+# 8.1 의 첫 30m 건물은 그때와 같은 순서로 지어 난수 순서(가게 칸, 불 켠 창, 차양)를 지킨다.
+FIRST = ('n1', 'n2', 'n3', 'n4', 's1', 's2', 's3', 's4')
+for bid in FIRST:
+    place_building(BY_ID[bid])
+# 나머지 건물은 건물마다 제 씨앗으로 짓고, 난수는 첫 여덟 채를 지은 뒤의 자리로 되돌린다.
+# 그래야 건물이 늘거나 바뀌어도 8.1 의 소품과 다른 건물이 달라지지 않는다. 문루와 미술관은 따로 짓는다.
+KEEP = rng.getstate(), rng2.getstate()
+DETAIL[0] = 0.3
+for one in LAYOUT['buildings']:
+    if one['id'] in FIRST or one.get('role') in ('gate', 'museum'):
+        continue
+    rng.seed(f"{SEED}:building:{one['id']}")
+    rng2.seed(f"{SEED}:building2:{one['id']}")
+    place_building(one)
+DETAIL[0] = 0.6
+rng.setstate(KEEP[0])
+rng2.setstate(KEEP[1])
 
 
 # ── 바닥 ─────────────────────────────────────────────────────────────────────
-PUDDLES = []  # x, z, 반지름 x, 반지름 z. 마른 길이라 물 고인 자리가 없다.
+def road_height(zl, road):
+    """돌길은 가운데가 살짝 솟는다. zl 은 길 가운데에서 벗어난 거리, road 는 돌길의 반폭."""
+    return 0.04 * (1 - (zl / road) ** 2) if abs(zl) < road - 1e-6 else 0.0
 
 
-def road_height(x, z):
-    h = 0.04 * (1 - (z / ROAD) ** 2)
-    for px, pz, rx, rz in PUDDLES:
-        h -= 0.035 * math.exp(-(((x - px) / rx) ** 2 + ((z - pz) / rz) ** 2) * 2)
-    return max(h, -0.012) if abs(z) < ROAD - 1e-6 else 0.0
+UNDER = -0.03
+
+
+def underlay(corners):
+    """바닥 바로 밑의 어두운 깔판. 바닥 면들이 만나는 자리(촘촘히 나뉜 돌길과 긴 턱, 솟은 길과 평평한 광장)의
+    실틈으로 바닥 밑의 하늘이 흰 점선처럼 비치지 않게 한다. 빛을 굽지 않고, 구울 때는 감춘다."""
+    Part('ends', lit=False).poly([(x, UNDER, z) for x, z in corners], 'silhouette', (0, 1, 0))
+
+
+def street_ground(zone, street, origin, direction, half, kerb, u0, u1):
+    """길 한 토막의 바닥: 돌길과, 턱이 있으면 건물 앞선까지의 보도. 10m 이하 조각으로 나눠 빛 그림에 촘촘하게 넣는다."""
+    ZONE[0] = zone
+    XF[0] = street_xf(*origin, *direction)
+    road = half - kerb
+    pieces = max(1, math.ceil((u1 - u0) / 10))
+    parts = [Part('ground', density=2.0) for _ in range(pieces)]
+    pick = lambda a, b: parts[min(pieces - 1, int(((a + b) / 2 - u0) / (u1 - u0) * pieces))]
+    zs = [-road + i * (2 * road) / 20 for i in range(21)]
+    us = [u0 + i * 0.25 for i in range(round((u1 - u0) / 0.25) + 1)]
+    islands = {}
+    for a, b in zip(us, us[1:]):
+        part = pick(a, b)
+        if id(part) not in islands:
+            islands[id(part)] = part.island()
+        for c, d in zip(zs, zs[1:]):
+            part.poly([(a, road_height(c, road), c), (b, road_height(c, road), c), (b, road_height(d, road), d), (a, road_height(d, road), d)],
+                      'cobble', (0, 1, 0), smooth=True, island=islands[id(part)], luv=[(a, c), (b, c), (b, d), (a, d)])
+    if kerb > 0:
+        # 보도는 건물 앞선까지만 깐다(건물 밑은 보이지 않는다).
+        along = [b for b in LAYOUT['buildings'] if b['street'] == street and 'edge' not in b]
+        cuts = sorted({*[u0 + (u1 - u0) * i / pieces for i in range(pieces + 1)], *[c for b in along for c in (b['s0'], b['s1']) if u0 < c < u1]})
+        for a, b in zip(cuts, cuts[1:]):
+            for s, key in ((-1, 'l'), (1, 'r')):
+                reach = half + max((o['setback'] for o in along if o['side'] == key and o['s0'] < b and o['s1'] > a), default=0.0) + 0.05
+                part = pick(a, b)
+                part.poly([(a, 0.03, s * road), (b, 0.03, s * road), (b, 0.03, s * reach), (a, 0.03, s * reach)], 'paving', (0, 1, 0))
+                part.poly([(a, 0, s * road), (b, 0, s * road), (b, 0.03, s * road), (a, 0.03, s * road)], 'paving', (0, 0, -s))
+    else:
+        # 턱이 없는 골목: 물러앉은 건물 앞까지 돌바닥을 잇는다(틈으로 바닥 밑이 보이지 않게).
+        for o in (b for b in LAYOUT['buildings'] if b['street'] == street and 'edge' not in b and b['setback'] > 0):
+            a, b, s = max(u0, o['s0']), min(u1, o['s1']), -1 if o['side'] == 'l' else 1
+            if a < b:
+                y, reach = road_height(s * half, road), half + o['setback'] + 0.05
+                pick(a, b).poly([(a, y, s * half), (b, y, s * half), (b, y, s * reach), (a, y, s * reach)], 'cobble', (0, 1, 0))
+    wide = half + max((o['setback'] for o in LAYOUT['buildings'] if o['street'] == street and 'edge' not in o), default=0.0) + 0.05
+    underlay([(u0, -wide), (u1, -wide), (u1, wide), (u0, wide)])
+    XF[0] = None
+
+
+def plaza_ground(zone, rect):
+    """광장과 앞마당: 평평한 돌바닥. 12m 이하 칸으로 나눈다."""
+    ZONE[0] = zone
+    x0, z0, x1, z1 = rect
+    nx, nz = math.ceil((x1 - x0) / 12), math.ceil((z1 - z0) / 12)
+    for i in range(nx):
+        for k in range(nz):
+            a, b = x0 + (x1 - x0) * i / nx, x0 + (x1 - x0) * (i + 1) / nx
+            c, d = z0 + (z1 - z0) * k / nz, z0 + (z1 - z0) * (k + 1) / nz
+            Part('ground', density=1.5).poly([(a, 0, c), (b, 0, c), (b, 0, d), (a, 0, d)], 'cobble', (0, 1, 0))
+    underlay([(x0, z0), (x1, z0), (x1, z1), (x0, z1)])
 
 
 def ground():
-    x0, x1 = G['x0'], G['x1']
-    # 걷는 구간은 세 조각으로 나눈다. 한 조각이 너무 길면 빛 그림 한 장에 촘촘하게 들어가지 않는다.
-    pieces = 3
-    nears, far = [Part('ground', density=2.0) for _ in range(pieces)], Part('ground', density=0.5)
-    near = lambda a, b: nears[min(pieces - 1, int(((a + b) / 2 - x0) / (x1 - x0) * pieces))]
-    zs = [-ROAD + i * (2 * ROAD) / 20 for i in range(21)]
-
-    roads = {}
-
-    def road(pick, xs):
-        for a, b in zip(xs, xs[1:]):
-            part = pick(a, b)
-            island = roads.setdefault((id(part), xs[0]), None) or roads.__setitem__((id(part), xs[0]), part.island()) or roads[(id(part), xs[0])]
-            for c, d in zip(zs, zs[1:]):
-                part.poly([(a, road_height(a, c), c), (b, road_height(b, c), c), (b, road_height(b, d), d), (a, road_height(a, d), d)],
-                          'cobble', (0, 1, 0), smooth=True, island=island, luv=[(a, c), (b, c), (b, d), (a, d)])
-
-    def walk(part, a, b, s, reach):
-        part.poly([(a, 0.03, s * ROAD), (b, 0.03, s * ROAD), (b, 0.03, s * reach), (a, 0.03, s * reach)], 'paving', (0, 1, 0))
-        part.poly([(a, 0, s * ROAD), (b, 0, s * ROAD), (b, 0.03, s * ROAD), (a, 0.03, s * ROAD)], 'paving', (0, 0, -s))
-
-    road(near, [x0 + i * 0.25 for i in range(round((x1 - x0) / 0.25) + 1)])
-    # 서쪽: 길이 난간까지 이어진다.
-    west = LAYOUT['terrace']['x']
-    road(lambda *_: far, [west + i for i in range(round(x0 - west) + 1)])
-    for s in (-1, 1):
-        walk(far, west, x0, s, HALF + 0.8)
-    # 동쪽: 작은 광장. 돌바닥이 넓게 펴진다.
-    sq = LAYOUT['square']
-    far.poly([(x1, 0, sq['z0']), (sq['x1'], 0, sq['z0']), (sq['x1'], 0, sq['z1']), (x1, 0, sq['z1'])], 'cobble', (0, 1, 0))
-    far.poly([(sq['x1'], 0, -3), (sq['x1'] + 14, 0, -3), (sq['x1'] + 14, 0, 5.5), (sq['x1'], 0, 5.5)], 'cobble', (0, 1, 0))  # 광장에서 더 이어지는 골목
-    # 보도는 건물 앞선까지만 깐다(건물 밑은 보이지 않는다).
-    cuts = sorted({*[x0 + (x1 - x0) * i / pieces for i in range(pieces + 1)],
-                   *[b['x0'] for b in LAYOUT['buildings']], *[b['x1'] for b in LAYOUT['buildings']]})
-    for a, b in zip(cuts, cuts[1:]):
-        for s, key in ((-1, 'n'), (1, 's')):
-            setback = max(o['setback'] for o in LAYOUT['buildings'] if o['side'] == key and o['x0'] < b and o['x1'] > a)
-            walk(near(a, b), a, b, s, HALF + setback + 0.05)
+    A, B, AL, PS = STREETS['main-a'], STREETS['main-b'], STREETS['alley'], LAYOUT['passage']
+    # 통로도 턱 없는 길로 깐다(큰길 A 의 돌길과 높이가 이어진다).
+    street_ground('a1', 'passage', (PS['x0'], 0), (1, 0), PS['half'], 0, 0, PS['x1'] - PS['x0'])
+    street_ground('a1', 'main-a', A['origin'], A['dir'], A['half'], A['kerb'], 0, 30)
+    street_ground('a2', 'main-a', A['origin'], A['dir'], A['half'], A['kerb'], 30, A['length'])
+    plaza_ground('sq', LAYOUT['square']['rect'])
+    street_ground('sq', 'alley', AL['origin'], AL['dir'], AL['half'], AL['kerb'], 0, AL['length'])
+    street_ground('b', 'main-b', B['origin'], B['dir'], B['half'], B['kerb'], 0, B['length'])
+    plaza_ground('b', LAYOUT['forecourt'])
 
 
 ground()
@@ -1410,9 +1560,10 @@ ground()
 
 # ── 가로등 ───────────────────────────────────────────────────────────────────
 def lamps():
-    part = Part('lamps')
     for lamp in LAYOUT['lamps']:
         x, z, h = lamp['x'], lamp['z'], lamp['height']
+        ZONE[0] = zone_at(x, z)
+        part = pool('lamps')
         # 유럽 옛 거리의 주철 가로등: 여덟모 받침, 마디가 있는 기둥, 사다리 걸이 가로대, 여섯모 등갓과 꼭대기 장식
         part.lathe(x, z, [(0.2, 0.03), (0.2, 0.2), (0.155, 0.27), (0.135, 0.74), (0.165, 0.8), (0.165, 0.86)], 8, 'iron', math.pi / 8, smooth=False)
         part.lathe(x, z, [(0.165, 0.86), (0.09, 0.96), (0.075, 1.3), (0.1, 1.34), (0.1, 1.4), (0.062, 1.47), (0.047, h - 0.95),
@@ -1439,17 +1590,18 @@ lamps()
 
 
 # ── 줄조명, 카페 테이블, 화분 ────────────────────────────────────────────────
-def front_z(side, x):
-    b = next(o for o in LAYOUT['buildings'] if o['side'] == side and o['x0'] <= x <= o['x1'])
-    return (-1 if side == 'n' else 1) * (HALF + b['setback'])
-
-
 def strings():
     """길을 가로질러 지그재그로 건 줄조명. 전구는 빛나는 작은 덩어리, 줄은 어두운 띠 두 장을 엇갈려 놓는다."""
     wires = Part('wires', lit=False)
     for one in LAYOUT.get('strings', []):
-        a = Vector((one['xn'], one['height'], front_z('n', one['xn']) + 0.1))
-        b = Vector((one['xs'], one['height'], front_z('s', one['xs']) - 0.1))
+        street = STREETS[one['street']]
+        xf = street_xf(*street['origin'], *street['dir'])
+        world = xf[0] if xf else (lambda p: p)
+        # 길 왼쪽 건물 앞면에서 오른쪽 건물 앞면으로
+        a = Vector(world((one['l'], one['height'], -(street['half'] + setback_at(street['id'], 'l', one['l'])) + 0.1)))
+        b = Vector(world((one['r'], one['height'], street['half'] + setback_at(street['id'], 'r', one['r']) - 0.1)))
+        if zone_at((a.x + b.x) / 2, (a.z + b.z) / 2) not in READY:
+            continue
         at = lambda t: a.lerp(b, t) - Vector((0, 0.5 * 4 * t * (1 - t), 0))
         side = Vector((-(b.z - a.z), 0, b.x - a.x)).normalized()
         steps = 16
@@ -1467,11 +1619,13 @@ def strings():
 
 
 def props():
-    part = Part('props')
-    small = Part('props', density=0.6)  # 의자처럼 자잘한 면
     Y = 0.03
     for t in LAYOUT.get('tables', []):
         x, z = t['x'], t['z']
+        ZONE[0] = zone_at(x, z)
+        if ZONE[0] not in READY:
+            continue
+        part, small = pool('props'), pool('props', 0.6)  # small: 의자처럼 자잘한 면
         part.lathe(x, z, [(0.21, Y), (0.21, Y + 0.025), (0.03, Y + 0.06), (0.03, Y + 0.7)], 8, 'iron')
         part.lathe(x, z, [(0.0, Y + 0.7), (0.34, Y + 0.7), (0.34, Y + 0.73), (0.0, Y + 0.73)], 12, 'marble', smooth=False)
         GLOW.box((x - 0.022, Y + 0.75, z - 0.022), (x + 0.022, Y + 0.84, z + 0.022), 'glow_warm')
@@ -1489,6 +1643,11 @@ def props():
                 small.box((bx, y0, z - 0.17), (bx + 0.025, y1, z + 0.17), 'wood', front='+x' if s < 0 else '-x')
     for i, p in enumerate(LAYOUT.get('planters', [])):
         x, z, kind, plant = p['x'], p['z'], p.get('kind'), p['plant']
+        ZONE[0] = zone_at(x, z)
+        if ZONE[0] not in READY:
+            continue
+        part = pool('props')
+        rng2.seed(f'{SEED}:planter:{i}')  # 화분마다 난수를 따로 써서, 목록이 늘어도 먼저 있던 화분이 바뀌지 않는다.
         if kind in ('tree', 'olive'):
             # 오래된 큰 토분에 심은 올리브나무. kind 가 olive 인 것이 대표 식물이다.
             r = 0.3
@@ -1555,11 +1714,20 @@ def stone_box_plants(part, x, z, soil):
 
 def stands():
     """길에 세운 이젤과 안내판. 화면은 색 면으로 그린 습작이다."""
-    part = Part('props', density=1.5)
     Y = 0.03
-    for e in LAYOUT.get('easels', []):
-        F = Facade(e['z'], e['faces'])
-        u, w, h, v0 = e['x'], 0.62, 0.8, Y + 0.72
+    for i, e in enumerate(LAYOUT.get('easels', [])):
+        ZONE[0] = zone_at(e['x'], e['z'])
+        if ZONE[0] not in READY:
+            continue
+        part = pool('props', 1.5)
+        rng2.seed(f'{SEED}:easel:{i}')
+        fx, fz = e['face']
+        if fx:  # 동쪽이나 서쪽을 보는 이젤: 남북으로 뻗은 길의 좌표계에서 짓는다.
+            XF[0] = street_xf(0, 0, 0, 1)
+            F, u = Facade(-e['x'], -fx), e['z']
+        else:
+            F, u = Facade(e['z'], fz), e['x']
+        w, h, v0 = 0.62, 0.8, Y + 0.72
         part.fbox(F, u - w / 2, u + w / 2, v0, v0 + h, 0, 0.025, 'canvas_blank', skip=())
         study(part, F, u - w / 2 + 0.02, u + w / 2 - 0.02, v0 + 0.02, v0 + h - 0.02, 0.03)
         for ul in (u - 0.27, u + 0.27):
@@ -1567,7 +1735,13 @@ def stands():
         part.fbox(F, u - 0.36, u + 0.36, v0 - 0.035, v0, -0.045, 0.06, 'wood', skip=())
         part.fbox(F, u - 0.02, u + 0.02, Y, v0 + h + 0.25, -0.5, -0.46, 'wood', skip=('bottom',))
         part.fbox(F, u - 0.02, u + 0.02, v0 + h + 0.15, v0 + h + 0.19, -0.46, -0.045, 'wood', skip=())
-    for b in LAYOUT.get('boards', []):
+        XF[0] = None
+    for i, b in enumerate(LAYOUT.get('boards', [])):
+        ZONE[0] = zone_at(b['x'], b['z'])
+        if ZONE[0] not in READY:
+            continue
+        part = pool('props', 1.5)
+        rng2.seed(f'{SEED}:board:{i}')
         # 길을 따라 걷는 사람이 보도록 동쪽과 서쪽을 본다.
         for turn in (turned, turned_east):
             XF[0] = turn(b['x'], b['z'])
@@ -1581,54 +1755,459 @@ def stands():
 
 
 PAINT_BOARD = 'paint_navy'
+READY.update(ZONES)
 strings()
 props()
 stands()
 
 
-# ── 길 끝의 배경: 서쪽 난간과 그 아래 마을의 지붕, 동쪽 작은 광장의 조형물 ──────
-def scenery():
-    rail = Part('backdrop', density=0.6)
-    x, reach = LAYOUT['terrace']['x'], HALF + 0.8
-    # 돌난간: 받침, 병 모양 난간동자, 손잡이 돌
-    rail.box((x - 0.19, 0, -reach), (x + 0.19, 0.2, reach), 'stone', skip=('-y',), front='+x')
-    count = round(2 * reach / 0.34)
-    for i in range(count):
-        z = -reach + (i + 0.5) * 2 * reach / count
-        rail.lathe(x, z, [(0.085, 0.2), (0.085, 0.26), (0.05, 0.3), (0.1, 0.48), (0.045, 0.74), (0.08, 0.78), (0.08, 0.84)], 6, 'stone')
-    rail.box((x - 0.17, 0.84, -reach), (x + 0.17, 0.97, reach), 'stone', front='+x')
-    for z in (-reach + 0.2, 0, reach - 0.2):  # 굵은 기둥
-        rail.box((x - 0.22, 0, z - 0.2), (x + 0.22, 1.08, z + 0.2), 'stone', skip=('-y',), front='+x')
-    # 난간 너머: 낮은 땅과 아랫마을의 지붕들. 특정한 곳을 옮긴 것이 아니라 박공지붕 집을 흩어 놓았을 뿐이다.
-    town = Part('backdrop', density=0.12)
-    town.poly([(x - 150, -9, -110), (x - 1, -9, -110), (x - 1, -9, 110), (x - 150, -9, 110)], 'stone', (0, 1, 0))
-    town.poly([(x - 0.19, -9, -reach - 9), (x - 0.19, -9, reach + 9), (x - 0.19, 0, reach + 9), (x - 0.19, 0, -reach - 9)], 'stone', (-1, 0, 0))  # 난간 아래 축대
-    walls = sorted(TINTS)
-    for i in range(22):
-        d = 7 + i * 3.6 + rng2.random() * 2  # 난간에서 떨어진 거리
-        hx, hz = x - d, (rng2.random() - 0.5) * (14 + d * 0.9)
-        w, l = 5 + rng2.random() * 4, 6 + rng2.random() * 5
-        eave = -3.6 + d * 0.045 + rng2.random() * 1.4  # 멀수록 조금씩 높아져 지붕이 겹쳐 보인다.
-        ridge = eave + w * 0.32
-        wall = f'plaster@{rng2.choice(walls)}'
-        town.box((hx - l / 2, -9, hz - w / 2), (hx + l / 2, eave, hz + w / 2), wall, skip=('-y', '+y'), front='+x')
-        for s_ in (-1, 1):
-            run = math.hypot(w / 2, ridge - eave)
-            town.poly([(hx - l / 2 - 0.2, eave - 0.1, hz + s_ * (w / 2 + 0.25)), (hx + l / 2 + 0.2, eave - 0.1, hz + s_ * (w / 2 + 0.25)),
-                       (hx + l / 2 + 0.2, ridge, hz), (hx - l / 2 - 0.2, ridge, hz)], 'roof', (0, w / 2 / run, s_ * (ridge - eave) / run))
-        for e_ in (-1, 1):
-            town.poly([(hx + e_ * l / 2, eave, hz - w / 2), (hx + e_ * l / 2, eave, hz + w / 2), (hx + e_ * l / 2, ridge, hz)], wall, (e_, 0, 0))
-    # 광장 한가운데: 돌 받침 위의 조형물. 사람이나 동물의 모습이 아니라 물레로 돌린 듯한 추상 형태다.
-    sq = LAYOUT['square']['statue']
-    art = Part('backdrop', density=1.0)
-    art.lathe(sq['x'], sq['z'], [(1.5, 0), (1.5, 0.18), (1.2, 0.18), (1.2, 0.36), (0.72, 0.36), (0.66, 1.25), (0.8, 1.3), (0.8, 1.42), (0.0, 1.42)], 8, 'stone', math.pi / 8, smooth=False)
-    art.lathe(sq['x'], sq['z'], [(0.3, 1.42), (0.36, 1.5), (0.16, 1.72), (0.42, 2.15), (0.52, 2.5), (0.3, 2.9), (0.1, 3.05), (0.24, 3.3), (0.2, 3.5), (0.0, 3.62)], 14, 'bronze')
-
-    for t in LAYOUT.get('trees', []):
-        tree(art, t['x'], 0.0, t['z'], t['height'], t['crown'], 0.24, True)
+# ── 8.2 에서 더한 것: 문루와 굴, 광장, 골목 끝, 미술관, 큰 소품 ───────────────
+# 모두 이 스크립트가 만든 모양이다. 사람·동물, 글자, 실제 상표는 없고 특정한 실제 장소를 옮긴 것도 아니다.
+def drum(part, F, cu, cv, r, d0, d1, mat, sides=14, squash=1.0, back=False):
+    """앞면이 F 쪽을 보는 납작한 원통(바퀴, 악기의 몸통)."""
+    ring = [(cu + r * math.cos(k / sides * math.tau), cv + r * squash * math.sin(k / sides * math.tau)) for k in range(sides)]
+    part.poly([F.p(u, v, d1) for u, v in ring], mat, F.n)
+    if back:
+        part.poly([F.p(u, v, d0) for u, v in ring], mat, (0, 0, -F.out))
+    for (ua, va), (ub, vb) in zip(ring, ring[1:] + ring[:1]):
+        part.poly([F.p(ua, va, d0), F.p(ub, vb, d0), F.p(ub, vb, d1), F.p(ua, va, d1)], mat, ((ua + ub) / 2 - cu, (va + vb) / 2 - cv, 0))
 
 
-scenery()
+def gatehouse():
+    """통로 위의 문루: 큰길 A 의 서쪽 끝(x 0)을 막는 벽과 아치, 그 뒤 박물관 지구 쪽 끝(x −12)까지의 굴."""
+    ZONE[0], NOSUN[0] = 'a1', True
+    p, half_a = LAYOUT['passage'], STREETS['main-a']['half']
+    half, top, x0, x1 = p['half'], p['height'], p['x0'], p['x1']
+    r, spring = half, p['height'] - half
+    zn, zs = -(half_a + setback_at('main-a', 'l', 0.01)), half_a + setback_at('main-a', 'r', 0.01)
+    wall, far = Part('building'), Part('building', density=0.5)
+    PAINT.update(plaster='plaster@cream', wood='paint_grey')
+    PL = PAINT['plaster']
+    # 동쪽 면: u = −z 인 좌표계에서 짓는다.
+    XF[0] = turned_east(x1, 0)
+    F = Facade(0, 1)
+    u0, u1, H = -zs, -zn, top + 6.0
+    wall.wall(F, u0, -half, 0, top, [], PL)
+    wall.wall(F, half, u1, 0, top, [], PL)
+    for a, c in ((u0, -half), (half, u1)):
+        wall.fbox(F, a, c, 0, 0.9, 0, 0.05, 'stone', skip=('back', 'bottom'))
+    n = 12
+    arc = [(r * math.cos(k / n * math.pi), spring + r * math.sin(k / n * math.pi)) for k in range(n + 1)]
+    grow_by = (r + 0.36) / r
+    for (ua, va), (ub, vb) in zip(arc, arc[1:]):
+        pts = [(ua, va), (ub, vb)] + [q for q in ((ub, top), (ua, top)) if q not in ((ua, va), (ub, vb))]
+        wall.poly([F.p(u, v) for u, v in pts], PL, F.n)  # 아치와 수평선 사이
+        wall.poly([F.p(ua, va, 0.06), F.p(ub, vb, 0.06), F.p(ub * grow_by, spring + (vb - spring) * grow_by, 0.06),
+                   F.p(ua * grow_by, spring + (va - spring) * grow_by, 0.06)], 'stone', F.n)  # 아치를 두른 돌
+    for f in range(2):
+        base = top + f * 3.0
+        holes = [(c - 0.56, c + 0.56, base + 0.8, base + 2.4) for c in (-2.1, 0.0, 2.1)]
+        wall.wall(F, u0, u1, base, base + 3.0, holes, PL)
+        for hole in holes:
+            upper_window(wall, F, hole, rng2.random() < 0.3, True, f == 0)
+    wall.fbox(F, u0, u1, top + 0.4, top + 0.56, 0, 0.16, 'stone')
+    wall.fbox(F, u0, u1, H - 0.3, H, 0, 0.3, 'stone')
+    far.poly([F.p(u0, H, 0.3), F.p(u1, H, 0.3), F.p(u1, H + 2.6, -4.5), F.p(u0, H + 2.6, -4.5)], 'roof', (0, 0.87, 0.5))
+    XF[0] = None
+    # 굴: 양옆 벽과 반원 천장
+    for side in (Facade(-half, 1), Facade(half, -1)):
+        far.wall(side, x0, x1, 0, spring, [], PL)
+        far.fbox(side, x0, x1, 0, 0.9, 0, 0.05, 'stone', skip=('back', 'bottom'))
+    island = far.island()
+    at = lambda t, x: (x, spring + r * math.sin(t), r * math.cos(t))
+    for k in range(n):
+        t0, t1 = k / n * math.pi, (k + 1) / n * math.pi
+        far.poly([at(t0, x0), at(t0, x1), at(t1, x1), at(t1, x0)], PL, (0, -math.sin((t0 + t1) / 2), -math.cos((t0 + t1) / 2)), True, island,
+                 [(0, r * t0), (x1 - x0, r * t0), (x1 - x0, r * t1), (0, r * t1)])
+    wall_lantern(far, Facade(-half, 1), x0 + 4.0, 1.6)
+    wall_lantern(far, Facade(half, -1), x0 + 8.5, 1.6)
+    PAINT.update(plaster='plaster', wood='wood')
+    NOSUN[0] = False
+    # 굴의 서쪽 끝: 박물관 지구 쪽은 장소가 바뀌기 전에는 보이지 않으므로 어두운 면으로 막는다.
+    Part('ends', lit=False).poly([(x0, 0, -half), (x0, 0, half), (x0, top, half), (x0, top, -half)], 'silhouette', (1, 0, 0))
+
+
+def chair(part, x, z, Y, back):
+    """빈 나무 의자. back 은 등받이가 있는 쪽(z 방향, ±1)."""
+    part.box((x - 0.2, Y + 0.44, z - 0.2), (x + 0.2, Y + 0.47, z + 0.2), 'wood')
+    for lx in (x - 0.19, x + 0.16):
+        for lz, rear in ((z - 0.19, back < 0), (z + 0.16, back > 0)):
+            part.box((lx, Y, lz), (lx + 0.03, Y + (0.92 if rear else 0.44), lz + 0.03), 'wood', skip=('-y',))
+    bz = z + back * 0.175
+    for y0, y1 in ((Y + 0.62, Y + 0.69), (Y + 0.8, Y + 0.92)):
+        part.box((x - 0.19, y0, bz - 0.0125), (x + 0.19, y1, bz + 0.0125), 'wood')
+
+
+def strings_of(part, F, u, v0, v1, d, n, width):
+    """악기의 줄: 가는 띠 n 가닥."""
+    for k in range(n):
+        uk = u + (k - (n - 1) / 2) * width / max(1, n - 1)
+        part.poly([F.p(uk - 0.002, v0, d), F.p(uk + 0.002, v0, d), F.p(uk + 0.002, v1, d), F.p(uk - 0.002, v1, d)], 'frame_gilt', F.n)
+
+
+def end_wall():
+    """골목 끝의 벽과 닫힌 문, 그리고 그 앞 음악이 나는 자리: 빈 의자, 보면대, 기타 닮은 악기, 벽에 기댄 큰 현악기. 사람도 글자도 없다."""
+    ZONE[0] = 'sq'
+    alley, music = STREETS['alley'], LAYOUT['music']
+    cx, z = alley['origin'][0], alley['origin'][1] - alley['length']
+    part, far, small = Part('building'), Part('building', density=0.5), pool('props', 1.2)
+    F, Y = Facade(z, 1), 0.03
+    PAINT.update(plaster='plaster@ochre', wood='paint_sage')
+    u0, u1, H = cx - 2.6, cx + 2.6, 9.4
+    door, win = (cx + 0.35, cx + 1.55, 0, 2.75), (cx - 0.56, cx + 0.56, 4.3, 6.0)
+    part.wall(F, u0, u1, 0, H, [door, win], PAINT['plaster'])
+    door_bay(part, F, door[0], door[1], door[3])
+    upper_window(part, F, win, True, True, True)
+    for a, c in ((u0, door[0]), (door[1], u1)):
+        part.fbox(F, a, c, 0, 0.35, 0, 0.04, 'stone', skip=('back', 'bottom'))
+    part.fbox(F, u0, u1, H - 0.26, H, 0, 0.24, 'stone')
+    far.poly([F.p(u0, H, 0.26), F.p(u1, H, 0.26), F.p(u1, H + 2.4, -3.6), F.p(u0, H + 2.4, -3.6)], 'roof', (0, 0.83, 0.55))
+    wall_lantern(part, F, cx - 0.2, 2.1)
+    # 벽에 기대 세운 큰 현악기
+    u = cx - 1.0
+    drum(small, F, u, Y + 0.48, 0.27, 0.05, 0.19, 'art_ochre', 16, 1.12)
+    drum(small, F, u, Y + 0.92, 0.2, 0.05, 0.19, 'art_ochre', 16, 1.05)
+    small.fbox(F, u - 0.028, u + 0.028, Y + 1.05, Y + 1.62, 0.13, 0.2, 'art_ink', skip=())
+    drum(small, F, u, Y + 1.68, 0.055, 0.1, 0.19, 'art_ochre', 10)
+    small.fbox(F, u - 0.012, u + 0.012, Y, Y + 0.2, 0.11, 0.13, 'iron', skip=())
+    small.fbox(F, u - 0.07, u + 0.07, Y + 0.42, Y + 0.46, 0.19, 0.24, 'art_ink', skip=())
+    strings_of(small, F, u, Y + 0.3, Y + 1.6, 0.212, 4, 0.05)
+    # 빈 의자와 그 옆에 세워 둔 기타 닮은 악기
+    mx, mz = music['x'], music['z']
+    chair(small, mx - 0.25, mz - 0.45, Y, -1)
+    G = Facade(mz - 0.5, 1)
+    u = mx + 0.5
+    drum(small, G, u, Y + 0.3, 0.2, 0, 0.1, 'art_ochre', 16, 1.0, True)
+    drum(small, G, u, Y + 0.58, 0.15, 0, 0.1, 'art_ochre', 14, 1.0, True)
+    drum(small, G, u, Y + 0.47, 0.05, 0.1, 0.102, 'art_ink', 10)
+    small.fbox(G, u - 0.026, u + 0.026, Y + 0.68, Y + 1.16, 0.06, 0.1, 'art_ink', skip=())
+    small.fbox(G, u - 0.04, u + 0.04, Y + 1.16, Y + 1.31, 0.05, 0.09, 'wood', skip=())
+    strings_of(small, G, u, Y + 0.24, Y + 1.16, 0.106, 6, 0.04)
+    for du in (-0.2, 0.2):  # 받침
+        limb(small, (u, Y + 0.5, mz - 0.56), (u + du, Y, mz - 0.75), 0.008, 0.008, 'iron', 4)
+    limb(small, (u, Y + 0.5, mz - 0.56), (u, Y, mz - 0.32), 0.008, 0.008, 'iron', 4)
+    # 보면대: 가는 기둥, 세 발, 빈 종이 한 장
+    sx, sz = mx - 0.25, mz + 0.35
+    small.lathe(sx, sz, [(0.012, Y), (0.012, Y + 1.14)], 6, 'iron')
+    for k in range(3):
+        a = k / 3 * math.tau + 0.5
+        limb(small, (sx, Y + 0.3, sz), (sx + 0.3 * math.cos(a), Y, sz + 0.3 * math.sin(a)), 0.008, 0.008, 'iron', 4)
+    small.box((sx - 0.25, Y + 1.12, sz - 0.01), (sx + 0.25, Y + 1.44, sz + 0.01), 'iron')
+    small.poly([(sx - 0.2, Y + 1.16, sz - 0.013), (sx + 0.2, Y + 1.16, sz - 0.013), (sx + 0.2, Y + 1.41, sz - 0.013), (sx - 0.2, Y + 1.41, sz - 0.013)], 'art_cream', (0, 0, -1))
+    PAINT.update(plaster='plaster', wood='wood')
+
+
+def fountain():
+    """광장 가운데의 분수: 여덟모 돌 수반, 가운데 기둥, 위의 작은 수반. 조각상은 없다."""
+    f = LAYOUT['square']['fountain']
+    x, z, r, Y = f['x'], f['z'], f['r'], 0.03
+    ZONE[0] = zone_at(x, z)
+    part = Part('props', 1.2)
+    part.lathe(x, z, [(r + 0.25, Y), (r + 0.25, Y + 0.12), (r, Y + 0.12), (r, Y + 0.52), (r - 0.06, Y + 0.6), (r - 0.3, Y + 0.6), (r - 0.34, Y + 0.4)], 8, 'stone', math.pi / 8, smooth=False)
+    part.lathe(x, z, [(r - 0.34, Y + 0.4), (0.0, Y + 0.4)], 8, 'water', math.pi / 8, smooth=False)
+    part.lathe(x, z, [(0.55, Y + 0.3), (0.55, Y + 0.56), (0.42, Y + 0.66), (0.24, Y + 0.76), (0.18, Y + 1.5), (0.26, Y + 1.6), (0.3, Y + 1.66)], 16, 'stone')
+    part.lathe(x, z, [(0.3, Y + 1.66), (0.92, Y + 1.8), (1.0, Y + 1.9), (0.9, Y + 1.9), (0.84, Y + 1.82)], 16, 'stone')
+    part.lathe(x, z, [(0.84, Y + 1.82), (0.0, Y + 1.82)], 16, 'water')
+    part.lathe(x, z, [(0.14, Y + 1.7), (0.11, Y + 2.3), (0.2, Y + 2.38), (0.2, Y + 2.44), (0.07, Y + 2.56), (0.0, Y + 2.72)], 12, 'bronze')
+
+
+TREE_LEAF = [(0, 0), (0.28, 0.3), (0.68, 0.27), (1.0, 0)]  # 넓은 달걀꼴 잎
+
+
+def shade_tree(part, x, y, z, height, crown, seed):
+    """광장의 그늘나무. 줄기가 굵은 가지 다섯으로 갈라지고, 가지마다 잔가지가 수관의 겉으로 뻗어 그 끝에 잎이 모여 난다.
+    잎 무더기 덩어리를 쓰지 않고 잎을 한 장씩 단다. 특정 나무를 본뜬 것이 아니다."""
+    rng3.seed(seed)
+    wood = leaves = shared('props', part)
+    girth = height * 0.034
+    base = Vector((x, y, z))
+    fork = base + Vector(((rng3.random() - 0.5) * 0.3, height * 0.42, (rng3.random() - 0.5) * 0.3))
+    mid = base.lerp(fork, 0.5) + Vector(((rng3.random() - 0.5) * 0.16, 0, (rng3.random() - 0.5) * 0.16))
+    limb(wood, base + Vector((0, 0, 0)), base + Vector((0, 0.25, 0)), girth * 1.5, girth, 'bark', 8)
+    limb(wood, base + Vector((0, 0.25, 0)), mid, girth, girth * 0.85, 'bark', 8)
+    limb(wood, mid, fork, girth * 0.85, girth * 0.7, 'bark', 8)
+    centre = base + Vector((0, height * 0.72, 0))
+    reach = Vector((crown, height * 0.27, crown))
+
+    def on_crown(d, t):
+        return centre + Vector((d.x * reach.x, d.y * reach.y, d.z * reach.z)) * t
+
+    def leafy(at, d):
+        """잔가지 끝 둘레에 모여 난 잎."""
+        for _ in range(58):
+            q = at + jit(0.42) + d * (rng3.random() - 0.3) * 0.3
+            out = (q - centre)
+            out.y *= 0.4
+            axis = (out.normalized() * 0.6 + jit(0.6) + Vector((0, -0.45, 0))).normalized()
+            normal = (UP * 0.7 + out.normalized() * 0.5 + jit(0.45)).normalized()
+            deep = (q - centre).length < crown * 0.55
+            mat = 'leaf_dark' if deep or rng3.random() < 0.2 else rng3.choice(('leaf', 'leaf', 'leaf_light'))
+            blade(leaves, q, axis, normal, 0.15 + rng3.random() * 0.08, TREE_LEAF, mat, 0.25, 0.2)
+
+    for k in range(5):
+        a = k / 5 * math.tau + rng3.random() * 0.7
+        d = Vector((math.cos(a), 0.25 + rng3.random() * 0.9, math.sin(a))).normalized()
+        if k == 4:
+            d = Vector(((rng3.random() - 0.5) * 0.4, 1, (rng3.random() - 0.5) * 0.4)).normalized()
+        knee = on_crown(d, 0.45) + jit(0.15)
+        limb(wood, fork, knee, girth * 0.5, girth * 0.3, 'bark', 6)
+        for _ in range(4):
+            e = (d + jit(0.75)).normalized()
+            e.y = max(e.y, -0.25)
+            tip = on_crown(e.normalized(), 0.72 + rng3.random() * 0.14)
+            limb(wood, knee, tip, girth * 0.24, girth * 0.1, 'bark', 5)
+            leafy(knee.lerp(tip, 0.6), e)
+            for _ in range(4):
+                g = (e + jit(0.6)).normalized()
+                g.y = max(g.y, -0.35)
+                end = on_crown(g.normalized(), 0.9 + rng3.random() * 0.14)
+                stalk(wood, tip, end, 0.012, 0.005, 'bark', 4)
+                leafy(end, g)
+                leafy(tip.lerp(end, 0.5), g)
+
+
+def square_trees():
+    """광장의 큰 나무 둘. 밑동에는 주철 덮개, 줄기에는 작은 전구를 감았다."""
+    for i, t in enumerate(LAYOUT['trees']):
+        x, z, h, Y = t['x'], t['z'], t['height'], 0.03
+        ZONE[0] = zone_at(x, z)
+        part = pool('props')
+        rng2.seed(f'{SEED}:tree:{i}')
+        part.lathe(x, z, [(0.85, Y + 0.012), (0.3, Y + 0.012)], 12, 'iron', smooth=False)
+        shade_tree(part, x, Y, z, h, t['crown'], f'{SEED}:tree:{i}')
+        girth, turns, count = h * 0.032, 4.5, 40
+        for k in range(count):
+            a, y = k / count * turns * math.tau, Y + 0.5 + (h * 0.5 - 0.7) * k / count
+            bx, bz = x + (girth + 0.09) * math.cos(a), z + (girth + 0.09) * math.sin(a)
+            GLOW.lathe(bx, bz, [(0.0, y - 0.03), (0.028, y), (0.0, y + 0.03)], 4, 'glow_warm', smooth=False)
+        for y, a in ((1.3, 0.0), (2.6, 2.1), (h * 0.5, 4.2)):
+            LIGHTS.append(('string', (x + 0.6 * math.cos(a), y, z + 0.6 * math.sin(a)), 0.08))
+
+
+def flower_cart():
+    """꽃수레: 바퀴 둘과 다리 둘, 손잡이, 그 위에 꽃 화분."""
+    c = LAYOUT['extras']['flowerCart']
+    x, z, Y = c['x'], c['z'], 0.03
+    ZONE[0] = zone_at(x, z)
+    part = pool('props', 1.2)
+    rng2.seed(f'{SEED}:cart')
+    part.box((x - 0.85, Y + 0.66, z - 0.42), (x + 0.85, Y + 0.72, z + 0.42), 'paint_sage')
+    for z0, z1 in ((z - 0.42, z - 0.39), (z + 0.39, z + 0.42)):
+        part.box((x - 0.85, Y + 0.72, z0), (x + 0.85, Y + 0.86, z1), 'paint_sage', skip=('-y',))
+    for x0, x1 in ((x - 0.85, x - 0.82), (x + 0.82, x + 0.85)):
+        part.box((x0, Y + 0.72, z - 0.39), (x1, Y + 0.86, z + 0.39), 'paint_sage', skip=('-y',))
+    for side, out in ((z + 0.45, 1), (z - 0.45, -1)):
+        W = Facade(side, out)
+        drum(part, W, x + 0.35, Y + 0.4, 0.4, 0.0, 0.05, 'wood', 16, 1.0, True)
+        drum(part, W, x + 0.35, Y + 0.4, 0.07, 0.05, 0.08, 'iron', 8)
+        part.box((x - 0.74, Y, side - 0.02), (x - 0.7, Y + 0.66, side + 0.02), 'paint_sage', skip=('-y',))
+        limb(part, (x - 0.85, Y + 0.7, side - out * 0.1), (x - 1.35, Y + 0.84, side - out * 0.1), 0.018, 0.018, 'wood')
+    for k in range(8):
+        px, pz = x - 0.6 + (k // 2) * 0.4, z + (-0.19 if k % 2 else 0.19)
+        pot(part, px, pz, 0.1, Y + 0.72, 1.4)
+        top = Y + 0.72 + 0.14
+        clump(part, px, top + 0.1, pz, 0.15, 0.05)
+        flower = FLOWERS[(k * 3 + k // 2) % len(FLOWERS)]
+        for _ in range(7):
+            d = unit() * 0.13
+            bloom(part, px + d.x, top + 0.16 + abs(d.y), pz + d.z, 0.045, flower)
+
+
+def bicycle():
+    """벽에 기대 세운 자전거. 상표도 글자도 없다."""
+    c = LAYOUT['extras']['bicycle']
+    x, z, Y = c['x'], c['z'], 0.03
+    ZONE[0] = zone_at(x, z)
+    part = pool('props', 1.2)
+    at = lambda u, v, d=0.0: (x + u, Y + v, z + d)
+    hubs, R = (-0.52, 0.52), 0.34
+    for hu in hubs:
+        for k in range(16):
+            a0, a1 = k / 16 * math.tau, (k + 1) / 16 * math.tau
+            limb(part, at(hu + R * math.cos(a0), R + R * math.sin(a0)), at(hu + R * math.cos(a1), R + R * math.sin(a1)), 0.016, 0.016, 'iron', 4)
+        for k in range(6):
+            a = k / 6 * math.tau + 0.3
+            limb(part, at(hu, R), at(hu + R * math.cos(a), R + R * math.sin(a)), 0.004, 0.004, 'iron', 3)
+    bb, seat, head, crown = (-0.05, 0.3), (-0.2, 0.84), (0.34, 0.86), (0.4, 0.66)
+    for a, b in ((bb, seat), (seat, head), (bb, crown), (head, crown), (bb, (hubs[0], R)), (seat, (hubs[0], R)), (crown, (hubs[1], R))):
+        limb(part, at(*a), at(*b), 0.016, 0.016, 'paint_sage', 5)
+    limb(part, at(*seat), at(-0.23, 0.95), 0.012, 0.012, 'iron', 4)
+    part.box(at(-0.36, 0.95, -0.06), at(-0.12, 0.99, 0.06), 'art_ink')
+    limb(part, at(*head), at(0.31, 1.0), 0.012, 0.012, 'iron', 4)
+    limb(part, at(0.31, 1.0, -0.24), at(0.31, 1.0, 0.24), 0.011, 0.011, 'iron', 4)
+    # 앞 바구니
+    part.box(at(0.42, 0.72, -0.17), at(0.7, 0.75, 0.17), 'wood')
+    for lo, hi in ((at(0.42, 0.75, -0.17), at(0.7, 0.93, -0.15)), (at(0.42, 0.75, 0.15), at(0.7, 0.93, 0.17)), (at(0.42, 0.75, -0.15), at(0.44, 0.93, 0.15)), (at(0.68, 0.75, -0.15), at(0.7, 0.93, 0.15))):
+        part.box(lo, hi, 'wood', skip=('-y',))
+
+
+def poster_column():
+    """둥근 광고 기둥. 붙은 종이는 빛바랜 빈 종이뿐이다(글자·그림 없음)."""
+    c = LAYOUT['extras']['posterColumn']
+    x, z, Y, R = c['x'], c['z'], 0.03, 0.55
+    ZONE[0] = zone_at(x, z)
+    part = pool('props', 1.2)
+    part.lathe(x, z, [(0.63, Y), (0.63, Y + 0.3), (R, Y + 0.36), (R, Y + 2.75), (0.63, Y + 2.82), (0.63, Y + 2.95), (0.5, Y + 3.05),
+                      (0.3, Y + 3.4), (0.09, Y + 3.55), (0.09, Y + 3.68), (0.0, Y + 3.8)], 20, 'paint_sage')
+    papers = [(0.2, 0.85, 0.75, 1.9, 'art_cream'), (1.25, 0.7, 1.0, 2.35, 'canvas_blank'), (2.3, 0.9, 0.6, 1.7, 'paint_cream'),
+              (3.5, 0.75, 0.9, 2.2, 'art_cream'), (4.6, 0.8, 1.2, 2.4, 'canvas_blank'), (5.55, 0.55, 0.7, 1.5, 'paint_cream')]
+    for a0, wide, v0, v1, mat in papers:
+        island = part.island()
+        for k in range(4):
+            q0, q1 = a0 + wide * k / 4, a0 + wide * (k + 1) / 4
+            pt = lambda q, v: (x + (R + 0.006) * math.cos(q), Y + v, z + (R + 0.006) * math.sin(q))
+            part.poly([pt(q0, v0), pt(q1, v0), pt(q1, v1), pt(q0, v1)], mat, (math.cos((q0 + q1) / 2), 0, math.sin((q0 + q1) / 2)), True, island,
+                      [(R * (q0 - a0), 0), (R * (q1 - a0), 0), (R * (q1 - a0), v1 - v0), (R * (q0 - a0), v1 - v0)])
+
+
+def easel_extras():
+    """길의 이젤 옆에 놓인 접이 걸상과 그 위의 물감 상자, 붓 단지. 8.1 의 첫 이젤은 그대로 둔다."""
+    Y = 0.03
+    for i, e in enumerate(LAYOUT.get('easels', [])):
+        if i == 0:
+            continue
+        fx, fz = e['face']
+        x, z = e['x'] + fz * 0.45 + fx * 0.25, e['z'] - fx * 0.45 + fz * 0.25
+        ZONE[0] = zone_at(x, z)
+        part = pool('props', 1.2)
+        part.box((x - 0.16, Y + 0.42, z - 0.16), (x + 0.16, Y + 0.45, z + 0.16), 'wood')
+        for a, b in (((-0.15, -0.15), (0.15, 0.15)), ((0.15, 0.15), (-0.15, -0.15)), ((-0.15, 0.15), (0.15, -0.15)), ((0.15, -0.15), (-0.15, 0.15))):
+            limb(part, (x + a[0], Y + 0.42, z + a[1]), (x + b[0], Y, z + b[1]), 0.012, 0.012, 'wood', 4)
+        part.box((x - 0.13, Y + 0.45, z - 0.09), (x + 0.05, Y + 0.51, z + 0.09), 'wood', skip=('-y',))
+        for k, mat in enumerate(('art_rose', 'art_ochre', 'art_sky', 'art_teal')):
+            part.box((x - 0.115 + k * 0.04, Y + 0.51, z - 0.07), (x - 0.085 + k * 0.04, Y + 0.515, z + 0.07), mat, skip=('-y',))
+        part.lathe(x + 0.11, z, [(0.03, Y + 0.45), (0.036, Y + 0.56), (0.0, Y + 0.55)], 8, 'terracotta_old')
+        for k in range(3):
+            limb(part, (x + 0.11, Y + 0.5, z), (x + 0.11 + (k - 1) * 0.02, Y + 0.7, z + (k - 1) * 0.012), 0.004, 0.004, 'wood', 3)
+
+
+def sign_plates():
+    """표지의 바탕판. 글자("준비 중", "06 SALON · 회화관")는 사이트가 이 판 위에 쓴다. 판에는 글자가 없다."""
+    for sign in LAYOUT['signs']:
+        x, y, z = sign['x'], sign['y'], sign['z']
+        fx, fz = sign['face']
+        w, h = (3.6, 0.56) if 'SALON' in sign['text'] else (0.9, 0.34)
+        ZONE[0] = zone_at(x, z)
+        part = pool('props', 1.2)
+        cx, cz = x - fx * 0.02, z - fz * 0.02
+        ex, ez = (0.014, w / 2) if fx else (w / 2, 0.014)
+        part.box((cx - ex, y - h / 2, cz - ez), (cx + ex, y + h / 2, cz + ez), 'art_ink')
+        gx, gz = (0.02, w / 2 + 0.03) if fx else (w / 2 + 0.03, 0.02)
+        for y0, y1 in ((y - h / 2 - 0.03, y - h / 2), (y + h / 2, y + h / 2 + 0.03)):
+            part.box((cx - gx, y0, cz - gz), (cx + gx, y1, cz + gz), 'frame_gilt')
+
+
+def museum():
+    """길 끝의 미술관: 돌기둥 넷이 받친 문머리와 닫힌 큰 문. 기관의 이름이나 표장은 없다."""
+    b = BY_ID['museum']
+    ZONE[0] = b['zone']
+    rng2.seed(f'{SEED}:museum')
+    main, far = Part('building', density=0.6), Part('building', density=0.3)
+    x0, x1, fh = b['s0'], b['s1'], b['floorHeight']
+    F = Facade(LAYOUT['forecourt'][3], -1)
+    PAINT.update(plaster=f"plaster@{b['wall']}", wood=b['joinery'])
+    PL, cx = PAINT['plaster'], (x0 + x1) / 2
+    gh = fh + 0.4
+    H = gh + 2 * fh
+    wings = [cx - 9.5, cx - 6.9, cx + 6.9, cx + 9.5]
+    door = (cx - 1.2, cx + 1.2, 0, 4.9)
+    holes = [(c - 0.7, c + 0.7, 1.7, 4.5) for c in wings]
+    main.wall(F, x0, x1, 0, gh, [door] + holes, PL)
+    for hole in holes:
+        upper_window(main, F, hole, rng2.random() < 0.35, False, False)
+    # 닫힌 큰 문: 두 짝의 널문
+    main.reveal(F, door, 0.35, 'stone', bottom=False)
+    D = F.shifted(-0.35)
+    main.wall(D, door[0], door[1], 0, door[3], [], PAINT['wood'])
+    for s in (-1, 1):
+        a, c = sorted((cx + s * 0.14, cx + s * 1.06))
+        for v0, v1 in ((0.45, 1.9), (2.1, 4.55)):
+            main.fbox(D, a, c, v0, v1, 0, 0.035, PAINT['wood'])
+        main.fbox(D, cx + s * 0.25 - 0.02, cx + s * 0.25 + 0.02, 1.25, 1.5, 0.035, 0.085, 'frame_gilt')
+    main.fbox(D, cx - 0.03, cx + 0.03, 0, door[3], 0, 0.05, PAINT['wood'])
+    for f in (1, 2):
+        base = gh + (f - 1) * fh
+        holes = [(c - 0.7, c + 0.7, base + 1.0, base + fh - 1.2) for c in wings + ([cx - 2.5, cx + 2.5] if f == 2 else [])]
+        main.wall(F, x0, x1, base, base + fh, holes, PL)
+        for hole in holes:
+            upper_window(main, F, hole, rng2.random() < 0.35, False, False)
+            pediment(main, F, hole[0] - 0.24, hole[1] + 0.24, hole[3] + 0.2)
+    for a, c in ((x0, cx - 5), (cx + 5, x1)):
+        main.fbox(F, a, c, 0, 1.0, 0, 0.08, 'stone', skip=('back', 'bottom'))
+    main.fbox(F, x0, x1, gh - 0.3, gh, 0, 0.25, 'stone')
+    main.fbox(F, x0, x1, H - 0.4, H, 0, 0.4, 'stone')
+    # 문 앞: 낮은 단 하나, 기둥 넷, 그 위의 들보와 세모난 박공
+    portico = LAYOUT['portico']
+    deep, top = F.z - portico['z'] + 0.6, 8.5
+    main.fbox(F, cx - 5, cx + 5, 0, 0.12, 0, deep, 'stone', skip=('back', 'bottom'))
+    for px in portico['columns']:
+        main.lathe(px, portico['z'], [(0.5, 0.12), (0.5, 0.3), (0.43, 0.38), (0.4, 0.46), (0.34, top - 0.5), (0.4, top - 0.42), (0.48, top - 0.2), (0.5, top)], 16, 'stone')
+    main.fbox(F, cx - 5, cx + 5, top, top + 1.0, 0, deep, 'stone', skip=('back',))
+    apex = top + 3.2
+    main.poly([F.p(cx - 5.2, top + 1.0, deep + 0.1), F.p(cx + 5.2, top + 1.0, deep + 0.1), F.p(cx, apex, deep + 0.1)], 'stone', F.n)
+    for s in (-1, 1):
+        far.poly([F.p(cx + s * 5.2, top + 1.0, deep + 0.1), F.p(cx, apex, deep + 0.1), F.p(cx, apex, 0), F.p(cx + s * 5.2, top + 1.0, 0)], 'roof', (s * 0.4, 0.9, 0))
+    for s in (-1, 1):
+        wall_lantern(main, F, cx + s * 1.75, 2.6)
+    # 문머리 아래에 매단 등
+    hx, hy, hz = F.p(cx, top - 1.3, deep / 2)
+    limb(main, (hx, top, hz), (hx, hy + 0.3, hz), 0.012, 0.012, 'iron', 4)
+    main.lathe(hx, hz, [(0.0, hy + 0.34), (0.2, hy + 0.24), (0.17, hy + 0.2)], 6, 'iron', smooth=False)
+    main.lathe(hx, hz, [(0.15, hy - 0.2), (0.0, hy - 0.26)], 6, 'iron', smooth=False)
+    GLASS.lathe(hx, hz, [(0.15, hy - 0.2), (0.17, hy + 0.2)], 6, 'glass', smooth=False)
+    GLOW.box((hx - 0.05, hy - 0.14, hz - 0.05), (hx + 0.05, hy + 0.12, hz + 0.05), 'glow_warm')
+    LIGHTS.append(('lamp', (hx, hy, hz), 0.08))
+    # 지붕과 옆벽
+    far.poly([F.p(x0, H, 0.25), F.p(x1, H, 0.25), F.p(x1, H + 2.6, -0.9), F.p(x0, H + 2.6, -0.9)], 'roof', (0, 0.4, F.out * 0.9))
+    far.poly([F.p(x0, H + 2.6, -0.9), F.p(x1, H + 2.6, -0.9), F.p(x1, H + 3.3, -7), F.p(x0, H + 3.3, -7)], 'roof', (0, 1, 0))
+    for px, nx in ((x0, -1), (x1, 1)):
+        far.poly([F.p(px, 0, 0), F.p(px, H, 0), F.p(px, H, -7), F.p(px, 0, -7)], PL, (nx, 0, 0))
+    PAINT.update(plaster='plaster', wood='wood')
+
+
+def blind_walls():
+    """광장에서 큰길 B 와 골목으로 들어서는 어귀의 옆벽. 민벽으로 두지 않고 덧문을 닫은 창과 벽등을 단다."""
+    # 건물은 길에서 보이는 앞쪽 절반만 지어져 있어, 그 뒤로는 벽면도 여기서 세운다. 광장 서쪽 가장자리(큰길 A 끝 건물의 옆벽)도 같다.
+    for bid, x, z0, z1, sign in (('qs1', 67.0, 11.0, 18.0, 1), ('qs2', 75.0, 11.0, 18.0, -1), ('qn1', 69.25, -18.0, -11.0, 1), ('qn2', 72.75, -18.0, -11.0, -1),
+                                 ('n7', 60.0, -11.0, -3.9, 1), ('s7', 60.0, 3.7, 11.0, 1)):
+        b = BY_ID[bid]
+        ZONE[0] = zone_at(x + sign * 0.5, (z0 + z1) / 2)
+        part = Part('building', density=0.6)
+        XF[0] = turned_east(x, 0)
+        F = Facade(0, sign)
+        u0, u1, fh = -z1, -z0, b['floorHeight']
+        gh = fh + 0.4
+        part.wall(F.shifted(0.01), u0, u1, 0, gh + (b['floors'] - 1) * fh, [], f"plaster@{b['wall']}")
+        part.fbox(F, u0, u1, 0, 0.35, 0, 0.04, 'stone', skip=('back', 'bottom'))
+        part.fbox(F, u0, u1, gh - 0.24, gh, 0, 0.12, 'stone', skip=('back',))
+        for f in range(1, b['floors']):
+            base = gh + (f - 1) * fh
+            v0, v1 = base + 0.75, base + fh - 0.6
+            for c in (u0 + (u1 - u0) * 0.28, u0 + (u1 - u0) * 0.72):
+                part.fbox(F, c - 0.66, c + 0.66, v0 - 0.1, v1 + 0.1, 0, 0.05, 'stone')
+                for a in (c - 0.56, c + 0.01):
+                    part.fbox(F, a, a + 0.55, v0, v1, 0.05, 0.085, b['joinery'])
+                    for k in range(1, 6):
+                        vk = v0 + (v1 - v0) * k / 6
+                        part.fbox(F, a + 0.06, a + 0.49, vk - 0.012, vk + 0.012, 0.085, 0.095, b['joinery'])
+        before = len(LIGHTS)
+        wall_lantern(part, F, (u0 + u1) / 2, 2.3)
+        LIGHTS[before:] = [(kind, XF[0][0](at), size) for kind, at, size in LIGHTS[before:]]
+        XF[0] = None
+
+
+rng2.seed(f'{SEED}:extras')
+gatehouse()
+end_wall()
+fountain()
+square_trees()
+flower_cart()
+bicycle()
+poster_column()
+easel_extras()
+sign_plates()
+museum()
+blind_walls()
 
 
 # ── 메시 만들기, 빛 그림용 UV, 합치기 ────────────────────────────────────────
@@ -1637,6 +2216,9 @@ def select(objects):
     for ob in objects:
         ob.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
+
+
+THIN = 6  # 섬의 가장 가는 쪽이 차지하는 픽셀 수(4k 기준). cell(8) 보다 작아야 한다.
 
 
 def pack_light(parts, cell=8):
@@ -1672,16 +2254,19 @@ def pack_light(parts, cell=8):
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if place(mid) else (lo, mid)
     spots = place(lo)
-    for (part, faces, origin, _, turn), (x, y) in zip(islands, spots):
+    for (part, faces, origin, size, turn), (x, y) in zip(islands, spots):
+        # 연석 옆면이나 기둥 모서리처럼 가는 섬은 THIN 픽셀까지 늘린다. 한두 픽셀짜리 섬은 점점이 구워진다.
+        # 늘려도 제 칸(두 칸 = 16픽셀, 앞 4픽셀은 여백) 안이다.
+        stretch = np.array([max(1.0, THIN / (v * lo)) if v * lo > 1e-6 else 1.0 for v in size])
         for f in faces:
             out = []
             for uv in part.luv[f]:
-                s, t = (np.array(uv) * part.density - origin) * lo
+                s, t = (np.array(uv) * part.density - origin) * lo * stretch
                 if turn:
                     s, t = t, s
                 out.append(((x * cell + cell / 2 + s) / LIGHT_SIZE, (y * cell + cell / 2 + t) / LIGHT_SIZE))
             part.luv[f] = out
-    print(f'OK 빛 그림 — 섬 {len(islands):,}개, 4k 에서 1m 가 {lo:.0f}픽셀(바닥과 쇼윈도는 그 두 배)')
+    print(f'OK 빛 그림 {parts[0].zone} — 섬 {len(islands):,}개, 4k 에서 1m 가 {lo:.0f}픽셀(바닥과 쇼윈도는 그 두 배)')
 
 
 def check_light_uv(parts, size=2048):
@@ -1709,15 +2294,18 @@ def check_light_uv(parts, size=2048):
     used, over = (count > 0).mean(), (count > 1).mean()
     if os.environ.get('ARTSTREET_UV_DEBUG'):  # 펼친 모양을 눈으로 볼 때
         np.save(os.environ['ARTSTREET_UV_DEBUG'], count)
-    print(f'OK 빛 그림 UV — 채움 {used:.1%}, 겹침 {over:.3%}')
+    print(f'OK 빛 그림 UV {parts[0].zone} — 채움 {used:.1%}, 겹침 {over:.3%}')
     if over > 0.002:
         raise SystemExit('빛 그림용 UV 가 겹친다')
 
 
-pack_light([one for one in PARTS if one.lit])
+PARTS[:] = [one for one in PARTS if one.f]
+for zone in ZONES:
+    pack_light([one for one in PARTS if one.lit and one.zone == zone])
 for one in PARTS:
     one.build()
-check_light_uv([one for one in PARTS if one.lit])
+for zone in ZONES:
+    check_light_uv([one for one in PARTS if one.lit and one.zone == zone])
 OBJECTS = {}
 for target in dict.fromkeys(one.target for one in PARTS):
     group = [one.ob for one in PARTS if one.target == target]
@@ -1740,10 +2328,7 @@ def kelvin(k):
 
 def setup_materials():
     """Blender 안에서 굽고 미리 보기 위한 재질. GLB 에는 이름만 나간다."""
-    lin = lambda h: tuple((((h >> k) & 255) / 255) ** 2.2 for k in (16, 8, 0))
-    # 회벽은 건물마다 그림에 색을 곱한 재질을 따로 둔다.
-    textured = [(use, source, None) for use, source in WANTED.items()] + [(f'plaster@{c}', WANTED['plaster'], v) for c, v in TINTS.items()]
-    for use, source, tint in textured:
+    for use, source in WANTED.items():
         mat = material(use)
         mat.use_nodes = True
         nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -1757,13 +2342,15 @@ def setup_materials():
             return node
 
         colour = image('diffuse', True).outputs['Color']
-        if tint is not None:
-            mix = nodes.new('ShaderNodeMix')
+        if use == 'plaster':
+            # 회벽은 그림에 건물마다의 색(꼭짓점 색)을 곱한다.
+            mix, paint = nodes.new('ShaderNodeMix'), nodes.new('ShaderNodeVertexColor')
+            paint.layer_name = 'Col'
             mix.data_type, mix.blend_type = 'RGBA', 'MULTIPLY'
             # 색 섞기의 소켓은 이름이 겹쳐(숫자·벡터·색) 번호로 고른다: 0 = 세기, 6·7 = 색 A·B, 출력 2 = 색
             mix.inputs[0].default_value = 1.0
             links.new(colour, mix.inputs[6])
-            mix.inputs[7].default_value = (*lin(tint), 1)
+            links.new(paint.outputs['Color'], mix.inputs[7])
             colour = mix.outputs[2]
         links.new(colour, bsdf.inputs['Base Color'])
         split = nodes.new('ShaderNodeSeparateColor')
@@ -1772,26 +2359,22 @@ def setup_materials():
         bump = nodes.new('ShaderNodeNormalMap')
         links.new(image('normal', False).outputs['Color'], bump.inputs['Color'])
         links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
-    plain = {'iron': ((0.03, 0.03, 0.035), 0.45, 1.0), 'frame_gilt': ((0.83, 0.6, 0.22), 0.35, 1.0),
-             'canvas_blank': ((0.82, 0.81, 0.77), 0.9, 0.0), 'silhouette': ((0.012, 0.014, 0.022), 1.0, 0.0),
-             'awning_red': ((0.45, 0.06, 0.05), 0.85, 0.0),
-             'awning_cream': ((0.78, 0.7, 0.52), 0.85, 0.0), 'awning_ochre': (lin(0xc98a2b), 0.85, 0.0), 'awning_burgundy': (lin(0x6e2233), 0.85, 0.0),
-             'paint_sage': (lin(0x8a9a7b), 0.55, 0.0), 'terracotta': (lin(0xb5653f), 0.85, 0.0), 'bronze': (lin(0x6b5a3c), 0.4, 1.0),
-             'art_sky': (lin(0x7fa8c9), 0.8, 0.0), 'art_ochre': (lin(0xd9a441), 0.8, 0.0), 'art_rose': (lin(0xc9736b), 0.8, 0.0),
-             'art_teal': (lin(0x2f6f6a), 0.8, 0.0), 'art_ink': (lin(0x2b2f4a), 0.8, 0.0), 'art_cream': (lin(0xf1e6cf), 0.8, 0.0),
-             'leaf': ((0.07, 0.2, 0.05), 0.8, 0.0), 'leaf_dark': ((0.035, 0.11, 0.035), 0.85, 0.0), 'leaf_light': ((0.17, 0.33, 0.07), 0.75, 0.0),
-             'leaf_olive': (lin(0x5a6b3c), 0.85, 0.0), 'leaf_sage': (lin(0x9aa68a), 0.9, 0.0), 'bark': (lin(0x6e665a), 0.95, 0.0), 'terracotta_old': (lin(0x9a7560), 0.95, 0.0), 'flower_red': ((0.75, 0.06, 0.1), 0.7, 0.0),
-             'flower_yellow': ((0.9, 0.62, 0.08), 0.7, 0.0), 'marble': ((0.8, 0.78, 0.74), 0.3, 0.0),
-             'flower_pink': (lin(0xf08fb0), 0.7, 0.0), 'flower_purple': (lin(0xa98be0), 0.7, 0.0), 'flower_white': (lin(0xf3efe2), 0.7, 0.0),
-             'paint_navy': (lin(0x2c4672), 0.55, 0.0), 'paint_cream': (lin(0xe9e2d0), 0.55, 0.0),
-             'paint_burgundy': (lin(0x451a23), 0.55, 0.0), 'paint_grey': (lin(0x7388a0), 0.55, 0.0)}
-    for name, (colour, rough, metal) in plain.items():
+    # 매끈한 칠과 금속: 색은 꼭짓점 색에서 온다.
+    for name, rough, metal in (('flat', 0.8, 0.0), ('iron', 0.45, 1.0)):
         mat = material(name)
         mat.use_nodes = True
-        bsdf = mat.node_tree.nodes['Principled BSDF']
-        bsdf.inputs['Base Color'].default_value = (*colour, 1)
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        bsdf = nodes['Principled BSDF']
+        paint = nodes.new('ShaderNodeVertexColor')
+        paint.layer_name = 'Col'
+        links.new(paint.outputs['Color'], bsdf.inputs['Base Color'])
         bsdf.inputs['Roughness'].default_value = rough
         bsdf.inputs['Metallic'].default_value = metal
+    mat = material('silhouette')
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes['Principled BSDF']
+    bsdf.inputs['Base Color'].default_value = (0.012, 0.014, 0.022, 1)
+    bsdf.inputs['Roughness'].default_value = 1.0
     # 유리: 빛이 그대로 지나가고 살짝 비친다.
     mat = material('glass')
     mat.use_nodes = True
@@ -1834,6 +2417,42 @@ WALL_WATTS = 6.0  # 문 옆 벽등
 POINTS = {'lamp': (LAMP_WATTS, 2200), 'string': (STRING_WATTS, 2700), 'candle': (CANDLE_WATTS, 2000), 'wall': (WALL_WATTS, 2400)}  # 와트, 색온도
 
 
+def sun_blockers(sun, el, skew):
+    """해의 그림자를 드리울 것을 고른다. 통로 위의 문루와 굴(NOSUN 으로 지은 면)은 해를 가리지 않는다:
+    해가 서쪽 16° 에 있어 문루가 그대로 가리면 큰길 A 의 앞 36m 가 그늘이 된다. 대신 굴 서쪽 입구에 보이지 않는 가림판을 세워
+    굴 바닥만 그늘지게 한다(그림자 끝이 아치 문턱 x 0 에 온다)."""
+    whole = OBJECTS['lit_a1']
+    if 'nosun' in whole.data.attributes and 'gate' not in OBJECTS:
+        select([whole])
+        bpy.ops.object.mode_set(mode='EDIT')
+        bm = bmesh.from_edit_mesh(whole.data)
+        layer = bm.faces.layers.int['nosun']
+        for face in bm.faces:
+            face.select_set(False)
+        for face in bm.faces:
+            if face[layer]:
+                face.select_set(True)
+        bmesh.update_edit_mesh(whole.data)
+        bpy.ops.mesh.separate(type='SELECTED')
+        bpy.ops.object.mode_set(mode='OBJECT')
+        gate = next(ob for ob in bpy.context.selected_objects if ob is not whole)
+        gate.name = 'gate'
+        OBJECTS['gate'] = gate  # 구울 때는 lit_a1 과 같은 그림에 굽는다. GLB 는 나누기 전에 이미 내보냈다.
+        print(f'OK 해를 가리지 않는 면 {len(gate.data.polygons):,}개를 따로 떼었다')
+    p = LAYOUT['passage']
+    x, high = p['x0'], (p['x1'] - p['x0']) / math.cos(skew) * math.tan(el)
+    me = bpy.data.meshes.new('shade')
+    me.from_pydata([P(x, 0, -p['half'] - 0.5), P(x, 0, p['half'] + 2.0), P(x, high, p['half'] + 2.0), P(x, high, -p['half'] - 0.5)], [], [(0, 1, 2, 3)])
+    shade = bpy.data.objects.new('shade', me)
+    shade.visible_camera = shade.visible_diffuse = shade.visible_glossy = shade.visible_transmission = False
+    scene.collection.objects.link(shade)
+    blockers = bpy.data.collections.new('sun_blockers')
+    for ob in scene.objects:
+        if ob.type == 'MESH' and ob is not OBJECTS.get('gate') and ob is not OBJECTS.get('ends'):
+            blockers.objects.link(ob)
+    sun.light_linking.blocker_collection = blockers
+
+
 def setup_lights():
     # 해 질 녘의 하늘: 서쪽(-x) 낮은 곳에 해가 있다. 하늘은 중립에 가까운 간접광을, 따로 둔 해가 따뜻한 직사광을 준다.
     world = bpy.data.worlds.new('golden')
@@ -1851,6 +2470,7 @@ def setup_lights():
     ob = bpy.data.objects.new('sun', sun)
     ob.rotation_euler = P(math.cos(el) * math.cos(skew), -math.sin(el), -math.cos(el) * math.sin(skew)).to_track_quat('-Z', 'Y').to_euler()
     scene.collection.objects.link(ob)
+    sun_blockers(ob, el, skew)
     for kind, at, size in LIGHTS:
         if kind in POINTS:
             data = bpy.data.lights.new(kind, 'POINT')
@@ -1885,7 +2505,7 @@ def preview(path):
     setup_cycles(64)
     cam = bpy.data.objects.new('eye', bpy.data.cameras.new('eye'))
     cam.data.lens_unit, cam.data.angle = 'FOV', math.radians(75)
-    eye = EYE or [G['x0'] + 1.5, 1.6, 0, G['x0'] + 2.5, 1.6, 0]
+    eye = EYE or [1.5, 1.6, 0, 2.5, 1.6, 0]
     cam.location = P(*eye[:3])
     cam.rotation_euler = (P(*eye[3:]) - P(*eye[:3])).to_track_quat('-Z', 'Y').to_euler()
     scene.collection.objects.link(cam)
@@ -1931,7 +2551,7 @@ def render_views():
     cam = bpy.data.objects.new('around', bpy.data.cameras.new('around'))
     cam.data.type = 'PANO'
     cam.data.panorama_type = 'EQUIRECTANGULAR'
-    cam.location = P(*LAYOUT.get('probe', [(G['x0'] + G['x1']) / 2, 1.6, 0]))
+    cam.location = P(*LAYOUT.get('probe', [15, 1.6, 0]))
     cam.rotation_euler = Vector((1, 0, 0)).to_track_quat('-Z', 'Y').to_euler()
     scene.collection.objects.link(cam)
     scene.camera = cam
@@ -1961,79 +2581,97 @@ def render_views():
     bpy.data.objects.remove(cam)
 
 
-def bake_light():
-    """빛을 받는 면에 닿는 빛(직접 + 간접, 재질 색은 뺌)을 두 번째 UV 에 굽는다."""
-    lit = [OBJECTS[t] for t in dict.fromkeys(one.target for one in PARTS if one.lit)]
-    image = bpy.data.images.new('light', LIGHT_SIZE, LIGHT_SIZE, alpha=True, float_buffer=True)
-    image.colorspace_settings.name = 'Non-Color'
-    image.generated_color = (0, 0, 0, 0)
-    for ob in lit:
+def prepare_bake():
+    """굽는 값은 면의 모양으로만 정한다: 법선 그림을 떼고, 색 그림은 평균색으로 바꾸고(무늬가 빛에 찍히지 않게),
+    금속도 빛을 받게 한다. 꼭짓점 색은 그대로 둔다(색 있는 벽에서 튄 빛이 물든다)."""
+    for target, ob in OBJECTS.items():
+        if 'Light' not in ob.data.uv_layers:
+            continue
         ob.data.uv_layers.active = ob.data.uv_layers['Light']
         for slot in ob.material_slots:
             tree = slot.material.node_tree
-            if 'bake' not in tree.nodes:
-                node = tree.nodes.new('ShaderNodeTexImage')
-                node.name, node.image = 'bake', image
-                # 굽는 값은 면의 모양으로만 정한다: 법선 그림을 떼고, 색 그림은 평균색으로 바꾸고(무늬가 빛에 찍히지 않게),
-                # 금속도 빛을 받게 한다.
-                bsdf = tree.nodes['Principled BSDF']
-                for link in list(bsdf.inputs['Normal'].links) + list(bsdf.inputs['Roughness'].links):
+            if 'bake' in tree.nodes:
+                continue
+            node = tree.nodes.new('ShaderNodeTexImage')
+            node.name = 'bake'
+            bsdf = tree.nodes['Principled BSDF']
+            for link in list(bsdf.inputs['Normal'].links) + list(bsdf.inputs['Roughness'].links):
+                tree.links.remove(link)
+            bsdf.inputs['Roughness'].default_value = 1.0
+            mean = lambda image: (*(((pixels_of(image)[::8, ::8, :3].mean((0, 1)) + 0.055) / 1.055) ** 2.4), 1)
+            for link in list(bsdf.inputs['Base Color'].links):
+                source = link.from_node
+                if source.bl_idname == 'ShaderNodeTexImage':
+                    bsdf.inputs['Base Color'].default_value = mean(source.image)
                     tree.links.remove(link)
-                bsdf.inputs['Roughness'].default_value = 1.0
-                for link in list(bsdf.inputs['Base Color'].links):
-                    source, tint = link.from_node, np.ones(3)
-                    if source.bl_idname == 'ShaderNodeMix':  # 색을 곱한 회벽: 그림의 평균색에 그 색을 곱한다.
-                        tint = np.array(source.inputs[7].default_value[:3])
-                        source = source.inputs[6].links[0].from_node
-                    mean = pixels_of(source.image)[::8, ::8, :3].mean((0, 1))
-                    bsdf.inputs['Base Color'].default_value = (*(((mean + 0.055) / 1.055) ** 2.4 * tint), 1)
-                    tree.links.remove(link)
-                bsdf.inputs['Metallic'].default_value = 0.0
-            tree.nodes.active = tree.nodes['bake']
+                elif source.bl_idname == 'ShaderNodeMix':  # 회벽: 그림만 평균색으로 바꾸고 꼭짓점 색은 계속 곱한다.
+                    inner = source.inputs[6].links[0]
+                    source.inputs[6].default_value = mean(inner.from_node.image)
+                    tree.links.remove(inner)
+            bsdf.inputs['Metallic'].default_value = 0.0
+
+
+def bake_light(zones):
+    """빛을 받는 면에 닿는 빛(직접 + 간접, 재질 색은 뺌)을 두 번째 UV 에 굽는다. 구역마다 그림 한 장."""
+    prepare_bake()
     setup_cycles(256)
     scene.cycles.bake_type = 'DIFFUSE'
     scene.render.bake.use_pass_direct, scene.render.bake.use_pass_indirect, scene.render.bake.use_pass_color = True, True, False
     scene.render.bake.margin = 0
     scene.render.bake.use_clear = False
-    for ob in lit:  # 한 번에 한 물체씩 같은 그림에 굽는다.
-        bpy.ops.object.select_all(action='DESELECT')
-        ob.select_set(True)
-        bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, uv_layer='Light', margin=0, use_clear=False)
-    baked = pixels_of(image)
-    # Cycles 의 확산광(색 뺌)은 면에서 나가는 빛(= 닿는 빛 ÷ π)이다. three.js 는 닿는 빛을 받으므로 π 를 곱한다.
-    light, cover = baked[..., :3] * math.pi, baked[..., 3] > 0.5
-    over = float((light[cover].max(1) > LIGHT_RANGE).mean())
-    dark = float((light[cover].max(1) < 1e-4).mean())
-    print(f'OK 구운 빛 — 덮인 픽셀 {cover.mean():.1%}, 가장 밝은 값 {light[cover].max():.2f}, 중간값 {np.median(light[cover].max(1)):.3f}, 범위 넘음 {over:.2%}, 빛 없음 {dark:.2%}')
-    if over > 0.005:
-        print(f'WARN 구운 빛이 LIGHT_RANGE({LIGHT_RANGE}) 를 넘는 픽셀이 {over:.2%} 다. 밝은 곳이 하얗게 잘린다.')
-    # 섬 가장자리를 바깥으로 번지게 한다(이웃 섬과는 가운데에서 만난다).
-    for _ in range(BLEED):
-        grown, count = np.zeros_like(light), np.zeros(cover.shape, np.float32)
-        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            grown += np.roll(light * cover[..., None], (dy, dx), (0, 1))
-            count += np.roll(cover, (dy, dx), (0, 1))
-        fill = ~cover & (count > 0)
-        light[fill] = grown[fill] / count[fill][:, None]
-        cover = cover | fill
-    light = light / LIGHT_RANGE
-    for size, name in ((4096, 'light_4k.webp'), (2048, 'light_2k.webp'), (1024, 'light_1k.webp')):
-        k = LIGHT_SIZE // size
-        save_webp(name, light.reshape(size, k, size, k, 3).mean((1, 3)), LIGHT_QUALITY)
-    bpy.data.images.remove(image)
+    for zone in zones:
+        began = time.time()
+        lit = [OBJECTS[t] for t in (f'ground_{zone}', f'lit_{zone}')] + ([OBJECTS['gate']] if zone == 'a1' and 'gate' in OBJECTS else [])
+        image = bpy.data.images.new(f'light_{zone}', LIGHT_SIZE, LIGHT_SIZE, alpha=True, float_buffer=True)
+        image.colorspace_settings.name = 'Non-Color'
+        image.generated_color = (0, 0, 0, 0)
+        for ob in lit:
+            for slot in ob.material_slots:
+                tree = slot.material.node_tree
+                tree.nodes['bake'].image = image
+                tree.nodes.active = tree.nodes['bake']
+        for ob in lit:  # 한 번에 한 물체씩 같은 그림에 굽는다.
+            bpy.ops.object.select_all(action='DESELECT')
+            ob.select_set(True)
+            bpy.context.view_layer.objects.active = ob
+            bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, uv_layer='Light', margin=0, use_clear=False)
+        baked = pixels_of(image)
+        # Cycles 의 확산광(색 뺌)은 면에서 나가는 빛(= 닿는 빛 ÷ π)이다. three.js 는 닿는 빛을 받으므로 π 를 곱한다.
+        light, cover = baked[..., :3] * math.pi, baked[..., 3] > 0.5
+        over = float((light[cover].max(1) > LIGHT_RANGE).mean())
+        dark = float((light[cover].max(1) < 1e-4).mean())
+        print(f'OK 구운 빛 {zone} — 덮인 픽셀 {cover.mean():.1%}, 가장 밝은 값 {light[cover].max():.2f}, 중간값 {np.median(light[cover].max(1)):.3f}, 범위 넘음 {over:.2%}, 빛 없음 {dark:.2%}, {time.time() - began:.0f}초')
+        if over > 0.005:
+            print(f'WARN 구운 빛이 LIGHT_RANGE({LIGHT_RANGE}) 를 넘는 픽셀이 {over:.2%} 다. 그 자리는 밝기가 눌린다(빛깔은 지킨다).')
+        # 섬 가장자리를 바깥으로 번지게 한다(이웃 섬과는 가운데에서 만난다).
+        for _ in range(BLEED):
+            grown, count = np.zeros_like(light), np.zeros(cover.shape, np.float32)
+            for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                grown += np.roll(light * cover[..., None], (dy, dx), (0, 1))
+                count += np.roll(cover, (dy, dx), (0, 1))
+            fill = ~cover & (count > 0)
+            light[fill] = grown[fill] / count[fill][:, None]
+            cover = cover | fill
+        # 범위를 넘는 빛은 채널마다 자르지 않고 빛깔을 지킨 채 줄인다(따로 자르면 해 받는 면이 하얗게 뜬다).
+        light = light / np.maximum(1.0, light.max(-1, keepdims=True) / LIGHT_RANGE) / LIGHT_RANGE
+        for size, label in ((4096, '4k'), (2048, '2k'), (1024, '1k')):
+            k = LIGHT_SIZE // size
+            save_webp(f'light_{zone}_{label}.webp', light.reshape(size, k, size, k, 3).mean((1, 3)), LIGHT_QUALITY)
+        bpy.data.images.remove(image)
 
 
 def write_load():
     plan = {
         'lightRange': int(LIGHT_RANGE),
-        'common': ['slice.glb', 'probe.hdr', 'sky.webp'],
-        'low': {'light': 'light_1k.webp', 'maps': ['c']},
-        'medium': {'light': 'light_2k.webp', 'maps': ['c', 'n', 'orm']},
-        'high': {'light': 'light_4k.webp', 'maps': ['c', 'n', 'orm']},
+        'common': ['street.glb', 'probe.hdr', 'sky.webp'],
+        'zones': ZONES,
+        # {zone} 자리에 구역 이름이 들어간다.
+        'low': {'light': 'light_{zone}_1k.webp', 'maps': ['c'], 'tex': 'tex/{material}_{map}_1k.webp', 'probe': 'probe_1k.hdr'},
+        'medium': {'light': 'light_{zone}_2k.webp', 'maps': ['c', 'n', 'orm']},
+        'high': {'light': 'light_{zone}_4k.webp', 'maps': ['c', 'n', 'orm']},
         'materials': list(WANTED),
         # 이 굽기가 어느 GLB 의 것인지(바이트 수). 굽기가 중간에 실패하면 지난 값이 남아 검사에서 걸린다.
-        'sceneBytes': os.path.getsize(os.path.join(OUT, 'slice.glb')),
+        'sceneBytes': os.path.getsize(os.path.join(OUT, 'street.glb')),
     }
     with open(os.path.join(OUT, 'load.json'), 'w', encoding='utf8') as file:
         json.dump(plan, file, ensure_ascii=False, indent=2)
@@ -2055,13 +2693,28 @@ def export_textures():
             out.filepath_raw = os.path.join(OUT, 'tex', f'{use}_{suffix}.webp')
             out.save(quality=85)
             bpy.data.images.remove(out)
+            if suffix == 'c':  # 낮음 품질용 작은 색 그림
+                src.scale(TEX_LOW, TEX_LOW)
+                src.file_format = 'WEBP'
+                src.filepath_raw = os.path.join(OUT, 'tex', f'{use}_c_1k.webp')
+                src.save(quality=85)
             bpy.data.images.remove(src)
+
+
+def write_probe_low():
+    """낮음 품질용 작은 반사 그림: probe.hdr 를 줄여 probe_1k.hdr 로 쓴다."""
+    image = bpy.data.images.load(os.path.join(OUT, 'probe.hdr'))
+    image.scale(*PROBE_LOW)
+    image.file_format = 'HDR'
+    image.filepath_raw = os.path.join(OUT, 'probe_1k.hdr')
+    image.save()
+    bpy.data.images.remove(image)
 
 
 def export_glb():
     bpy.ops.object.select_all(action='DESELECT')
     bpy.ops.export_scene.gltf(
-        filepath=os.path.join(OUT, 'slice.glb'),
+        filepath=os.path.join(OUT, 'street.glb'),
         export_format='GLB',
         export_apply=True,
         export_yup=True,
@@ -2073,13 +2726,23 @@ def export_glb():
         export_draco_mesh_compression_enable=True,
         export_draco_position_quantization=14,
         export_draco_texcoord_quantization=14,
+        # 꼭짓점 색은 'Col' 하나만 COLOR_0 으로 내보낸다.
+        export_vertex_color='NAME',
+        export_vertex_color_name='Col',
+        export_all_vertex_colors=False,
+        export_draco_color_quantization=8,
     )
 
 
 export_textures()
+if LISTS:
+    write_probe_low()
+    write_load()
+    print('OK 목록만 다시 씀 — 재질 그림, probe_1k.hdr, load.json')
+    sys.exit(0)
 export_glb()  # 재질에 그림을 잇기 전에 내보내 GLB 에 이름만 남긴다.
 triangles = sum(len(p.vertices) - 2 for ob in OBJECTS.values() for p in ob.data.polygons)
-print(f'OK slice.glb — 메시 {len(OBJECTS)}개, 삼각형 {triangles:,}개')
+print(f'OK street.glb — 메시 {len(OBJECTS)}개, 삼각형 {triangles:,}개')
 print('OK 대표 식물 —', ', '.join(f'{name} {n}' for name, n in COUNT.items()))
 if PREVIEW or not NO_BAKE:
     setup_materials()
@@ -2088,7 +2751,13 @@ if PREVIEW:
     preview(PREVIEW)
 if not NO_BAKE:
     started = time.time()
-    render_views()
-    bake_light()
+    # 한 구역만 다시 구울 때는 반사용 환경과 하늘을 그대로 둔다.
+    if not (ONLY and all(os.path.exists(os.path.join(OUT, name)) for name in ('probe.hdr', 'sky.webp'))):
+        render_views()
+    bake_light([ONLY] if ONLY else ZONES)
+    write_probe_low()
     write_load()
+    for name in ('slice.glb', 'light_1k.webp', 'light_2k.webp', 'light_4k.webp'):  # 시험 토막 때의 파일
+        if os.path.exists(os.path.join(OUT, name)):
+            os.remove(os.path.join(OUT, name))
     print(f'OK 굽기 끝 — {time.time() - started:.0f}초')

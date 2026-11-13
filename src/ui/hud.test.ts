@@ -16,8 +16,9 @@ const make = () => {
   const onExit = vi.fn();
   const onDocent = vi.fn();
   const counts = Object.fromEntries(MUSEUMS.map((museum, index) => [museum.id, index + 1])) as Record<MuseumId, number>;
-  const hud = createHud({ theme: 'dark', onTheme, sound: true, onSound, onMenu, onMap, onGuide, onInteract, counts, onEnter, onTravel, onExit, onDocent });
-  return { hud, onDocent, onMenu, onMap, onGuide, onTheme, onSound, onInteract, onEnter, onTravel, onExit };
+  const onArtStreet = vi.fn();
+  const hud = createHud({ theme: 'dark', onTheme, sound: true, onSound, onMenu, onMap, onGuide, onInteract, counts, onEnter, onTravel, onExit, onDocent, onArtStreet });
+  return { hud, onDocent, onArtStreet, onMenu, onMap, onGuide, onTheme, onSound, onInteract, onEnter, onTravel, onExit };
 };
 const text = (selector: string) => document.querySelector(selector)!.textContent;
 
@@ -145,6 +146,68 @@ describe('걷는 화면', () => {
     vi.advanceTimersByTime(4000);
     expect(room.classList.contains('is-shown')).toBe(false);
     vi.useRealTimers();
+  });
+});
+
+describe('예술의 거리', () => {
+  const art = () => document.querySelector<HTMLButtonElement>('.hud-nav-art')!;
+
+  it('안내 바 끝에 "예술의 거리" 단추가 있고, 누르면 onArtStreet 를 부른다', () => {
+    const { hud, onArtStreet } = make();
+    hud.setPlace(null);
+    expect(art().textContent).toBe('예술의 거리');
+    expect(document.querySelector('.hud-nav')!.lastElementChild).toBe(art());
+    art().click();
+    expect(onArtStreet).toHaveBeenCalledOnce();
+  });
+
+  it('예술의 거리에서는 그 이름을 보이고 단추를 지금 있는 곳으로 표시하며, 다시 눌러도 아무 일도 하지 않는다', () => {
+    const { hud, onArtStreet } = make();
+    hud.setPlace(null, 0, true);
+    expect(text('.hud-place-name')).toBe('예술의 거리');
+    expect(art().getAttribute('aria-current')).toBe('true');
+    art().click();
+    expect(onArtStreet).not.toHaveBeenCalled();
+    hud.setPlace(null);
+    expect(art().hasAttribute('aria-current')).toBe(false);
+    expect(text('.hud-place-name')).toBe(DISTRICT_NAME);
+  });
+
+  it('예술의 거리에서는 "거리" 단추가 박물관 지구로 나가는 단추가 된다', () => {
+    const { hud, onExit } = make();
+    hud.setPlace(null, 0, true);
+    const street = document.querySelector<HTMLButtonElement>('.hud-street')!;
+    expect(street.classList.contains('is-current')).toBe(false);
+    expect(street.getAttribute('aria-label')).toBe('박물관 지구로 나가기');
+    street.click();
+    expect(onExit).toHaveBeenCalledOnce();
+  });
+
+  // 좁은 화면에서는 안내 바에 자리가 없어 곳 이름 칸의 단추로 간다(넓은 화면에서는 CSS 가 숨긴다).
+  it('곳 이름 칸에도 "예술의 거리" 단추가 있고, 지구의 거리에 있을 때만 보인다', () => {
+    const { hud, onArtStreet } = make();
+    const button = document.querySelector<HTMLButtonElement>('.hud-place-art')!;
+    hud.setPlace(null);
+    expect(button.textContent).toBe('예술의 거리');
+    expect(button.hidden).toBe(false);
+    button.click();
+    expect(onArtStreet).toHaveBeenCalledOnce();
+    hud.setPlace(null, 0, true);
+    expect(button.hidden).toBe(true);
+    hud.setPlace(MUSEUMS[0], 0);
+    expect(button.hidden).toBe(true);
+  });
+
+  it('받는 동안 띠에 문구와 진행률을 보이고, null 이면 숨긴다', () => {
+    const { hud } = make();
+    const band = document.querySelector<HTMLElement>('.hud-loading')!;
+    expect(band.hidden).toBe(true);
+    hud.setLoading('예술의 거리를 준비하는 중 · 40%', 0.4);
+    expect(band.hidden).toBe(false);
+    expect(band.textContent).toBe('예술의 거리를 준비하는 중 · 40%');
+    expect(band.querySelector<HTMLElement>('.hud-loading-bar')!.style.transform).toBe('scaleX(0.4)');
+    hud.setLoading(null);
+    expect(band.hidden).toBe(true);
   });
 });
 

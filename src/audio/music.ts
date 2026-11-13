@@ -85,6 +85,23 @@ export const SCORES: Record<MuseumId, Score> = {
   },
 };
 
+// 예술의 거리의 골목에서 들리는 음악. 직접 지은 선율이다: 가단조의 느린 3박자 여덟 마디로,
+// 단조(i–iv–i–v)에서 시작해 나란한 장조(VI–III–VII–III)로 풀린다. 한 마디에 화음 하나, 그 위에 뜯는 현 소리.
+export const ALLEY_SCORE: Score = {
+  root: 110,
+  scale: [0, 2, 3, 5, 7, 8, 10],
+  step: 0.62,
+  pad: {
+    chords: [[7, 9, 11], [3, 5, 7], [7, 9, 11], [4, 6, 8], [5, 7, 9], [2, 4, 6], [6, 8, 10], [2, 4, 6, 9]],
+    steps: 3,
+    wave: 'triangle',
+    cutoff: 700,
+    level: 0.05,
+  },
+  voice: { wave: 'triangle', attack: 0.003, decay: 1.5, level: 0.2, low: 9, high: 18, density: 0.62, vibrato: 7 },
+  echo: { time: 0.31, feedback: 0.2, level: 0.18 },
+};
+
 /** 음계의 몇 번째 음인지를 주파수로 바꾼다 (음수는 아랫옥타브) */
 export function degreeHz(score: Score, degree: number): number {
   const size = score.scale.length;

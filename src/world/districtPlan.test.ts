@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MUSEUMS } from '../data/museums';
 import { standAt } from '../player/stepPlayer';
 import { COSMOS_DRUM, PAVE, SITES, arrival, buildDistrictPlan } from './districtPlan';
+import { setGateBox } from './passagePlan';
 import { placePoint, rectsOverlap, placeRect } from './types';
 
 const plan = buildDistrictPlan();
@@ -91,5 +92,26 @@ describe('박물관 거리', () => {
         expect(gap, `${a}° 벽 바깥`).toBeGreaterThanOrEqual(0.4);
       }
     }
+  });
+
+  it('차도 동쪽 끝에서 통로 안 철문 앞까지 걸어 들어갈 수 있다', () => {
+    for (const x of [90, 93, 97]) expect(standAt(plan.walkable, x, 34.5), `${x}`).not.toBeNull();
+  });
+
+  it('철문이 닫혀 있으면 면을 넘지 못하고, 통로 옆 벽은 막혀 있다', () => {
+    expect(standAt(plan.walkable, 98.5, 34.5)).toBeNull();
+    expect(standAt(plan.walkable, 95, 30)).toBeNull();
+  });
+
+  // 문이 열려도 지구 쪽에서는 면 바로 뒤까지만 간다(그 너머는 예술의 거리가 맡는다).
+  it('철문이 열리면 면(x 98)을 넘을 수 있지만 통로 끝까지는 가지 못한다', () => {
+    const open = buildDistrictPlan();
+    setGateBox(open.passage.gate, true);
+    expect(standAt(open.walkable, 98.2, 34.5)).not.toBeNull();
+    expect(standAt(open.walkable, 100, 34.5)).toBeNull();
+  });
+
+  it('차도 서쪽 끝은 그대로 화단으로 막혀 있다', () => {
+    expect(standAt(plan.walkable, -90.8, 34.5)).toBeNull();
   });
 });

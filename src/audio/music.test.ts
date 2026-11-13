@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MUSEUMS } from '../data/museums';
-import { SCORES, degreeHz, nextDegree } from './music';
+import { ALLEY_SCORE, SCORES, degreeHz, nextDegree } from './music';
 
 describe('전시관 음악', () => {
   it('박물관마다 악보가 있고 서로 다르다', () => {
@@ -23,6 +23,29 @@ describe('전시관 음악', () => {
       }
       expect(score.voice.low).toBeLessThan(score.voice.high);
     }
+  });
+
+  it('ALLEY_SCORE 는 다른 박물관의 악보와 같은 모양이다', () => {
+    expect(degreeHz(ALLEY_SCORE, 0)).toBeGreaterThan(0);
+    expect(Object.keys(ALLEY_SCORE).sort()).toEqual(Object.keys(SCORES.heritage).sort());
+    for (const degree of [...ALLEY_SCORE.pad.chords.flat(), ALLEY_SCORE.voice.low, ALLEY_SCORE.voice.high]) {
+      expect(degreeHz(ALLEY_SCORE, degree)).toBeGreaterThan(40);
+      expect(degreeHz(ALLEY_SCORE, degree)).toBeLessThan(2200);
+    }
+  });
+
+  it('골목 음악은 느린 3박자 여덟 마디이고 단조로 시작해 장조로 풀린다', () => {
+    const { pad, scale, step } = ALLEY_SCORE;
+    expect(pad.steps).toBe(3);
+    expect(pad.chords).toHaveLength(8);
+    expect(step).toBeGreaterThanOrEqual(0.55);
+    /** 화음의 밑음에서 셋째 음까지의 반음 수: 3 은 단조, 4 는 장조 */
+    const third = (chord: number[]) => {
+      const semi = (degree: number) => scale[((degree % scale.length) + scale.length) % scale.length]! + Math.floor(degree / scale.length) * 12;
+      return semi(chord[1]!) - semi(chord[0]!);
+    };
+    expect(third(pad.chords[0]!)).toBe(3);
+    expect(third(pad.chords.at(-1)!)).toBe(4);
   });
 
   it('음계의 번호를 주파수로 바꾼다', () => {
