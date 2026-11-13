@@ -1,7 +1,7 @@
 // 예술의 거리에 쓴 외부 자료의 기록(data/street-sources.json)과 받는 스크립트를 본다.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ALLOWED_HOSTS, planDownloads, recordSource, run, validateSources } from './street-sources/lib.mjs';
+import { ALLOWED_HOSTS, assertHost, planDownloads, recordSource, run, saveSources, validateSources } from './street-sources/lib.mjs';
 
 const good = () => ({
   id: 'some_stone',
@@ -24,6 +24,20 @@ const filesOf = (id) => ({
 describe('거리 외부 자료 기록', () => {
   it('받는 곳은 Poly Haven 하나다', () => {
     expect(ALLOWED_HOSTS).toEqual(['polyhaven.com']);
+  });
+  it('Poly Haven 이 아닌 주소의 파일은 받지 않는다', () => {
+    expect(() => assertHost('https://example.com/a.jpg')).toThrow(/polyhaven/);
+    expect(() => assertHost('https://polyhaven.com.example.com/a.jpg')).toThrow(/polyhaven/);
+    expect(() => assertHost('http://dl.polyhaven.org/a.jpg')).toThrow(/polyhaven/);
+    expect(() => assertHost('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/x/x_diff_2k.jpg')).not.toThrow();
+    expect(() => assertHost('https://api.polyhaven.com/info/x')).not.toThrow();
+  });
+  it('기록이 검사를 통과하지 못하면 파일을 쓰지 않는다', async () => {
+    const writes = [];
+    await expect(saveSources([{ ...good(), license: 'CC-BY' }], (sources) => writes.push(sources))).rejects.toThrow(/CC0/);
+    expect(writes).toEqual([]);
+    await saveSources([good()], (sources) => writes.push(sources));
+    expect(writes).toEqual([[good()]]);
   });
   it('validateSources: 온전한 항목은 문제가 없다', () => {
     expect(validateSources([good()])).toEqual([]);
@@ -143,6 +157,7 @@ describe.skipIf(!existsSync('data/street-sources.json'))('기록과 실제 파�
   });
   it.skipIf(!existsSync('public/artstreet/tex'))('public/artstreet/tex 의 재질 이름은 모두 wanted.json 의 쓰임새다', () => {
     const uses = Object.keys(read('scripts/street-sources/wanted.json'));
-    for (const file of readdirSync('public/artstreet/tex')) expect(uses, file).toContain(file.replace(/_(c|n|orm)\.webp$/, ''));
+    // 낮음 품질용 작은 색 그림은 <쓰임새>_c_1k.webp 다. 같은 자료를 줄인 것이므로 쓰임새 이름은 같아야 한다.
+    for (const file of readdirSync('public/artstreet/tex')) expect(uses, file).toContain(file.replace(/_(c|n|orm|c_1k)\.webp$/, ''));
   });
 });

@@ -6,6 +6,8 @@
 // (https://github.com/Poly-Haven/Public-API 의 ToS.md, 2026-11-12 확인).
 
 export const ALLOWED_HOSTS = ['polyhaven.com'];
+/** 요청을 보내도 되는 곳: 사이트, API, 파일을 내려 주는 곳 */
+export const FETCH_HOSTS = ['polyhaven.com', 'api.polyhaven.com', 'dl.polyhaven.org'];
 export const API = 'https://api.polyhaven.com';
 export const LICENSE_EVIDENCE = 'https://polyhaven.com/license';
 /** 사람이나 프로젝트를 드러내지 않는 프로그램 이름 */
@@ -25,6 +27,24 @@ export function planDownloads(id, files) {
     if (!url) throw new Error(`${id}: ${key} 의 2k jpg 가 없다`);
     return { url, to: `${id}/${name}` };
   });
+}
+
+/** Poly Haven 의 https 주소가 아니면 던진다. API 응답에 든 주소도 받기 전에 이것으로 본다. */
+export function assertHost(url) {
+  let parsed = null;
+  try {
+    parsed = new URL(url);
+  } catch {
+    // 아래에서 던진다
+  }
+  if (!parsed || parsed.protocol !== 'https:' || !FETCH_HOSTS.includes(parsed.hostname)) throw new Error(`polyhaven 의 주소가 아니다: ${url}`);
+}
+
+/** 기록을 검사한 뒤에만 쓴다. 문제가 있으면 쓰지 않고 던진다. */
+export async function saveSources(sources, write) {
+  const problems = validateSources(sources);
+  if (problems.length) throw new Error(problems.join('\n'));
+  await write(sources);
 }
 
 /** 같은 id 는 바꿔 쓰고, 없으면 더한다. */
@@ -66,8 +86,11 @@ export async function run(wanted, io) {
   let sources = io.readSources();
   for (const [id, usedIn] of uses) {
     try {
+      await io.pause();
       const info = await io.getJson(`${API}/info/${id}`);
+      await io.pause();
       const downloads = planDownloads(id, await io.getJson(`${API}/files/${id}`));
+      for (const one of downloads) assertHost(one.url);
       if (downloads.every((one) => io.exists(one.to))) {
         io.log(`${id}: 이미 받았다`);
       } else {
@@ -94,7 +117,7 @@ export async function run(wanted, io) {
         usedIn,
         files: downloads.map((one) => one.to),
       });
-      io.writeSources(sources);
+      await saveSources(sources, io.writeSources);
     } catch (error) {
       throw new Error(`${id} 를 받지 못했다: ${error.message}`);
     }
