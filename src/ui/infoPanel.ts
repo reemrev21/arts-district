@@ -1,5 +1,6 @@
 // 유물 정보 패널. 외부에서 온 문자열은 모두 글자(textContent·텍스트 노드)로만 넣는다. 줄바꿈만 <br> 요소로 만든다.
 import type { ExhibitInfo } from '../data/catalog';
+import { EXTERNAL_REL, externalUrl } from '../data/links';
 import type { PaintingInfo } from '../data/paintings';
 
 const SOURCE_NAMES: Record<ExhibitInfo['source'], string> = {
@@ -59,12 +60,14 @@ function appendText(parent: HTMLElement, text: string) {
 
 const oneLine = (text: string) => normalizeBreaks(text).replace(/\n+/g, ' ');
 
+/** 원본 페이지로 가는 링크. 주소가 http(s) 가 아니면 링크로 만들지 않고 글자만 보인다. */
 function link(url: string, label: string): HTMLElement {
-  if (!/^https?:\/\//i.test(url)) return el('span', undefined, label);
+  const href = externalUrl(url);
+  if (!href) return el('span', undefined, label);
   const anchor = el('a', undefined, label);
-  anchor.href = url;
+  anchor.href = href;
   anchor.target = '_blank';
-  anchor.rel = 'noopener noreferrer';
+  anchor.rel = EXTERNAL_REL;
   return anchor;
 }
 

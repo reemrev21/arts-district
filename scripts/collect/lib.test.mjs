@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cleanText, trimCutOff, curateNatural, floorFor, glbGenerator, khsResultUsable, pickCc0Glb, rightsProblem, toArtifact, verifiedDate } from './lib.mjs';
+import { validateManifest } from '../../src/data/validate.ts';
+import {
+  cleanText, trimCutOff, curateNatural, floorFor, glbGenerator, khsResultUsable, pickCc0Glb, rightsProblem, safeRecordId, siSourceUrl, toArtifact, verifiedDate,
+} from './lib.mjs';
 
 const load = () => JSON.parse(readFileSync(new URL('./fixtures/record.json', import.meta.url), 'utf8'));
 const media = (record) => record.content.descriptiveNonRepeating.online_media.media;
@@ -21,6 +24,19 @@ describe('pickCc0Glb', () => {
   it('usage 정보가 없으면 null', () => {
     const record = load();
     delete media(record)[0].usage;
+    expect(pickCc0Glb(record)).toBeNull();
+  });
+
+  it.each([
+    ['다른 사이트', 'https://example.com/a.glb'],
+    ['http 주소', 'http://3d-api.si.edu/content/a.glb'],
+    ['이름만 비슷한 사이트', 'https://3d-api.si.edu.example.com/a.glb'],
+    ['계정 정보로 꾸민 주소', 'https://3d-api.si.edu@example.com/a.glb'],
+    ['내부 주소', 'http://169.254.169.254/latest/meta-data/a.glb'],
+    ['파일 주소', 'file:///etc/passwd'],
+  ])('glb 주소가 스미스소니언 3D 저장소가 아니면(%s) 고르지 않는다', (_label, url) => {
+    const record = load();
+    for (const resource of media(record)[0].resources) resource.url = url;
     expect(pickCc0Glb(record)).toBeNull();
   });
 
@@ -115,6 +131,75 @@ describe('toArtifact', () => {
     const record = load();
     media(record)[0].usage.access = 'Usage conditions apply';
     expect(toArtifact(record, '2026-11-10')).toBeNull();
+  });
+
+  it.each(['../../etc/x', '..', 'a/b', 'a\\b', '.env', 'a b', 'a?b', '<b>', '', 'x'.repeat(121)])('record_ID 가 파일 이름으로 쓸 수 없는 값(%j)이면 null', (id) => {
+    const record = load();
+    record.content.descriptiveNonRepeating.record_ID = id;
+    expect(toArtifact(record, '2026-11-10')).toBeNull();
+  });
+
+  it('http 로 적힌 원본 링크는 https 로 적는다', () => {
+    const record = load();
+    record.content.descriptiveNonRepeating.guid = 'http://n2t.net/ark:/65665/ng49ca746a5';
+    expect(toArtifact(record, '2026-11-10').sourceUrl).toBe('https://n2t.net/ark:/65665/ng49ca746a5');
+  });
+
+  it('원본 링크가 스미스소니언의 사이트가 아니면 그다음 후보(3D 보기 주소)를 쓴다', () => {
+    const record = load();
+    record.content.descriptiveNonRepeating.record_link = 'javascript:alert(1)';
+    record.content.descriptiveNonRepeating.guid = 'https://example.com/phish';
+    expect(toArtifact(record, '2026-11-10').sourceUrl).toMatch(/^https:\/\/3d-api\.si\.edu\/voyager\//);
+  });
+
+  it('쓸 수 있는 원본 링크가 하나도 없으면 null', () => {
+    const record = load();
+    record.content.descriptiveNonRepeating.guid = 'https://example.com/phish';
+    media(record)[0].content = 'https://example.com/voyager';
+    expect(toArtifact(record, '2026-11-10')).toBeNull();
+  });
+
+  it('만든 항목은 매니페스트 검사를 통과한다', () => {
+    const { downloadUrl, ...artifact } = toArtifact(load(), '2026-11-10');
+    expect(downloadUrl).toBeTruthy();
+    expect(validateManifest([artifact])).toEqual([]);
+  });
+});
+
+describe('safeRecordId', () => {
+  it('영문·숫자·_ . - 로 된 id 만 받는다', () => {
+    expect(safeRecordId('nmah_703325')).toBe(true);
+    expect(safeRecordId('saam_1967.56.28')).toBe(true);
+    expect(safeRecordId('dpo_3d_200012')).toBe(true);
+  });
+
+  it.each(['../x', 'a/b', 'a\\b', '..', 'a..b', '.hidden', '-rf', 'a b', 'a\u0000b', '', 'x'.repeat(121), 42, null, undefined])('%j 는 받지 않는다', (value) => {
+    expect(safeRecordId(value)).toBe(false);
+  });
+});
+
+describe('siSourceUrl', () => {
+  it('스미스소니언 계열 사이트의 주소를 https 로 돌려준다', () => {
+    expect(siSourceUrl('https://asia.si.edu/object/F1905.14')).toBe('https://asia.si.edu/object/F1905.14');
+    expect(siSourceUrl('http://n2t.net/ark:/65665/ys7e9eeb878')).toBe('https://n2t.net/ark:/65665/ys7e9eeb878');
+    expect(siSourceUrl('https://collection.cooperhewitt.org/objects/18732295/')).toBe('https://collection.cooperhewitt.org/objects/18732295/');
+  });
+
+  it('앞의 후보가 쓸 수 없으면 다음 후보를 쓴다', () => {
+    expect(siSourceUrl(undefined, 'javascript:alert(1)', 'https://example.com/', 'https://3d-api.si.edu/voyager/x')).toBe('https://3d-api.si.edu/voyager/x');
+  });
+
+  it.each([
+    ['javascript 주소', 'javascript:alert(1)//si.edu'],
+    ['data 주소', 'data:text/html,si.edu'],
+    ['다른 사이트', 'https://example.com/si.edu'],
+    ['이름만 비슷한 사이트', 'https://evilsi.edu/'],
+    ['뒤에 다른 사이트를 붙인 주소', 'https://www.si.edu.example.com/'],
+    ['계정 정보로 꾸민 주소', 'https://www.si.edu@example.com/'],
+    ['포트를 적은 주소', 'https://www.si.edu:8443/'],
+    ['주소가 아닌 글', 'www.si.edu/openaccess'],
+  ])('%s 는 고르지 않는다', (_label, url) => {
+    expect(siSourceUrl(url)).toBeNull();
   });
 });
 

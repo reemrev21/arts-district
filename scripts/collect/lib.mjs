@@ -95,8 +95,56 @@ export function khsResultUsable(artifacts, reason) {
 const attributesOf = (resource) => Object.assign({}, ...(resource.attributes ?? []));
 const nonRepeating = (record) => record?.content?.descriptiveNonRepeating ?? {};
 
+/** 3D 파일을 받는 곳(스미스소니언의 3D 저장소). 레코드가 다른 곳의 파일을 가리키면 그 파일은 고르지 않는다. */
+export const SI_MODEL_HOST = 'https://3d-api.si.edu/';
+
 /**
- * CC0 로 표시된 3D 미디어의 glb 중 가장 작은 파일을 고른다.
+ * record_ID 를 id 와 파일 이름에 그대로 써도 되는지: 영문·숫자로 시작하고 영문·숫자·_ . - 만 쓴다.
+ * 폴더를 벗어나는 '..' 나 '/' 가 든 값으로 정해 둔 폴더 밖에 파일을 쓰는 일을 막는다.
+ */
+export function safeRecordId(value) {
+  return typeof value === 'string' && value.length <= 120 && /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(value) && !value.includes('..');
+}
+
+/** 원본 페이지로 적는 스미스소니언 계열 사이트(그 아래 호스트 포함). src/data/validate.ts 의 목록과 같아야 한다. */
+const SI_LINK_SITES = ['si.edu', 'n2t.net', 'cooperhewitt.org'];
+
+/**
+ * 후보 가운데 스미스소니언 계열 사이트의 http(s) 주소를 차례로 찾아 https 로 돌려준다. 없으면 null.
+ * 화면과 출처 문서에 링크로 실리는 값이라, 레코드에 다른 사이트나 다른 종류의 주소가 들어 있어도 싣지 않는다.
+ * @param {...unknown} candidates
+ * @returns {string | null}
+ */
+export function siSourceUrl(...candidates) {
+  return sourceUrlOn(SI_LINK_SITES, ...candidates);
+}
+
+/**
+ * 후보 가운데 정해 둔 사이트(그 아래 호스트 포함)의 http(s) 주소를 차례로 찾아 https 로 돌려준다. 없으면 null.
+ * 계정 정보나 포트가 든 주소, javascript: 같은 다른 종류의 주소는 고르지 않는다.
+ * @param {readonly string[]} sites
+ * @param {...unknown} candidates
+ * @returns {string | null}
+ */
+export function sourceUrlOn(sites, ...candidates) {
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    let url;
+    try {
+      url = new URL(candidate.trim());
+    } catch {
+      continue;
+    }
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port) continue;
+    if (!sites.some((site) => url.hostname === site || url.hostname.endsWith(`.${site}`))) continue;
+    url.protocol = 'https:';
+    return url.href;
+  }
+  return null;
+}
+
+/**
+ * CC0 로 표시된 3D 미디어의 glb 중 가장 작은 파일을 고른다. 스미스소니언의 3D 저장소에 있는 파일만 본다.
  * @returns {{url: string, size: number} | null}
  */
 export function pickCc0Glb(record) {
@@ -106,7 +154,7 @@ export function pickCc0Glb(record) {
     if (entry?.usage?.access !== 'CC0') continue;
     for (const resource of entry.resources ?? []) {
       const attrs = attributesOf(resource);
-      if (attrs.FILE_TYPE !== 'glb' || typeof resource.url !== 'string') continue;
+      if (attrs.FILE_TYPE !== 'glb' || typeof resource.url !== 'string' || !resource.url.startsWith(SI_MODEL_HOST)) continue;
       const size = Number(attrs.FILE_SIZE) || Number.MAX_SAFE_INTEGER;
       if (!best || size < best.size) best = { url: resource.url, size };
     }
@@ -167,18 +215,18 @@ export function descriptionOf(freetext) {
 
 /**
  * Open Access 레코드를 매니페스트 항목으로 바꾼다.
- * 라이선스를 확인할 수 없거나 층 배정 규칙에 없으면 null.
+ * 라이선스를 확인할 수 없거나 층 배정 규칙에 없으면 null. record_ID 나 원본 주소가 쓸 수 없는 값이어도 null.
  * 반환값의 downloadUrl 은 수집용이며 매니페스트에는 기록하지 않는다.
  */
 export function toArtifact(record, today) {
   const meta = nonRepeating(record);
   const glb = pickCc0Glb(record);
   const place = floorFor(meta.data_source);
-  if (!glb || !place || !meta.record_ID || rightsProblem(record)) return null;
+  if (!glb || !place || !safeRecordId(meta.record_ID) || rightsProblem(record)) return null;
 
   const freetext = record.content?.freetext ?? {};
   const voyager = (meta.online_media?.media ?? []).find((entry) => typeof entry.content === 'string')?.content;
-  const sourceUrl = meta.record_link || meta.guid || voyager;
+  const sourceUrl = siSourceUrl(meta.record_link, meta.guid, voyager);
   if (!sourceUrl) return null;
 
   const description = descriptionOf(freetext);

@@ -260,6 +260,7 @@ docs/                설계·계획 문서, README 그림
 - **사이트**: Vercel 프로젝트 `3d-museum` 에 있습니다. GitHub `main` 에 push 하면 프로덕션으로 배포되고, 빌드는 `npm run validate` 를 먼저 거치므로 라이선스·출처 정보가 빠진 유물이 있으면 배포되지 않습니다.
 - **모델**: Vercel Blob 저장소 `museum-models` 에 공개 접근으로 올립니다. `npm run upload` 는 목록에 있는 모델만, 로컬과 같은 `models/...` 경로로 올리고, 이미 올라가 있고 크기가 같은 파일은 건너뜁니다(`--all` 로 전부 다시 올림). `BLOB_READ_WRITE_TOKEN` 을 환경 변수로 넘겨야 하며, `.env.local` 같은 파일에 두더라도 커밋하지 않습니다.
 - **둘을 잇는 값**: 사이트는 환경 변수 `VITE_MODEL_BASE_URL` 뒤에 목록의 `model` 경로를 붙여 모델을 불러옵니다(`src/data/modelUrl.ts`). Vercel 프로젝트에는 Blob 저장소 주소를 넣어 두었고, 비워 두면 같은 사이트의 `public/models/` 를 쓰므로 로컬 개발에서는 설정이 필요 없습니다. 이 값은 빌드할 때 들어가므로 바꾸면 다시 배포해야 합니다.
+- **보안 헤더**: `vercel.json` 이 모든 응답에 Content-Security-Policy 를 비롯한 보안 헤더를 붙입니다. 사이트 밖에서 받도록 허용한 곳은 Vercel Blob 공개 저장소(`*.public.blob.vercel-storage.com`)뿐이므로, `VITE_MODEL_BASE_URL` 을 다른 곳으로 바꾸면 `vercel.json` 의 `connect-src` 와 `img-src` 도 함께 고쳐야 모델과 그림이 뜹니다. `index.html` 에 직접 적힌 스크립트를 고치면 정책의 sha256 값도 바꿉니다(`npm test` 가 확인합니다). 헤더는 Vercel 이 붙이므로 로컬 개발 서버에는 적용되지 않습니다.
 - **유물이 바뀌었을 때**: `npm run collect` → `npm run credits` → `npm run upload` 를 실행한 뒤 `data/manifest.json` 과 `CREDITS.md` 를 push 합니다. 모델을 먼저 올려야 새 목록이 배포됐을 때 파일이 없는 유물이 생기지 않습니다.
 - **그림이 바뀌었을 때**: `npm run collect:paintings` → `npm run credits` → `npm run upload` 를 실행한 뒤 `data/paintings.json`, `data/translations.ko.json`, `CREDITS.md` 를 push 합니다. 그림 파일을 먼저 올려야 배포된 거리에 빈 자리가 생기지 않습니다. 목록에서 빠진 그림의 파일은 Blob 저장소에서 직접 지웁니다.
 - **지울 때**: `npm run upload` 는 올리기만 합니다. 목록에서 빠진 유물의 모델은 Blob 저장소에서 직접 지워야 합니다.

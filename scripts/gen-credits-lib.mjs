@@ -12,6 +12,24 @@ const LICENSE_LABELS = { CC0: 'CC0 (퍼블릭 도메인)', 'KOGL-1': '공공누�
 
 const escape = (text) => String(text).replace(/\s+/g, ' ').replace(/([\\|\[\]<>*_`])/g, '\\$1');
 
+/**
+ * 주소를 <…> 꼴의 링크로 적는다. http(s) 주소이고 계정 정보가 없으며 링크 밖으로 샐 글자(공백·꺾쇠·따옴표)가 없을 때만 링크로 만들고,
+ * 아니면 눌러지지 않는 글자로만 적는다. http 주소는 https 로 적는다(화면의 링크와 같다: src/data/links.ts).
+ */
+const autolink = (value) => {
+  const text = String(value ?? '');
+  if (/[\s\u0000-\u001f\u007f<>"`\\]/.test(text)) return escape(text);
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    return escape(text);
+  }
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password) return escape(text);
+  url.protocol = 'https:';
+  return `<${url.href}>`;
+};
+
 const DISTRICT = '다섯 박물관과 회화관의 건물, 바닥·벽의 질감, 박물관 상징 무늬, 환경음은 모두 이 저장소의 코드로 직접 만들었습니다.';
 const NAMES = '박물관 이름(COSMOS, NATURA, ATELIER, ARCHIVE, HERITAGE, SALON)은 이 가상 지구를 위해 지은 이름으로 실제 기관과 관계가 없습니다.';
 
@@ -31,7 +49,7 @@ export function creditsMarkdown(manifest, street = [], paintings = []) {
         '',
         ...paintings.map(
           (one) =>
-            `+ **${escape(one.title)}** / ${escape([one.artist || '작가 미상', one.date].filter(Boolean).join(', '))} / ${escape(one.attribution)} / ${LICENSE_LABELS[one.license] ?? escape(one.license)} / 원본 <${one.sourceUrl}> / 확인일 ${one.verifiedAt}`,
+            `+ **${escape(one.title)}** / ${escape([one.artist || '작가 미상', one.date].filter(Boolean).join(', '))} / ${escape(one.attribution)} / ${LICENSE_LABELS[one.license] ?? escape(one.license)} / 원본 ${autolink(one.sourceUrl)} / 확인일 ${escape(one.verifiedAt)}`,
         ),
       ]
     : [];
@@ -46,7 +64,7 @@ export function creditsMarkdown(manifest, street = [], paintings = []) {
         '',
         ...street.map(
           (one) =>
-            `* **${escape(one.name)}** / ${LICENSE_LABELS[one.license] ?? escape(one.license)} / 자료 <${one.pageUrl}> / 이용조건 <${one.licenseEvidenceUrl}> / 확인일 ${one.verifiedAt}`,
+            `* **${escape(one.name)}** / ${LICENSE_LABELS[one.license] ?? escape(one.license)} / 자료 ${autolink(one.pageUrl)} / 이용조건 ${autolink(one.licenseEvidenceUrl)} / 확인일 ${escape(one.verifiedAt)}`,
         ),
         '',
       ]
@@ -82,7 +100,7 @@ export function creditsMarkdown(manifest, street = [], paintings = []) {
     if (!items.length) continue;
     out.push('', `### ${museum.label} (${items.length}건)`, '');
     for (const item of items) {
-      out.push(`- **${escape(item.title)}** / ${escape(item.attribution)} / ${LICENSE_LABELS[item.license] ?? escape(item.license)} / 원본 <${item.sourceUrl}> / 확인일 ${item.verifiedAt}`);
+      out.push(`- **${escape(item.title)}** / ${escape(item.attribution)} / ${LICENSE_LABELS[item.license] ?? escape(item.license)} / 원본 ${autolink(item.sourceUrl)} / 확인일 ${escape(item.verifiedAt)}`);
     }
   }
   out.push(...paintingLines);

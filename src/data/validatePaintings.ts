@@ -1,3 +1,4 @@
+import { linkProblem, safeId } from './links';
 import { PAINTING_SOURCES } from './paintings';
 
 const REQUIRED_TEXT = ['id', 'title', 'holder', 'attribution', 'place'] as const;
@@ -13,15 +14,6 @@ const tomorrow = (): string => new Date(Date.now() + 86_400_000).toISOString().s
 const realDate = (text: string): boolean => {
   const date = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
-};
-/** 주소가 https 이고 호스트가 그 사이트(또는 그 아래)인가 */
-const onSite = (url: string, site: string): boolean => {
-  try {
-    const { protocol, hostname } = new URL(url);
-    return protocol === 'https:' && (hostname === site || hostname.endsWith(`.${site}`));
-  } catch {
-    return false;
-  }
 };
 
 /**
@@ -51,20 +43,23 @@ export function validatePaintings(items: unknown[], artifactIds: string[] = [], 
       if (typeof item[key] !== 'string') fail(`${key} 는 문자열이어야 합니다`);
     }
 
-    const source = PAINTING_SOURCES[item.source as keyof typeof PAINTING_SOURCES];
+    const source = Object.hasOwn(PAINTING_SOURCES, String(item.source)) ? PAINTING_SOURCES[item.source as keyof typeof PAINTING_SOURCES] : undefined;
     if (!source) fail(`알 수 없는 source: ${String(item.source)}`);
     else {
       if (typeof item.id !== 'string' || !item.id.startsWith(source.prefix)) fail(`id 가 ${source.prefix} 로 시작해야 합니다`);
       if (item.licenseEvidenceUrl !== source.evidence) fail('licenseEvidenceUrl 이 출처의 이용조건 주소가 아닙니다');
     }
+    // id 는 그림 파일의 이름과 주소에 그대로 쓰인다.
+    if (typeof item.id === 'string' && item.id && !safeId(item.id)) fail('id 에는 영문·숫자·_ . - 만 쓸 수 있습니다');
     if (item.license !== 'CC0') fail(`그림은 CC0 만 실을 수 있습니다: ${String(item.license)}`);
     if (typeof item.attribution !== 'string' || !item.attribution.includes('(CC0)')) fail('attribution 에 (CC0) 표기가 없습니다');
-    if (typeof item.sourceUrl !== 'string' || !/^https:\/\/\S+$/.test(item.sourceUrl)) fail('sourceUrl 이 올바른 URL 이 아닙니다');
+    // 원본 주소: https, 계정 정보·포트 없음, 그 출처의 사이트(또는 그 아래 호스트).
+    const sourceProblem = linkProblem(item.sourceUrl, source ? [source.site] : null);
+    if (sourceProblem) fail(`sourceUrl 이 ${sourceProblem}`);
     if (typeof item.verifiedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.verifiedAt)) {
       fail('verifiedAt 은 YYYY-MM-DD 형식이어야 합니다');
     } else if (!realDate(item.verifiedAt)) fail('verifiedAt 이 달력에 없는 날짜입니다');
     else if (item.verifiedAt > today) fail('verifiedAt 이 검사하는 날보다 늦습니다');
-    if (source && typeof item.sourceUrl === 'string' && !onSite(item.sourceUrl, source.site)) fail('sourceUrl 이 출처의 사이트가 아닙니다');
     if ('downloadUrl' in item) fail('수집용 주소(downloadUrl)는 매니페스트에 적지 않습니다');
 
     for (const [key, suffix] of IMAGES) {

@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { verifiedDate } from './lib.mjs';
+import { fetchBytes, fetchJson } from './net.mjs';
 import { chooseForRooms, siPainting } from './paintings-lib.mjs';
 import { shrink } from './picture.mjs';
 
@@ -17,12 +18,15 @@ const MANIFEST = new URL('data/paintings.json', ROOT);
 const ROOMS = new URL('data/painting-rooms.json', ROOT);
 const API = 'https://api.si.edu/openaccess/api/v1.0/search';
 const QUERY = 'object_type:"Paintings" AND online_media_type:"Images" AND unit_code:SAAM';
+const API_HOSTS = ['api.si.edu'];
 const IMAGE_HOST = 'https://ids.si.edu/';
 // ids.si.edu 는 큰 파일을 스미스소니언 Open Access 의 공식 저장소(AWS 공개 데이터 등록부의 smithsonian-open-access)로 넘겨 준다.
-// 넘어가는 곳은 이 둘만 받아들인다.
-const REDIRECT_OK = [IMAGE_HOST, 'https://smithsonian-open-access.s3-us-west-2.amazonaws.com/'];
+// 넘어가는 곳은 이 둘만 받아들이고, 넘어갈 때마다 확인한다.
+const IMAGE_HOSTS = ['ids.si.edu', 'smithsonian-open-access.s3-us-west-2.amazonaws.com'];
 const PAGE = 1000;
 const MAX_BYTES = 60 * 1024 * 1024;
+const MAX_API_BYTES = 128 * 1024 * 1024;
+const TIMEOUT_MS = 5 * 60_000;
 const CONCURRENCY = 3;
 const AGENT = 'museum-collector';
 const REFRESH = process.argv.includes('--refresh');
@@ -38,11 +42,13 @@ async function fetchPage(start) {
     fetchedAt.push(statSync(cache).mtimeMs);
     return JSON.parse(readFileSync(cache, 'utf8'));
   }
+  // 키는 주소가 아니라 머리말로 보낸다(주소는 오류 문구나 중간 기록에 남기 쉽다).
   const key = process.env.SI_API_KEY || 'DEMO_KEY';
-  const url = `${API}?q=${encodeURIComponent(QUERY)}&fq=${encodeURIComponent('media_usage:CC0')}&rows=${PAGE}&start=${start}&api_key=${key}`;
-  const response = await fetch(url, { headers: { 'user-agent': AGENT } });
-  if (!response.ok) throw new Error(`Open Access API ${response.status} (start=${start})`);
-  const body = await response.json();
+  const url = `${API}?q=${encodeURIComponent(QUERY)}&fq=${encodeURIComponent('media_usage:CC0')}&rows=${PAGE}&start=${start}`;
+  const headers = { 'user-agent': AGENT, 'X-Api-Key': key };
+  const body = await fetchJson(url, { hosts: API_HOSTS, headers, maxBytes: MAX_API_BYTES, timeoutMs: TIMEOUT_MS }).catch((error) => {
+    throw new Error(`Open Access API ${error.message} (start=${start})`);
+  });
   if (!body?.response?.rows) throw new Error(`Open Access API 응답 형식이 다릅니다 (start=${start})`);
   writeFileSync(cache, JSON.stringify(body));
   fetchedAt.push(Date.now());
@@ -69,11 +75,7 @@ async function prepare(painting) {
     let lastError = '';
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const response = await fetch(painting.downloadUrl, { headers: { 'user-agent': AGENT } });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        if (!REDIRECT_OK.some((host) => response.url.startsWith(host))) throw new Error(`다른 주소로 넘어감: ${new URL(response.url).host}`);
-        const bytes = Buffer.from(await response.arrayBuffer());
-        if (bytes.length > MAX_BYTES) throw new Error('파일이 너무 큼');
+        const bytes = await fetchBytes(painting.downloadUrl, { hosts: IMAGE_HOSTS, headers: { 'user-agent': AGENT }, maxBytes: MAX_BYTES, timeoutMs: TIMEOUT_MS });
         await shrink(bytes, fileOf(painting.id).slice(0, -'.webp'.length));
         lastError = '';
         break;

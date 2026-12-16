@@ -1,6 +1,7 @@
 // 도슨트 화면: 처음 안내, 자막과 조작 줄, 멈춤 띠. 스타일은 docent.css.
 import './docent.css';
 import type { ExhibitInfo } from '../data/catalog';
+import { EXTERNAL_REL, externalUrl } from '../data/links';
 import { CREDITS_URL } from '../ui/credits';
 import { MAX_LINE } from './script';
 import type { Rate } from './store';
@@ -194,7 +195,7 @@ export function createDocentUi(handlers: {
   let noticeTimer = 0;
   /** 마지막으로 잰, 도슨트 줄이 덮는 화면 몫 */
   let covered = 0;
-  let source: HTMLAnchorElement | null = null;
+  let source: HTMLElement | null = null;
   let original: HTMLElement | null = null;
 
   return {
@@ -271,11 +272,16 @@ export function createDocentUi(handlers: {
       source?.remove();
       source = null;
       if (exhibit) {
-        source = el('a', 'docent-source', exhibit.attribution);
-        source.href = exhibit.sourceUrl;
-        source.target = '_blank';
-        source.rel = 'noopener';
-        source.addEventListener('click', () => handlers.onSource());
+        // 주소가 http(s) 가 아니면 링크로 만들지 않고 출처 문구만 보인다
+        const href = externalUrl(exhibit.sourceUrl);
+        if (href) {
+          const anchor = el('a', 'docent-source', exhibit.attribution);
+          anchor.href = href;
+          anchor.target = '_blank';
+          anchor.rel = EXTERNAL_REL;
+          anchor.addEventListener('click', () => handlers.onSource());
+          source = anchor;
+        } else source = el('span', 'docent-source', exhibit.attribution);
         sourceSlot.prepend(source);
       }
       if (exhibit && !mode.inspect) controls.insertBefore(inspect, end);

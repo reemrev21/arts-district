@@ -5,6 +5,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { curateNatural, pickCc0Glb, rightsProblem, toArtifact, verifiedDate } from './lib.mjs';
+import { TooLargeError, fetchFile, fetchJson } from './net.mjs';
 import { optimizeGlb } from './optimize.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
@@ -13,6 +14,11 @@ const MODEL_DIR = new URL('public/models/si/', ROOT);
 const WORK_DIR = new URL('data/raw/si-work/', ROOT);
 const MANIFEST = new URL('data/manifest.json', ROOT);
 const API = 'https://api.si.edu/openaccess/api/v1.0/search';
+// 받는 곳은 이 두 호스트뿐이다. 다른 곳으로 넘기는 응답은 따라가지 않는다.
+const API_HOSTS = ['api.si.edu'];
+const MODEL_HOSTS = ['3d-api.si.edu'];
+const MAX_API_BYTES = 128 * 1024 * 1024;
+const TIMEOUT_MS = 5 * 60_000;
 const PAGE = 1000;
 const PER_ROOM = 40; // 4층 전시실(소장 부서)당 최대 유물 수
 const MAX_BYTES = 30 * 1024 * 1024;
@@ -31,11 +37,12 @@ async function fetchPage(start) {
     fetchedAt.push(statSync(cache).mtimeMs);
     return JSON.parse(readFileSync(cache, 'utf8'));
   }
+  // 키는 주소가 아니라 머리말로 보낸다(주소는 오류 문구나 중간 기록에 남기 쉽다).
   const key = process.env.SI_API_KEY || 'DEMO_KEY';
-  const url = `${API}?q=${encodeURIComponent('online_media_type:"3D Models"')}&rows=${PAGE}&start=${start}&api_key=${key}`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Open Access API ${response.status} (start=${start})`);
-  const body = await response.json();
+  const url = `${API}?q=${encodeURIComponent('online_media_type:"3D Models"')}&rows=${PAGE}&start=${start}`;
+  const body = await fetchJson(url, { hosts: API_HOSTS, headers: { 'X-Api-Key': key }, maxBytes: MAX_API_BYTES, timeoutMs: TIMEOUT_MS }).catch((error) => {
+    throw new Error(`Open Access API ${error.message} (start=${start})`);
+  });
   if (!body?.response?.rows) throw new Error(`Open Access API 응답 형식이 다릅니다 (start=${start})`);
   writeFileSync(cache, JSON.stringify(body));
   fetchedAt.push(Date.now());
@@ -74,15 +81,7 @@ async function download(artifact) {
   let lastError = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const response = await fetch(artifact.downloadUrl);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      if (Number(response.headers.get('content-length') ?? 0) > MAX_BYTES) {
-        await response.body?.cancel();
-        return false;
-      }
-      const bytes = Buffer.from(await response.arrayBuffer());
-      if (bytes.length > MAX_BYTES) return false;
-      writeFileSync(temp, bytes);
+      await fetchFile(artifact.downloadUrl, temp, { hosts: MODEL_HOSTS, maxBytes: MAX_BYTES, timeoutMs: TIMEOUT_MS });
       if (!isGlb(temp)) throw new Error('glb 형식이 아님');
       await optimizeGlb(temp, packed);
       if (!isGlb(packed)) throw new Error('압축 결과가 glb 형식이 아님');
@@ -92,6 +91,8 @@ async function download(artifact) {
     } catch (error) {
       rmSync(temp, { force: true });
       rmSync(packed, { force: true });
+      // 상한보다 큰 파일은 다시 받아도 같으므로 조용히 건너뛴다.
+      if (error instanceof TooLargeError) return false;
       lastError = String(error.message).split('\n')[0];
     }
   }

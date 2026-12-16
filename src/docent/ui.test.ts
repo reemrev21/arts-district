@@ -140,6 +140,22 @@ describe('도슨트 줄', () => {
     expect(link.getAttribute('href')).toBe(info.sourceUrl);
     expect(link.target).toBe('_blank');
     expect(link.rel).toContain('noopener');
+    expect(link.rel).toContain('noreferrer');
+  });
+
+  it('출처 주소가 http(s) 가 아니면 링크로 만들지 않고 출처 문구만 보인다', () => {
+    const { ui } = make();
+    ui.render(state(), { ...info, sourceUrl: 'javascript:alert(1)' }, 1);
+    const source = q('.docent-source')!;
+    expect(source.textContent).toBe(info.attribution);
+    expect(source.tagName).toBe('SPAN');
+    expect(q('a[href^="javascript"]')).toBeNull();
+  });
+
+  it('http 로 적힌 출처 주소는 https 로 연다', () => {
+    const { ui } = make();
+    ui.render(state(), { ...info, sourceUrl: 'http://n2t.net/ark:/65665/ys7e9eeb878' }, 1);
+    expect(q('.docent-source')!.getAttribute('href')).toBe('https://n2t.net/ark:/65665/ys7e9eeb878');
   });
 
   it('출처 문구 옆에 "소장 기관의 공식 해설이 아님" 표시가 늘 붙고, 출처와 라이선스 페이지로 이어진다', () => {

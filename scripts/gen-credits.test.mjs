@@ -47,6 +47,46 @@ describe('creditsMarkdown', () => {
     expect(text).toContain('A \\| B \\[x\\]');
   });
 
+  describe('원본 주소', () => {
+    const lineOf = (sourceUrl) => creditsMarkdown([item({ sourceUrl })]).split('\n').find((line) => line.startsWith('- '));
+
+    it('https 주소는 그대로 링크로 적는다', () => {
+      expect(lineOf('https://n2t.net/ark:/65665/ng49ca746a5')).toContain('원본 <https://n2t.net/ark:/65665/ng49ca746a5> /');
+    });
+
+    it('http 주소는 https 로 적는다', () => {
+      expect(lineOf('http://n2t.net/ark:/65665/ys7e9eeb878')).toContain('원본 <https://n2t.net/ark:/65665/ys7e9eeb878> /');
+    });
+
+    it.each([
+      ['javascript 주소', 'javascript:alert(1)'],
+      ['data 주소', 'data:text/html,x'],
+      ['계정 정보로 꾸민 주소', 'https://www.si.edu@example.com/'],
+      ['주소가 아닌 글', 'not a url'],
+    ])('%s 는 링크로 적지 않는다', (_label, sourceUrl) => {
+      const line = lineOf(sourceUrl);
+      expect(line).not.toMatch(/<[a-z]+:/i);
+      expect(line).toContain('/ 확인일 2026-11-10');
+    });
+
+    it('링크 밖으로 새는 글자가 든 주소는 링크로 적지 않고, 다른 링크나 태그를 만들지 못한다', () => {
+      const line = lineOf('https://example.org/a> [여기](https://evil.test) <script>alert(1)</script> <https://evil.test');
+      expect(line).not.toMatch(/(^|[^\\])<(https?:|script)/i);
+      expect(line).not.toMatch(/(^|[^\\])\[여기\\?\]\(/);
+      expect(line).toContain('\\<script\\>');
+    });
+
+    it('줄바꿈이 든 주소로 줄을 늘리지 못한다', () => {
+      const text = creditsMarkdown([item({ sourceUrl: 'https://example.org/a\n- **가짜 유물** / 가짜 출처' })]);
+      expect(text.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(1);
+    });
+
+    it('줄바꿈이 든 확인일로 줄을 늘리지 못한다', () => {
+      const text = creditsMarkdown([item({ verifiedAt: '2026-11-10\n- **가짜 유물**' })]);
+      expect(text.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(1);
+    });
+  });
+
   describe('거리에 쓴 공개 자료', () => {
     const street = [
       { id: 'cobble_a', name: 'Cobble A', pageUrl: 'https://example.org/cobble_a', license: 'CC0', licenseEvidenceUrl: 'https://example.org/license', verifiedAt: '2026-11-12' },

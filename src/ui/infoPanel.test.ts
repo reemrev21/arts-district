@@ -85,6 +85,21 @@ describe('renderInfoPanel', () => {
     expect(panel.querySelector('a[href^="javascript"]')).toBeNull();
   });
 
+  it.each(['  javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,<script>alert(1)</script>', 'https://www.si.edu@evil.test/'])('꾸민 주소(%s)도 링크로 만들지 않는다', (sourceUrl) => {
+    const panel = renderInfoPanel({ ...info, sourceUrl });
+    // 남는 링크는 이용조건 근거뿐이다
+    expect([...panel.querySelectorAll('a')].map((one) => one.getAttribute('href'))).toEqual([info.licenseEvidenceUrl]);
+  });
+
+  it('http 로 적힌 원본 주소는 https 로 열고, 연 쪽에 이 창과 온 곳을 넘기지 않는다', () => {
+    const panel = renderInfoPanel({ ...info, sourceUrl: 'http://n2t.net/ark:/65665/ys7e9eeb878' });
+    const link = panel.querySelector<HTMLAnchorElement>('a[href^="https://n2t.net/"]')!;
+    expect(link.getAttribute('href')).toBe('https://n2t.net/ark:/65665/ys7e9eeb878');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toBe('noopener noreferrer');
+    expect(panel.querySelector('a[href^="http://"]')).toBeNull();
+  });
+
   it('번역 제목이 원제와 같으면 원제를 되풀이하지 않는다', () => {
     const panel = renderInfoPanel({ ...info, titleKo: info.title });
     expect(panel.querySelector('.info-original')).toBeNull();

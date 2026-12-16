@@ -6,8 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import AdmZip from 'adm-zip';
 import { cleanText, khsResultUsable, trimCutOff, verifiedDate } from './lib.mjs';
+import { fetchFile, fetchText } from './net.mjs';
+import { extractFlat } from './unzip.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const RAW_DIR = join(ROOT, 'data/raw/khs');
@@ -15,6 +16,8 @@ const MODEL_DIR = join(ROOT, 'public/models/khs');
 const MANIFEST = join(ROOT, 'data/manifest.json');
 const BIN = join(ROOT, 'node_modules/.bin');
 const PORTAL = 'https://www.data.go.kr';
+// 받는 곳은 공공데이터포털 한 곳이다. 다른 곳으로 넘기는 응답은 따라가지 않는다.
+const HOSTS = ['www.data.go.kr'];
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (museum data collector)' };
 const KOGL1 = '공공저작물 : 출처표시 (제 1유형)';
 const KEYWORDS = ['국가유산청 실측모델링', '국가유산청 3D 모델링'];
@@ -22,6 +25,8 @@ const SEARCH_PAGES = 6;
 const MAX_ITEMS = 28;
 const MAX_ZIP_BYTES = 330 * 1024 * 1024;
 const MAX_GLB_BYTES = 30 * 1024 * 1024;
+const MAX_PAGE_BYTES = 16 * 1024 * 1024;
+const ZIP_TIMEOUT_MS = 30 * 60_000;
 const REFRESH = process.argv.includes('--refresh');
 
 /** 전시실(유적) 이름. 제목에 이 말이 들어 있으면 그 전시실로 간다. */
@@ -30,11 +35,10 @@ const SITES = ['경복궁', '창덕궁', '창경궁', '덕수궁', '종묘', '�
 mkdirSync(RAW_DIR, { recursive: true });
 mkdirSync(MODEL_DIR, { recursive: true });
 
-const text = async (url) => {
-  const response = await fetch(url, { headers: HEADERS });
-  if (!response.ok) throw new Error(`HTTP ${response.status} ${url}`);
-  return response.text();
-};
+const text = (url) =>
+  fetchText(url, { hosts: HOSTS, headers: HEADERS, maxBytes: MAX_PAGE_BYTES }).catch((error) => {
+    throw new Error(`${error.message} ${new URL(url).pathname}`);
+  });
 
 const decodeHtml = (value) =>
   value
@@ -79,7 +83,7 @@ async function describe(pk) {
     description: info.publicDataDc ?? '',
     license: info.license ?? null,
     extension: body.fileDataRegistVO?.atchFileExtsn ?? null,
-    downloadUrl: `${PORTAL}/cmm/cmm/fileDownload.do?atchFileId=${body.atchFileId}&fileDetailSn=${body.fileDetailSn}`,
+    downloadUrl: `${PORTAL}/cmm/cmm/fileDownload.do?${new URLSearchParams({ atchFileId: String(body.atchFileId), fileDetailSn: String(body.fileDetailSn) })}`,
   };
   writeFileSync(cache, JSON.stringify(result, null, 1));
   return { ...result, checkedAt: Date.now() };
@@ -97,16 +101,7 @@ const displayTitle = (name) =>
 
 /** zip 을 풀어(파일명은 EUC-KR) 가장 작은 OBJ 의 경로를 돌려준다. */
 function extractObj(zipPath, outDir) {
-  const decoder = new TextDecoder('euc-kr');
-  const objs = [];
-  for (const entry of new AdmZip(zipPath).getEntries()) {
-    if (entry.isDirectory) continue;
-    const name = basename(decoder.decode(entry.rawEntryName).replaceAll('\\', '/'));
-    if (!name || name.startsWith('.')) continue;
-    const target = join(outDir, name);
-    writeFileSync(target, entry.getData());
-    if (/\.obj$/i.test(name)) objs.push(target);
-  }
+  const objs = extractFlat(zipPath, outDir).filter((path) => /\.obj$/i.test(path));
   objs.sort((a, b) => statSync(a).size - statSync(b).size);
   return objs[0] ?? null;
 }
@@ -120,16 +115,14 @@ async function buildGlb(dataset, target) {
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
   try {
-    const response = await fetch(dataset.downloadUrl, { headers: HEADERS });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const length = Number(response.headers.get('content-length') ?? 0);
-    if (length > MAX_ZIP_BYTES) throw new Error(`원본이 너무 큼 (${Math.round(length / 1e6)}MB)`);
+    // 원본은 받는 대로 디스크에 쓰고(메모리에 다 올리지 않는다), 밝힌 크기와 달리 상한을 넘겨 보내면 중간에 끊는다.
     const zipPath = join(work, 'source.zip');
-    writeFileSync(zipPath, Buffer.from(await response.arrayBuffer()));
+    await fetchFile(dataset.downloadUrl, zipPath, { hosts: HOSTS, headers: HEADERS, maxBytes: MAX_ZIP_BYTES, timeoutMs: ZIP_TIMEOUT_MS });
     const obj = extractObj(zipPath, work);
     if (!obj) throw new Error('압축 파일에 OBJ 가 없음');
     const raw = join(work, 'raw.glb');
-    run('obj2gltf', ['-i', obj, '-o', raw]);
+    // --secure: OBJ 가 가리키는 재질·질감 파일을 이 작업 폴더 안에서만 읽는다(받은 파일이 다른 경로를 가리켜도 읽지 않는다).
+    run('obj2gltf', ['-i', obj, '-o', raw, '--secure']);
     run('gltf-transform', [
       'optimize', raw, target,
       '--texture-size', '2048',

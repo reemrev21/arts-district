@@ -1,6 +1,6 @@
 // GLB 용량 줄이기: 질감을 2048px WebP 로, 형상을 Draco 로 압축한다. 폴리곤 수는 줄이지 않는다.
 import { execFile } from 'node:child_process';
-import { closeSync, openSync, readSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { glbGenerator } from './lib.mjs';
@@ -14,7 +14,10 @@ export function isOptimized(path) {
   try {
     const head = Buffer.alloc(20);
     if (readSync(fd, head, 0, 20, 0) < 20) return false;
-    const json = Buffer.alloc(head.readUInt32LE(12));
+    // 머리말에 적힌 길이는 믿지 않는다: 파일에 실제로 있는 만큼만 읽는다.
+    const length = head.readUInt32LE(12);
+    if (length > fstatSync(fd).size - 20) return false;
+    const json = Buffer.alloc(length);
     readSync(fd, json, 0, json.length, 20);
     return glbGenerator(Buffer.concat([head, json])).startsWith('glTF-Transform');
   } finally {

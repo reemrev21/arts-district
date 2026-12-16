@@ -3,26 +3,38 @@
 // data/street-sources.json 은 이 스크립트만 쓴다(손으로 고치지 않는다).
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { USER_AGENT, assertHost, run, saveSources } from './lib.mjs';
+import { fetchFile, fetchJson } from '../collect/net.mjs';
+import { FETCH_HOSTS, USER_AGENT, assertHost, run, saveSources } from './lib.mjs';
 
 const RAW = 'data/raw/street';
 const RECORD = 'data/street-sources.json';
 const wanted = JSON.parse(readFileSync(new URL('./wanted.json', import.meta.url), 'utf8'));
 
-async function get(url) {
-  assertHost(url);
-  const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-  // 막히면 돌아가지 않고 멈춘다.
-  if (!response.ok) throw new Error(`${response.status} ${url}`);
-  return response;
-}
+const MAX_JSON_BYTES = 16 * 1024 * 1024;
+const MAX_FILE_BYTES = 200 * 1024 * 1024;
+
+/** 받을 때의 조건: Poly Haven 의 호스트만(넘어가는 주소도 하나씩 확인), 정해 둔 시간과 크기 안에서. */
+const options = (maxBytes) => ({ hosts: FETCH_HOSTS, headers: { 'User-Agent': USER_AGENT }, maxBytes, timeoutMs: 5 * 60_000 });
+// 막히면 돌아가지 않고 멈춘다.
+const failed = (url) => (error) => {
+  throw new Error(`${error.message} ${url}`);
+};
 
 const io = {
-  getJson: async (url) => (await get(url)).json(),
+  getJson: async (url) => {
+    assertHost(url);
+    return fetchJson(url, options(MAX_JSON_BYTES)).catch(failed(url));
+  },
   download: async (url, to) => {
+    assertHost(url);
     const path = join(RAW, to);
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(`${path}.part`, Buffer.from(await (await get(url)).arrayBuffer()));
+    try {
+      await fetchFile(url, `${path}.part`, options(MAX_FILE_BYTES));
+    } catch (error) {
+      rmSync(`${path}.part`, { force: true });
+      failed(url)(error);
+    }
     renameSync(`${path}.part`, path);
   },
   exists: (path) => existsSync(join(RAW, path)),

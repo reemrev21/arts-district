@@ -1,5 +1,6 @@
 // 출처와 라이선스 페이지. 전시 중인 모든 유물의 출처표시 문구를 빠짐없이 싣는다.
 import type { ExhibitInfo } from '../data/catalog';
+import { EXTERNAL_REL, externalUrl } from '../data/links';
 import { MUSEUMS } from '../data/museums';
 import type { PaintingInfo } from '../data/paintings';
 
@@ -31,14 +32,18 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return node;
 };
 
-const isHttp = (url: string) => /^https?:\/\//i.test(url);
-
 const link = (href: string, text: string) => {
   const a = el('a', '', text);
   a.href = href;
   a.target = '_blank';
-  a.rel = 'noopener noreferrer';
+  a.rel = EXTERNAL_REL;
   return a;
+};
+
+/** 데이터에 적힌 주소로 가는 링크. 주소가 http(s) 가 아니면 링크를 만들지 않는다(빈 배열). */
+const dataLink = (url: string, text: string): HTMLAnchorElement[] => {
+  const href = externalUrl(url);
+  return href ? [link(href, text)] : [];
 };
 
 function source(title: string, body: string, links: [string, string][]) {
@@ -65,8 +70,7 @@ function streetSection(street: StreetSource[]): HTMLElement {
   for (const one of street) {
     const li = el('li', 'credits-item');
     li.append(el('strong', '', one.name), el('span', 'credits-license', `${one.license === 'CC0' ? 'CC0 (퍼블릭 도메인)' : one.license} · 확인일 ${one.verifiedAt}`));
-    if (isHttp(one.pageUrl)) li.append(link(one.pageUrl, '자료 페이지 열기'));
-    if (isHttp(one.licenseEvidenceUrl)) li.append(link(one.licenseEvidenceUrl, '이용조건 안내'));
+    li.append(...dataLink(one.pageUrl, '자료 페이지 열기'), ...dataLink(one.licenseEvidenceUrl, '이용조건 안내'));
     list.append(li);
   }
   section.append(list);
@@ -91,7 +95,7 @@ function paintingSection(paintings: PaintingInfo[]): HTMLElement {
       el('span', 'credits-attribution', one.attribution),
       el('span', 'credits-license', `${one.licenseLabel} · 확인일 ${one.verifiedAt}`),
     );
-    if (isHttp(one.sourceUrl)) li.append(link(one.sourceUrl, '원본 페이지 열기'));
+    li.append(...dataLink(one.sourceUrl, '원본 페이지 열기'));
     list.append(li);
   }
   section.append(list);
@@ -149,7 +153,7 @@ export function renderCredits(catalog: ExhibitInfo[], street: StreetSource[] = [
       li.append(el('strong', '', info.titleKo));
       if (info.titleKo !== info.title) li.append(el('span', 'credits-original', info.title));
       li.append(el('span', 'credits-attribution', info.attribution), el('span', 'credits-license', info.licenseLabel));
-      if (isHttp(info.sourceUrl)) li.append(link(info.sourceUrl, '원본 페이지 열기'));
+      li.append(...dataLink(info.sourceUrl, '원본 페이지 열기'));
       list.append(li);
     }
     section.append(list);

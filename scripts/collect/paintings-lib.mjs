@@ -1,7 +1,7 @@
 // 그림 수집의 순수 함수들. 네트워크·파일 접근 없음.
 // 싣는 기준(설계 7.6): 기관이 기계로 읽을 수 있게 CC0·공개 도메인이라고 표시한 그림만,
 // 그리고 작가가 죽은 지 70년이 지난 그림만 싣는다. 읽을 수 없는 값은 "모름"으로 보고 거절 쪽으로 판단한다.
-import { cleanText, descriptionOf, factsOf, rightsProblem } from './lib.mjs';
+import { cleanText, descriptionOf, factsOf, rightsProblem, safeRecordId, sourceUrlOn } from './lib.mjs';
 
 /** 작가를 모를 때, 이 해보다 먼저 만든 그림만 싣는다. */
 export const UNKNOWN_ARTIST_BEFORE = 1880;
@@ -100,8 +100,9 @@ const paths = (id) => ({
 export function siPainting(record, today, collectYear) {
   const meta = nonRepeating(record);
   const picked = pickCc0Image(record);
-  if (!picked || !meta.record_ID || !meta.data_source || rightsProblem(record)) return null;
-  const sourceUrl = meta.record_link || meta.guid;
+  if (!picked || !safeRecordId(meta.record_ID) || !meta.data_source || rightsProblem(record)) return null;
+  // 원본 링크는 스미스소니언 사이트의 주소만 적는다(src/data/paintings.ts 의 PAINTING_SOURCES.smithsonian.site 와 같다).
+  const sourceUrl = sourceUrlOn(['si.edu'], meta.record_link, meta.guid);
   if (!sourceUrl) return null;
 
   const freetext = record.content?.freetext ?? {};

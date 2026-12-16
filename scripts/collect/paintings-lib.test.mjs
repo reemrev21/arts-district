@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { validatePaintings } from '../../src/data/validatePaintings.ts';
 import {
   ageProblem, chooseForRooms, deathYearOf, fitsWall, hasPeople, madeYearOf, metPainting, pickCc0Image, siPainting, sizeCm, themeOf,
 } from './paintings-lib.mjs';
@@ -254,6 +255,25 @@ describe('siPainting', () => {
     delete record.content.descriptiveNonRepeating.record_link;
     delete record.content.descriptiveNonRepeating.guid;
     expect(siPainting(record, '2026-11-13', YEAR)).toBeNull();
+  });
+
+  it.each(['javascript:alert(1)', 'https://example.com/artwork', 'https://americanart.si.edu.example.com/x', 'https://americanart.si.edu@example.com/x'])('원본 링크가 스미스소니언 사이트의 주소가 아니면(%s) null', (link) => {
+    const record = load();
+    record.content.descriptiveNonRepeating.record_link = link;
+    delete record.content.descriptiveNonRepeating.guid;
+    expect(siPainting(record, '2026-11-13', YEAR)).toBeNull();
+  });
+
+  it.each(['../../x', 'a/b', '..', '.env', 'a b', ''])('record_ID 가 파일 이름으로 쓸 수 없는 값(%j)이면 null', (id) => {
+    const record = load();
+    record.content.descriptiveNonRepeating.record_ID = id;
+    expect(siPainting(record, '2026-11-13', YEAR)).toBeNull();
+  });
+
+  it('만든 항목은 그림 검사를 통과한다', () => {
+    const { downloadUrl, ...painting } = siPainting(load(), '2026-11-13', YEAR);
+    expect(downloadUrl).toBeTruthy();
+    expect(validatePaintings([{ ...painting, place: 'g1', pixels: [2048, 1545] }], [], '2026-11-13')).toEqual([]);
   });
 });
 
