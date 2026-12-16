@@ -1,11 +1,12 @@
 // 층 미니맵: 박물관 안에서 거리 미니맵 자리에 보이는 지금 층의 평면도.
 // 전시실과 벽·문, 계단, 엘리베이터, 출구, 유물 자리, 내 자리와 보는 쪽을 보여 주고, 누른 곳으로 옮겨 준다.
 // 지도 위의 층 버튼으로 다른 층에 간다.
-import { floorLabel } from '../data/museums';
+import { floorLabel, itemCount } from '../data/museums';
+import { t } from '../i18n/lang';
 import { MUSEUM_TINT } from '../world/emblem';
 import { FLOOR_H, TEMPLATES, type InteriorPlan, type PlanRoom } from '../world/plan';
 import { inRect, type Rect } from '../world/types';
-import { pointOnMap, rectAttrs, round, svg } from './minimap';
+import { MAP_HINT, pointOnMap, rectAttrs, round, svg } from './minimap';
 
 /** 평면 둘레의 여백. 아래쪽은 출구 글자가 들어갈 만큼 더 둔다 */
 const PAD = 1.5;
@@ -56,7 +57,7 @@ export function createFloorMap(options: {
   // 지도 위: 층 버튼과 지금 층의 이름
   const floors = document.createElement('nav');
   floors.className = 'floormap-floors';
-  floors.setAttribute('aria-label', '층 이동');
+  floors.setAttribute('aria-label', t('층 이동', 'Change floor'));
   const floorTitle = document.createElement('span');
   floorTitle.className = 'floormap-floor-title';
   let floorButtons: HTMLButtonElement[] = [];
@@ -65,7 +66,7 @@ export function createFloorMap(options: {
   // 눌러서 옮겨 갈 수 있다는 것을 늘 적어 둔다.
   const captionHint = document.createElement('span');
   captionHint.className = 'floormap-caption-hint';
-  captionHint.textContent = '지도를 눌러 바로 이동';
+  captionHint.textContent = MAP_HINT;
   caption.append(captionRoom, captionHint);
   element.append(floors, chart, caption);
 
@@ -118,7 +119,7 @@ export function createFloorMap(options: {
     const y = floor * FLOOR_H;
     view = floorView(plan.bounds);
     chart.setAttribute('viewBox', `${view[0]} ${view[1]} ${view[2] - view[0]} ${view[3] - view[1]}`);
-    chart.setAttribute('aria-label', `${museum.name} ${floorLabel(floor)} 평면도: 누른 곳으로 이동합니다`);
+    chart.setAttribute('aria-label', t(`${museum.name} ${floorLabel(floor)} 평면도: 누른 곳으로 이동합니다`, `${museum.name} ${floorLabel(floor)} floor plan: click to move there`));
 
     // 보는 쪽 부채꼴은 멀어질수록 옅어진다.
     const cone = svg('radialGradient', { id: 'floormap-cone', gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 30 });
@@ -137,7 +138,7 @@ export function createFloorMap(options: {
     for (const room of rooms) {
       const rect = svg('rect', { ...rectAttrs(room.rect), class: `floormap-room is-${room.kind}`, ...(room.kind === 'gallery' ? { fill: tint } : {}) });
       const count = room.artifactIds.length;
-      rect.append(svg('title', {}, [room.title, room.subtitle, count ? `유물 ${count}점` : ''].filter(Boolean).join(' · ')));
+      rect.append(svg('title', {}, [room.title, room.subtitle, count ? itemCount(count) : ''].filter(Boolean).join(' · ')));
       roomRects.set(room.id, rect);
       chart.append(rect);
     }
@@ -173,12 +174,12 @@ export function createFloorMap(options: {
       const [x, , z] = thing.position;
       if (thing.kind === 'elevator') {
         const lift = svg('g', { class: 'floormap-lift', transform: `translate(${round(x + 1.3)} ${round(z)})` });
-        lift.append(svg('rect', { x: -1.1, y: -1.1, width: 2.2, height: 2.2 }), svg('path', { d: 'M0 -0.75L0.55 -0.15H-0.55ZM0 0.75L0.55 0.15H-0.55Z' }), svg('title', {}, '엘리베이터'));
+        lift.append(svg('rect', { x: -1.1, y: -1.1, width: 2.2, height: 2.2 }), svg('path', { d: 'M0 -0.75L0.55 -0.15H-0.55ZM0 0.75L0.55 0.15H-0.55Z' }), svg('title', {}, t('엘리베이터', 'Elevator')));
         chart.append(lift);
       } else if (thing.kind === 'exit') {
         chart.append(
           svg('line', { x1: x - thing.size[0] / 2, y1: 0, x2: x + thing.size[0] / 2, y2: 0, class: 'floormap-exit', stroke: tint }),
-          svg('text', { x, y: 3.1, class: 'floormap-exit-name' }, '출구'),
+          svg('text', { x, y: 3.1, class: 'floormap-exit-name' }, t('출구', 'Exit')),
         );
       }
     }
@@ -201,7 +202,7 @@ export function createFloorMap(options: {
     for (const [id, rect] of roomRects) rect.classList.toggle('is-here', id === roomId);
     const room = roomsHere().find((one) => one.id === roomId);
     if (!room) captionRoom.textContent = '';
-    else captionRoom.textContent = room.artifactIds.length ? `${room.title} · 유물 ${room.artifactIds.length}점` : room.title;
+    else captionRoom.textContent = room.artifactIds.length ? `${room.title} · ${itemCount(room.artifactIds.length)}` : room.title;
   };
 
   chart.addEventListener('click', (event) => {

@@ -1,6 +1,7 @@
 // 미니맵: 거리를 걷는 동안 늘 보이는 작은 지구 지도. 내 자리와 보는 쪽, 걸어온 길을 보여 주고, 누른 곳으로 옮겨 준다.
 // 눌러서 옮겨 갈 수 있다는 것은 지도 아래의 글로 늘 알리고, 마우스를 올린 곳이 어디로 가는지도 그 글에 적는다.
 import { MUSEUMS, type MuseumId } from '../data/museums';
+import { t } from '../i18n/lang';
 import { MUSEUM_TINT } from '../world/emblem';
 import { inRect, type Rect } from '../world/types';
 import type { MapData } from './menu';
@@ -37,7 +38,7 @@ export function mapView(map: Pick<MapData, 'bounds' | 'sites'>): Rect {
 
 export type Destination = { kind: 'museum'; id: MuseumId } | { kind: 'spot'; x: number; z: number } | { kind: 'artstreet' };
 /** 지도에 적는 예술의 거리 표시 */
-export const ART_STREET_MARK = '예술의 거리 →';
+export const ART_STREET_MARK = t('예술의 거리 →', 'Art Street →');
 /** 지도에서 고른 곳: 예술의 거리 표시면 그곳, 박물관 자리면 그 박물관, 아니면 그 자리 */
 export function pickDestination(map: MapData, x: number, z: number): Destination {
   if (map.artStreet && inRect(map.artStreet, x, z)) return { kind: 'artstreet' };
@@ -64,9 +65,9 @@ export function extendTrail(trail: Trail, x: number, z: number): boolean {
 }
 
 /** 지도 아래에 늘 적어 두는 글 */
-export const MAP_HINT = '지도를 눌러 바로 이동';
+export const MAP_HINT = t('지도를 눌러 바로 이동', 'Click the map to jump there');
 /** 계속 걷기만 하는 사람에게 띄우는 알림 */
-export const MAP_NUDGE = '멀리 가시나요? 지도에서 박물관을 누르면 바로 갑니다';
+export const MAP_NUDGE = t('멀리 가시나요? 지도에서 박물관을 누르면 바로 갑니다', 'Going far? Click a museum on the map to go straight there');
 /** 알림을 띄워 두는 시간 (ms) */
 export const NUDGE_MS = 9000;
 
@@ -105,7 +106,7 @@ export function createMinimap(options: {
   const element = document.createElement('div');
   element.className = 'hud-minimap';
 
-  const chart = svg('svg', { viewBox: `${bounds[0]} ${bounds[1]} ${bounds[2] - bounds[0]} ${bounds[3] - bounds[1]}`, role: 'img', 'aria-label': '미니맵: 누른 곳으로 이동합니다' });
+  const chart = svg('svg', { viewBox: `${bounds[0]} ${bounds[1]} ${bounds[2] - bounds[0]} ${bounds[3] - bounds[1]}`, role: 'img', 'aria-label': t('미니맵: 누른 곳으로 이동합니다', 'Minimap: click to move there') });
   // 보는 쪽 부채꼴은 멀어질수록 옅어진다.
   const cone = svg('radialGradient', { id: 'minimap-cone', gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 30 });
   cone.append(svg('stop', { offset: 0, class: 'minimap-cone-near' }), svg('stop', { offset: 1, class: 'minimap-cone-far' }));
@@ -159,7 +160,7 @@ export function createMinimap(options: {
     const spot = goal?.kind === 'spot' && (options.canStand?.(goal.x, goal.z) ?? true) ? goal : null;
     const museum = goal?.kind === 'museum' ? MUSEUMS.find((one) => one.id === goal.id) : null;
     const art = goal?.kind === 'artstreet';
-    caption.textContent = art ? '예술의 거리로 이동' : museum ? `${museum.name} 앞으로 이동` : spot ? '이 자리로 이동' : MAP_HINT;
+    caption.textContent = art ? t('예술의 거리로 이동', 'Go to Art Street') : museum ? t(`${museum.name} 앞으로 이동`, `Go to ${museum.name}`) : spot ? t('이 자리로 이동', 'Go to this spot') : MAP_HINT;
     caption.classList.toggle('is-live', Boolean(art || museum || spot));
     pin.classList.toggle('is-shown', Boolean(spot));
     if (spot) pin.setAttribute('transform', `translate(${spot.x} ${spot.z})`);

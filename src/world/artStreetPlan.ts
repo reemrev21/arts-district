@@ -6,6 +6,7 @@
 // 배치 수치는 data/artstreet-layout.json 한 곳에 있고 Blender 스크립트(scripts/blender/)도 같은 파일을 읽는다.
 import raw from '../../data/artstreet-layout.json';
 import { buildGalleryRooms, type GalleryRoom } from './galleryPlan';
+import { enterLabel, EXIT_TO_STREET, SIT_LABEL, streetText } from '../i18n/words';
 import { box, subtractRect, yawToward, type Box, type Interactable, type Rect, type Walkable } from './types';
 
 export type Zone = 'a1' | 'a2' | 'sq' | 'b';
@@ -325,7 +326,7 @@ export function buildArtStreetPlan(layout: ArtStreetLayout = raw as unknown as A
     kind: 'bench',
     position: [seat.x, 0.6, seat.z],
     radius: 1.6,
-    label: '앉기',
+    label: SIT_LABEL,
     seat: { position: [seat.x, 0, seat.z], yaw: yawToward(seat.face[0], seat.face[1]) },
   }));
 
@@ -334,16 +335,16 @@ export function buildArtStreetPlan(layout: ArtStreetLayout = raw as unknown as A
   for (const room of galleries) {
     colliders.push(...room.colliders);
     interactables.push(
-      { id: `artstreet-gallery-${room.id}`, kind: 'gallery', position: room.door.position, radius: room.door.radius, label: `${room.name} 들어가기`, gallery: room.id },
-      { id: `artstreet-leave-${room.id}`, kind: 'leave', position: room.exit.position, radius: room.exit.radius, label: '거리로 나가기', gallery: room.id },
-      { id: `artstreet-gallery-seat-${room.id}`, kind: 'bench', position: [room.bench.position[0], 0.6, room.bench.position[2]], radius: 1.4, label: '앉기', seat: room.bench },
+      { id: `artstreet-gallery-${room.id}`, kind: 'gallery', position: room.door.position, radius: room.door.radius, label: enterLabel(streetText(room.name)), gallery: room.id },
+      { id: `artstreet-leave-${room.id}`, kind: 'leave', position: room.exit.position, radius: room.exit.radius, label: EXIT_TO_STREET, gallery: room.id },
+      { id: `artstreet-gallery-seat-${room.id}`, kind: 'bench', position: [room.bench.position[0], 0.6, room.bench.position[2]], radius: 1.4, label: SIT_LABEL, seat: room.bench },
     );
   }
 
   // 미술관(회화관)의 문: 가운데 두 기둥 사이, 건물 앞면 바로 앞. 실내는 따로 짓고 문으로만 드나든다.
   const doorX = (layout.portico.columns[1] + layout.portico.columns[2]) / 2;
   const frontZ = layout.forecourt[3];
-  interactables.push({ id: 'artstreet-museum', kind: 'enter', position: [doorX, 1.4, frontZ - 0.5], radius: 2.6, label: '06 SALON 들어가기', museum: 'salon' });
+  interactables.push({ id: 'artstreet-museum', kind: 'enter', position: [doorX, 1.4, frontZ - 0.5], radius: 2.6, label: enterLabel('06 SALON'), museum: 'salon' });
 
   return {
     layout,

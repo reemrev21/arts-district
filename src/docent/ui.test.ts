@@ -7,7 +7,7 @@ import { NARRATING, UNOFFICIAL_LABEL, UNOFFICIAL_NOTE, WAITING_NOTE, createDocen
 
 const info = {
   title: 'Nefertiti Bust',
-  titleKo: '네페르티티 흉상',
+  titleLocal: '네페르티티 흉상',
   attribution: 'Smithsonian Institution, CC0',
   sourceUrl: 'https://example.org/object/1',
 } as ExhibitInfo;
@@ -227,7 +227,7 @@ describe('도슨트 줄', () => {
     const { ui } = make();
     ui.render(state(), info, 1);
     expect(q('.docent-original')!.textContent).toBe('Nefertiti Bust');
-    ui.render(state(), { ...info, titleKo: info.title }, 1);
+    ui.render(state(), { ...info, titleLocal: info.title }, 1);
     expect(q('.docent-original')).toBeNull();
   });
 

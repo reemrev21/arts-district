@@ -1,5 +1,6 @@
 // 박물관 지구의 구성: 박물관 → 층 → 전시실. 건물과 화면은 모두 이 자료에서 만들어진다.
 // 유물은 매니페스트의 분류(floor)와 소장처(room), 제목으로 전시실에 나뉜다. 여기에 유물을 지어내지 않는다.
+import { t } from '../i18n/lang';
 import type { FloorNo } from './types';
 
 /** 박물관 지구에 부지가 있는 박물관 */
@@ -40,7 +41,7 @@ export interface MuseumDef {
   id: MuseumId;
   no: string;
   name: string;
-  /** 한국어 이름 */
+  /** 주제를 적은 이름 (화면 언어) */
   title: string;
   /** 주제 한 줄 */
   theme: string;
@@ -66,29 +67,29 @@ export const MUSEUMS: DistrictMuseum[] = [
     id: 'heritage',
     no: '01',
     name: 'HERITAGE',
-    title: '한국 국가유산관',
-    theme: '궁궐과 제례 건축의 실측 모델',
-    architecture: '한옥의 현대적 재해석 · 목재, 석재',
+    title: t('한국 국가유산관', 'Korean Heritage'),
+    theme: t('궁궐과 제례 건축의 실측 모델', 'Measured models of palace and ritual architecture'),
+    architecture: t('한옥의 현대적 재해석 · 목재, 석재', 'A modern take on the hanok · wood, stone'),
     source: 1,
     floors: [
       {
-        title: '궁궐',
+        title: t('궁궐', 'Palaces'),
         rooms: [
-          { slot: 'hall', title: '마루', subtitle: '안마당을 내다보는 곳' },
-          { slot: 'court', title: '안마당', subtitle: '하늘이 열린 뜰' },
-          { slot: 'gW', title: '경복궁과 창덕궁', subtitle: '국가유산청 실측 모델', match: { rooms: ['경복궁', '창덕궁'] }, display: 'large' },
-          { slot: 'gE', title: '창경궁', subtitle: '국가유산청 실측 모델', match: { rooms: ['창경궁'] }, display: 'large' },
-          { slot: 'gN', title: '뒤뜰 마루', subtitle: '쉬어 가는 곳', note: '안마당을 바라보며 쉬어 가는 자리입니다.' },
+          { slot: 'hall', title: t('마루', 'Maru Hall'), subtitle: t('안마당을 내다보는 곳', 'Looking out on the courtyard') },
+          { slot: 'court', title: t('안마당', 'Courtyard'), subtitle: t('하늘이 열린 뜰', 'A yard open to the sky') },
+          { slot: 'gW', title: t('경복궁과 창덕궁', 'Gyeongbokgung and Changdeokgung'), subtitle: t('국가유산청 실측 모델', 'Measured models from the Korea Heritage Service'), match: { rooms: ['경복궁', '창덕궁'] }, display: 'large' },
+          { slot: 'gE', title: t('창경궁', 'Changgyeonggung'), subtitle: t('국가유산청 실측 모델', 'Measured models from the Korea Heritage Service'), match: { rooms: ['창경궁'] }, display: 'large' },
+          { slot: 'gN', title: t('뒤뜰 마루', 'Back Garden Hall'), subtitle: t('쉬어 가는 곳', 'A place to rest'), note: t('안마당을 바라보며 쉬어 가는 자리입니다.', 'A place to rest with a view of the courtyard.') },
         ],
       },
       {
-        title: '제례와 배움, 도성',
+        title: t('제례와 배움, 도성', 'Rites, Learning and the Capital'),
         voids: ['court'],
         rooms: [
-          { slot: 'hall', title: '윗마루', subtitle: '안마당을 내려다보는 곳' },
-          { slot: 'gW', title: '종묘와 사직단', subtitle: '국가유산청 실측 모델', match: { rooms: ['종묘', '사직단'] }, display: 'large' },
-          { slot: 'gE', title: '성균관', subtitle: '국가유산청 실측 모델', match: { rooms: ['성균관'] }, display: 'large' },
-          { slot: 'gN', title: '도성과 사찰', subtitle: '흥인지문, 불국사', rest: true, display: 'large' },
+          { slot: 'hall', title: t('윗마루', 'Upper Maru Hall'), subtitle: t('안마당을 내려다보는 곳', 'Looking down on the courtyard') },
+          { slot: 'gW', title: t('종묘와 사직단', 'Jongmyo and Sajikdan'), subtitle: t('국가유산청 실측 모델', 'Measured models from the Korea Heritage Service'), match: { rooms: ['종묘', '사직단'] }, display: 'large' },
+          { slot: 'gE', title: t('성균관', 'Seonggyungwan'), subtitle: t('국가유산청 실측 모델', 'Measured models from the Korea Heritage Service'), match: { rooms: ['성균관'] }, display: 'large' },
+          { slot: 'gN', title: t('도성과 사찰', 'The Capital and a Temple'), subtitle: t('흥인지문, 불국사', 'Heunginjimun, Bulguksa'), rest: true, display: 'large' },
         ],
       },
     ],
@@ -97,26 +98,26 @@ export const MUSEUMS: DistrictMuseum[] = [
     id: 'atelier',
     no: '02',
     name: 'ATELIER',
-    title: '세계 예술관',
-    theme: '아시아·아프리카 미술, 디자인, 초상과 조각',
-    architecture: '미니멀 현대 미술관 · 밝은 석재, 콘크리트',
+    title: t('세계 예술관', 'World Art'),
+    theme: t('아시아·아프리카 미술, 디자인, 초상과 조각', 'Asian and African art, design, portraits and sculpture'),
+    architecture: t('미니멀 현대 미술관 · 밝은 석재, 콘크리트', 'A minimal modern gallery · pale stone, concrete'),
     source: 3,
     floors: [
       {
-        title: '세계의 미술과 디자인',
+        title: t('세계의 미술과 디자인', 'World Art and Design'),
         rooms: [
-          { slot: 'corridor', title: '긴 회랑', subtitle: '전시실을 잇는 길' },
-          { slot: 'gA', title: '아시아 미술', subtitle: '국립아시아미술관', match: { rooms: ['National Museum of Asian Art'] } },
-          { slot: 'gB', title: '디자인', subtitle: '쿠퍼 휴잇 디자인박물관', match: { rooms: ['Cooper Hewitt, Smithsonian Design Museum'] } },
-          { slot: 'gC', title: '아프리카 미술', subtitle: '국립아프리카미술관', match: { rooms: ['National Museum of African Art'] } },
+          { slot: 'corridor', title: t('긴 회랑', 'Long Corridor'), subtitle: t('전시실을 잇는 길', 'The way between the galleries') },
+          { slot: 'gA', title: t('아시아 미술', 'Asian Art'), subtitle: t('국립아시아미술관', 'National Museum of Asian Art'), match: { rooms: ['National Museum of Asian Art'] } },
+          { slot: 'gB', title: t('디자인', 'Design'), subtitle: t('쿠퍼 휴잇 디자인박물관', 'Cooper Hewitt, Smithsonian Design Museum'), match: { rooms: ['Cooper Hewitt, Smithsonian Design Museum'] } },
+          { slot: 'gC', title: t('아프리카 미술', 'African Art'), subtitle: t('국립아프리카미술관', 'National Museum of African Art'), match: { rooms: ['National Museum of African Art'] } },
         ],
       },
       {
-        title: '초상과 조각',
+        title: t('초상과 조각', 'Portraits and Sculpture'),
         rooms: [
-          { slot: 'corridor', title: '긴 회랑', subtitle: '전시실을 잇는 길' },
-          { slot: 'gA', title: '초상', subtitle: '국립초상화미술관', match: { rooms: ['National Portrait Gallery'] } },
-          { slot: 'gB', title: '미국 미술', subtitle: '스미스소니언 미국미술관', rest: true },
+          { slot: 'corridor', title: t('긴 회랑', 'Long Corridor'), subtitle: t('전시실을 잇는 길', 'The way between the galleries') },
+          { slot: 'gA', title: t('초상', 'Portraits'), subtitle: t('국립초상화미술관', 'National Portrait Gallery'), match: { rooms: ['National Portrait Gallery'] } },
+          { slot: 'gB', title: t('미국 미술', 'American Art'), subtitle: t('스미스소니언 미국미술관', 'Smithsonian American Art Museum'), rest: true },
         ],
       },
     ],
@@ -125,31 +126,31 @@ export const MUSEUMS: DistrictMuseum[] = [
     id: 'archive',
     no: '03',
     name: 'ARCHIVE',
-    title: '미국 역사관',
-    theme: '발명과 산업, 일상의 옷, 스포츠와 기억',
-    architecture: '현대적 고전주의 · 석재, 기둥',
+    title: t('미국 역사관', 'American History'),
+    theme: t('발명과 산업, 일상의 옷, 스포츠와 기억', 'Invention and industry, everyday clothing, sports and memory'),
+    architecture: t('현대적 고전주의 · 석재, 기둥', 'Modern classicism · stone, columns'),
     source: 2,
     floors: [
       {
-        title: '발명과 일상',
+        title: t('발명과 일상', 'Invention and Everyday Life'),
         rooms: [
-          { slot: 'hall', title: '중앙 홀', subtitle: '기둥이 늘어선 가운데 길' },
+          { slot: 'hall', title: t('중앙 홀', 'Central Hall'), subtitle: t('기둥이 늘어선 가운데 길', 'A central aisle lined with columns') },
           {
             slot: 'gW',
-            title: '발명과 산업',
-            subtitle: '전신, 전기, 농기구',
+            title: t('발명과 산업', 'Invention and Industry'),
+            subtitle: t('전신, 전기, 농기구', 'Telegraphy, electricity, farm tools'),
             match: { title: 'telegraph|motor|battery|induction|galvanometer|plow|knife' },
           },
-          { slot: 'gE', title: '일상의 옷 Ⅰ', subtitle: '입고 일하고 배우던 옷', match: DRESS },
-          { slot: 'gR', title: '나라의 기억', subtitle: '사람과 사건이 남긴 물건', rest: true },
+          { slot: 'gE', title: t('일상의 옷 Ⅰ', 'Everyday Clothing Ⅰ'), subtitle: t('입고 일하고 배우던 옷', 'Clothes worn for work and school'), match: DRESS },
+          { slot: 'gR', title: t('나라의 기억', 'Memory of a Nation'), subtitle: t('사람과 사건이 남긴 물건', 'Objects left by people and events'), rest: true },
         ],
       },
       {
-        title: '스포츠와 문화',
+        title: t('스포츠와 문화', 'Sports and Culture'),
         rooms: [
-          { slot: 'hall', title: '윗층 홀', subtitle: '기둥이 늘어선 가운데 길' },
-          { slot: 'gW', title: '스포츠와 문화', subtitle: '야구, 스케이트보드, 음악', match: { title: 'baseball|jersey|skateboard|cowbell' } },
-          { slot: 'gE', title: '일상의 옷 Ⅱ', subtitle: '입고 일하고 배우던 옷', match: DRESS },
+          { slot: 'hall', title: t('윗층 홀', 'Upper Hall'), subtitle: t('기둥이 늘어선 가운데 길', 'A central aisle lined with columns') },
+          { slot: 'gW', title: t('스포츠와 문화', 'Sports and Culture'), subtitle: t('야구, 스케이트보드, 음악', 'Baseball, skateboarding, music'), match: { title: 'baseball|jersey|skateboard|cowbell' } },
+          { slot: 'gE', title: t('일상의 옷 Ⅱ', 'Everyday Clothing Ⅱ'), subtitle: t('입고 일하고 배우던 옷', 'Clothes worn for work and school'), match: DRESS },
         ],
       },
     ],
@@ -158,41 +159,41 @@ export const MUSEUMS: DistrictMuseum[] = [
     id: 'natura',
     no: '04',
     name: 'NATURA',
-    title: '자연사관',
-    theme: '화석, 바다 생물, 식물과 동물 표본',
-    architecture: '유기적 건축 · 석재, 목재',
+    title: t('자연사관', 'Natural History'),
+    theme: t('화석, 바다 생물, 식물과 동물 표본', 'Fossils, sea life, plant and animal specimens'),
+    architecture: t('유기적 건축 · 석재, 목재', 'Organic architecture · stone, wood'),
     source: 4,
     floors: [
       {
-        title: '고생물',
+        title: t('고생물', 'Paleobiology'),
         rooms: [
-          { slot: 'nave', title: '생명의 긴 복도', subtitle: '지질 시대를 걷는 길' },
-          { slot: 'bW1', title: '고생물 Ⅰ', subtitle: '화석 표본', match: PALEO },
-          { slot: 'bE1', title: '고생물 Ⅱ', subtitle: '화석 표본', match: PALEO },
-          { slot: 'bW2', title: '고생물 Ⅲ', subtitle: '화석 표본', match: PALEO },
-          { slot: 'bE2', title: '고생물 Ⅳ', subtitle: '화석 표본', match: PALEO },
+          { slot: 'nave', title: t('생명의 긴 복도', 'The Long Hall of Life'), subtitle: t('지질 시대를 걷는 길', 'A walk through geologic time') },
+          { slot: 'bW1', title: t('고생물 Ⅰ', 'Paleobiology Ⅰ'), subtitle: t('화석 표본', 'Fossil specimens'), match: PALEO },
+          { slot: 'bE1', title: t('고생물 Ⅱ', 'Paleobiology Ⅱ'), subtitle: t('화석 표본', 'Fossil specimens'), match: PALEO },
+          { slot: 'bW2', title: t('고생물 Ⅲ', 'Paleobiology Ⅲ'), subtitle: t('화석 표본', 'Fossil specimens'), match: PALEO },
+          { slot: 'bE2', title: t('고생물 Ⅳ', 'Paleobiology Ⅳ'), subtitle: t('화석 표본', 'Fossil specimens'), match: PALEO },
         ],
       },
       {
-        title: '바다의 무척추동물',
+        title: t('바다의 무척추동물', 'Marine Invertebrates'),
         voids: ['nave'],
         rooms: [
-          { slot: 'bW1', title: '무척추동물 Ⅰ', subtitle: '산호, 조개, 갑각류', match: INVERT, display: 'vitrine' },
-          { slot: 'bE1', title: '무척추동물 Ⅱ', subtitle: '산호, 조개, 갑각류', match: INVERT, display: 'vitrine' },
-          { slot: 'bW2', title: '무척추동물 Ⅲ', subtitle: '산호, 조개, 갑각류', match: INVERT, display: 'vitrine' },
-          { slot: 'bE2', title: '무척추동물 Ⅳ', subtitle: '산호, 조개, 갑각류', match: INVERT, display: 'vitrine' },
+          { slot: 'bW1', title: t('무척추동물 Ⅰ', 'Invertebrates Ⅰ'), subtitle: t('산호, 조개, 갑각류', 'Corals, shells, crustaceans'), match: INVERT, display: 'vitrine' },
+          { slot: 'bE1', title: t('무척추동물 Ⅱ', 'Invertebrates Ⅱ'), subtitle: t('산호, 조개, 갑각류', 'Corals, shells, crustaceans'), match: INVERT, display: 'vitrine' },
+          { slot: 'bW2', title: t('무척추동물 Ⅲ', 'Invertebrates Ⅲ'), subtitle: t('산호, 조개, 갑각류', 'Corals, shells, crustaceans'), match: INVERT, display: 'vitrine' },
+          { slot: 'bE2', title: t('무척추동물 Ⅳ', 'Invertebrates Ⅳ'), subtitle: t('산호, 조개, 갑각류', 'Corals, shells, crustaceans'), match: INVERT, display: 'vitrine' },
         ],
       },
       {
-        title: '식물과 동물',
+        title: t('식물과 동물', 'Plants and Animals'),
         voids: ['nave'],
         rooms: [
-          { slot: 'bW1', title: '식물', subtitle: '식물학부 표본', match: { rooms: [NMNH('Botany Dept.')] } },
-          { slot: 'bW2', title: '곤충', subtitle: '곤충학부 표본', match: { rooms: [NMNH('Entomology Dept.')] }, display: 'vitrine' },
+          { slot: 'bW1', title: t('식물', 'Plants'), subtitle: t('식물학부 표본', 'Specimens from the Botany Dept.'), match: { rooms: [NMNH('Botany Dept.')] } },
+          { slot: 'bW2', title: t('곤충', 'Insects'), subtitle: t('곤충학부 표본', 'Specimens from the Entomology Dept.'), match: { rooms: [NMNH('Entomology Dept.')] }, display: 'vitrine' },
           {
             slot: 'bE1',
-            title: '척추동물',
-            subtitle: '어류, 양서파충류, 포유류',
+            title: t('척추동물', 'Vertebrates'),
+            subtitle: t('어류, 양서파충류, 포유류', 'Fishes, amphibians and reptiles, mammals'),
             match: {
               rooms: [
                 NMNH('Vertebrate Zoology - Fishes Division'),
@@ -201,7 +202,7 @@ export const MUSEUMS: DistrictMuseum[] = [
               ],
             },
           },
-          { slot: 'bE2', title: '교육 표본', subtitle: '교육·대외협력 자료', rest: true },
+          { slot: 'bE2', title: t('교육 표본', 'Education Specimens'), subtitle: t('교육·대외협력 자료', 'Education and outreach collections'), rest: true },
         ],
       },
     ],
@@ -210,39 +211,39 @@ export const MUSEUMS: DistrictMuseum[] = [
     id: 'cosmos',
     no: '05',
     name: 'COSMOS',
-    title: '우주·과학관',
-    theme: '우주 탐사와 엑스선으로 본 우주',
-    architecture: '곡선형 미래 건축 · 콘크리트, 금속, 유리',
+    title: t('우주·과학관', 'Space & Science'),
+    theme: t('우주 탐사와 엑스선으로 본 우주', 'Space exploration and the universe in X-rays'),
+    architecture: t('곡선형 미래 건축 · 콘크리트, 금속, 유리', 'Curved futuristic architecture · concrete, metal, glass'),
     source: 5,
     floors: [
       {
-        title: '우주 탐사',
+        title: t('우주 탐사', 'Space Exploration'),
         rooms: [
           {
             slot: 'hall',
-            title: '우주 탐사',
-            subtitle: '달에 다녀온 사령선과 우주왕복선',
+            title: t('우주 탐사', 'Space Exploration'),
+            subtitle: t('달에 다녀온 사령선과 우주왕복선', 'A command module that went to the Moon, and a space shuttle'),
             match: { rooms: ['National Air and Space Museum'] },
             display: 'large',
           },
         ],
       },
       {
-        title: '엑스선으로 본 우주',
+        title: t('엑스선으로 본 우주', 'The Universe in X-rays'),
         voids: ['hall'],
         rooms: [
           {
             slot: 'gW',
-            title: '초신성의 잔해',
-            subtitle: '별이 폭발한 자리',
+            title: t('초신성의 잔해', 'Supernova Remnants'),
+            subtitle: t('별이 폭발한 자리', 'Where stars exploded'),
             match: { title: 'Supernova|Nebula|IC 443|Pulsar' },
           },
-          { slot: 'gE', title: '별과 관측선', subtitle: '찬드라 엑스선 관측선이 본 별', rest: true },
+          { slot: 'gE', title: t('별과 관측선', 'Stars and the Observatory'), subtitle: t('찬드라 엑스선 관측선이 본 별', 'Stars seen by the Chandra X-ray Observatory'), rest: true },
           {
             slot: 'gN',
-            title: '관측 라운지',
-            subtitle: '쉬어 가는 곳',
-            note: '새 전시를 준비하고 있습니다. 이용조건이 확인된 공개 3D 자료만 더합니다.',
+            title: t('관측 라운지', 'Observation Lounge'),
+            subtitle: t('쉬어 가는 곳', 'A place to rest'),
+            note: t('새 전시를 준비하고 있습니다. 이용조건이 확인된 공개 3D 자료만 더합니다.', 'A new exhibition is in preparation. Only open 3D data with confirmed terms of use will be added.'),
           },
         ],
       },
@@ -258,27 +259,27 @@ export const SALON: MuseumDef = {
   id: 'salon',
   no: '06',
   name: 'SALON',
-  title: '회화관',
-  theme: '풍경과 정물, 벽에 건 그림',
-  architecture: '살롱풍 전시실 · 짙은 벽, 나무 바닥',
+  title: t('회화관', 'Paintings'),
+  theme: t('풍경과 정물, 벽에 건 그림', 'Landscapes and still lifes, hung on the walls'),
+  architecture: t('살롱풍 전시실 · 짙은 벽, 나무 바닥', 'Salon-style rooms · dark walls, wooden floors'),
   paintings: true,
   floors: [
     {
-      title: '19세기의 풍경',
+      title: t('19세기의 풍경', '19th-Century Landscapes'),
       rooms: [
-        { slot: 'hall', title: '가운데 홀', subtitle: '전시실을 잇는 길' },
-        { slot: 'gW', title: '1870년 이전의 풍경', subtitle: '제작 연도 1869년까지', place: 'm1', display: 'hung' },
-        { slot: 'gE', title: '1870~1889년의 풍경', subtitle: '제작 연도 1870~1889년', place: 'm2', display: 'hung' },
-        { slot: 'gN', title: '1890년대의 풍경', subtitle: '제작 연도 1890~1899년', place: 'm3', display: 'hung' },
+        { slot: 'hall', title: t('가운데 홀', 'Central Hall'), subtitle: t('전시실을 잇는 길', 'The way between the galleries') },
+        { slot: 'gW', title: t('1870년 이전의 풍경', 'Landscapes before 1870'), subtitle: t('제작 연도 1869년까지', 'Made up to 1869'), place: 'm1', display: 'hung' },
+        { slot: 'gE', title: t('1870~1889년의 풍경', 'Landscapes, 1870–1889'), subtitle: t('제작 연도 1870~1889년', 'Made 1870–1889'), place: 'm2', display: 'hung' },
+        { slot: 'gN', title: t('1890년대의 풍경', 'Landscapes of the 1890s'), subtitle: t('제작 연도 1890~1899년', 'Made 1890–1899'), place: 'm3', display: 'hung' },
       ],
     },
     {
-      title: '20세기의 풍경과 정물',
+      title: t('20세기의 풍경과 정물', '20th-Century Landscapes and Still Lifes'),
       rooms: [
-        { slot: 'hall', title: '윗층 홀', subtitle: '전시실을 잇는 길' },
-        { slot: 'gW', title: '1900년대의 풍경', subtitle: '제작 연도 1900~1909년', place: 'm4', display: 'hung' },
-        { slot: 'gE', title: '1910년 이후의 풍경', subtitle: '제작 연도 1910년부터', place: 'm5', display: 'hung' },
-        { slot: 'gN', title: '정물과 물가', subtitle: '정물, 바다와 강', place: 'm6', display: 'hung' },
+        { slot: 'hall', title: t('윗층 홀', 'Upper Hall'), subtitle: t('전시실을 잇는 길', 'The way between the galleries') },
+        { slot: 'gW', title: t('1900년대의 풍경', 'Landscapes of the 1900s'), subtitle: t('제작 연도 1900~1909년', 'Made 1900–1909'), place: 'm4', display: 'hung' },
+        { slot: 'gE', title: t('1910년 이후의 풍경', 'Landscapes from 1910 on'), subtitle: t('제작 연도 1910년부터', 'Made from 1910'), place: 'm5', display: 'hung' },
+        { slot: 'gN', title: t('정물과 물가', 'Still Lifes and Waterside Views'), subtitle: t('정물, 바다와 강', 'Still lifes, seas and rivers'), place: 'm6', display: 'hung' },
       ],
     },
   ],
@@ -292,8 +293,15 @@ export function salonCount(rooms: { place: string; count: number }[]): number {
   const places = new Set(SALON.floors.flatMap((floor) => floor.rooms.map((room) => room.place)));
   return rooms.reduce((sum, one) => sum + (places.has(one.place) ? one.count : 0), 0);
 }
+/** 수를 적는 글: '유물 12점', '그림 3점' (영어 화면에서는 '12 artifacts', '1 painting') */
+export const itemCount = (count: number, paintings = false): string =>
+  t(`${paintings ? '그림' : '유물'} ${count}점`, `${count} ${paintings ? 'painting' : 'artifact'}${count === 1 ? '' : 's'}`);
+/** 무엇인지 적지 않고 수만: '12점' (영어 화면에서는 '12 items') */
+export const pieceCount = (count: number): string => t(`${count}점`, `${count} ${count === 1 ? 'item' : 'items'}`);
+/** 층수: '2개 층' (영어 화면에서는 '2 floors') */
+export const floorCount = (count: number): string => t(`${count}개 층`, `${count} ${count === 1 ? 'floor' : 'floors'}`);
 /** 안내에 적는 수: 회화관은 그림, 나머지는 유물 */
-export const countLabel = (museum: MuseumDef, count: number): string => `${museum.paintings ? '그림' : '유물'} ${count}점`;
+export const countLabel = (museum: MuseumDef, count: number): string => itemCount(count, !!museum.paintings);
 
 export const museumById = (id: string): MuseumDef | undefined => ALL_MUSEUMS.find((museum) => museum.id === id);
 export const museumOf = (source: FloorNo): DistrictMuseum => MUSEUMS.find((museum) => museum.source === source)!;

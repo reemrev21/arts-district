@@ -5,7 +5,10 @@ import type { ExhibitInfo } from '../data/catalog';
 import type { PaintingInfo } from '../data/paintings';
 import { renderInfoPanel, renderPaintingPanel } from '../ui/infoPanel';
 import { clampPan, fitZoom, maxZoom, zoomAt, type PictureState, type Size } from './pictureView';
-import { PALETTES, THEME_ICONS, THEME_LABELS, type Theme } from '../ui/theme';
+import { PALETTES, THEME_ICONS, THEME_LABELS, themeSwitchLabel, type Theme } from '../ui/theme';
+import { t } from '../i18n/lang';
+
+const ARTIFACT_INFO = t('유물 정보', 'Artifact information');
 
 export interface Inspect {
   /** source 가 null 이면(모델을 아직 못 불러옴) 정보만 보여 준다 */
@@ -65,16 +68,16 @@ export function createInspect(
   overlay.hidden = true;
   const side = document.createElement('aside');
   side.className = 'inspect-side';
-  side.setAttribute('aria-label', '유물 정보');
+  side.setAttribute('aria-label', ARTIFACT_INFO);
   const bar = document.createElement('div');
   bar.className = 'inspect-bar';
   const closeButton = document.createElement('button');
   closeButton.type = 'button';
-  closeButton.textContent = '닫기';
+  closeButton.textContent = t('닫기', 'Close');
   const resetButton = document.createElement('button');
   resetButton.type = 'button';
   resetButton.className = 'inspect-tool';
-  resetButton.textContent = '처음 위치로';
+  resetButton.textContent = t('처음 위치로', 'Reset view');
   // 걷는 화면의 안내 바가 가려지므로 화면 모드 버튼을 여기에도 둔다. 버튼에는 바꿀 모드의 그림과 이름이 보인다.
   const themeButton = document.createElement('button');
   themeButton.type = 'button';
@@ -113,7 +116,7 @@ export function createInspect(
   let picture: { size: Size; state: PictureState; view: Size; centre: { x: number; y: number }; fit: number; max: number; large: THREE.Texture | null; token: object } | null = null;
 
   const pictureHint = () => {
-    hint.textContent = pictureMaterial.map ? '끌어서 옮기고, 휠이나 두 손가락으로 확대·축소합니다' : '그림을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.';
+    hint.textContent = pictureMaterial.map ? t('끌어서 옮기고, 휠이나 두 손가락으로 확대·축소합니다', 'Drag to move; zoom with the wheel or two fingers') : t('그림을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.', 'The painting has not loaded yet. Please try opening it again in a moment.');
     resetButton.hidden = !pictureMaterial.map;
     picturePlane.visible = Boolean(pictureMaterial.map);
   };
@@ -192,8 +195,8 @@ export function createInspect(
     picture = null;
     pictureMaterial.map = null;
     pointers.clear();
-    side.setAttribute('aria-label', '유물 정보');
-    resetButton.textContent = '처음 위치로';
+    side.setAttribute('aria-label', ARTIFACT_INFO);
+    resetButton.textContent = t('처음 위치로', 'Reset view');
   };
   let home = { position: new THREE.Vector3(), target: new THREE.Vector3() };
 
@@ -250,7 +253,7 @@ export function createInspect(
       theme = next;
       themeButton.innerHTML = THEME_ICONS[otherTheme()]; // theme.ts 에 적어 둔 그림뿐이다.
       themeButton.append(THEME_LABELS[otherTheme()]);
-      themeButton.setAttribute('aria-label', `화면을 ${THEME_LABELS[otherTheme()]}`);
+      themeButton.setAttribute('aria-label', themeSwitchLabel(otherTheme()));
       const palette = PALETTES[theme];
       background.set(palette.inspectBackground);
       (stand.material as THREE.MeshStandardMaterial).color.set(palette.inspectStand);
@@ -263,7 +266,7 @@ export function createInspect(
       body.replaceChildren(renderInfoPanel(info));
       body.scrollTop = 0;
       overlay.hidden = false;
-      hint.textContent = source ? '끌어서 돌리고, 휠이나 두 손가락으로 확대·축소합니다' : '3D 모델을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.';
+      hint.textContent = source ? t('끌어서 돌리고, 휠이나 두 손가락으로 확대·축소합니다', 'Drag to rotate; zoom with the wheel or two fingers') : t('3D 모델을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.', 'The 3D model has not loaded yet. Please try opening it again in a moment.');
       stand.visible = Boolean(source);
       resetButton.hidden = !source;
 
@@ -299,8 +302,8 @@ export function createInspect(
       body.replaceChildren(renderPaintingPanel(info));
       body.scrollTop = 0;
       overlay.hidden = false;
-      side.setAttribute('aria-label', '그림 정보');
-      resetButton.textContent = '처음 크기로';
+      side.setAttribute('aria-label', t('그림 정보', 'Painting information'));
+      resetButton.textContent = t('처음 크기로', 'Reset size');
       controls.enabled = false;
       const token = {};
       picture = { size: { w: info.pixels[0], h: info.pixels[1] }, state: { zoom: 1, x: 0, y: 0 }, view: { w: 1, h: 1 }, centre: { x: 0, y: 0 }, fit: 1, max: 1, large: null, token };

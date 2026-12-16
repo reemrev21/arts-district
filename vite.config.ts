@@ -7,5 +7,5 @@ export default defineConfig({
     chunkSizeWarningLimit: 1500,
     rolldownOptions: { input: { main: 'index.html', credits: 'credits/index.html' } },
   },
-  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'] },
+  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'], setupFiles: ['src/test-setup.ts'] },
 });

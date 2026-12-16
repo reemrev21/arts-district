@@ -9,14 +9,14 @@ const item = (over: Partial<ExhibitInfo>): ExhibitInfo => ({
   id: 'si-a',
   source: 'smithsonian',
   title: 'Apollo 11 Command Module',
-  titleKo: '아폴로 11호 사령선',
+  titleLocal: '아폴로 11호 사령선',
   holder: 'National Air and Space Museum',
-  holderKo: '국립항공우주박물관',
+  holderLocal: '국립항공우주박물관',
   description: '',
-  descriptionKo: '',
+  descriptionLocal: '',
   floor: 5,
   room: 'National Air and Space Museum',
-  roomKo: '국립항공우주박물관',
+  roomLocal: '국립항공우주박물관',
   model: '/models/si/a.glb',
   license: 'CC0',
   licenseLabel: 'CC0 (퍼블릭 도메인)',
@@ -32,7 +32,7 @@ const khs = item({
   id: 'khs-1',
   source: 'khs',
   title: '경복궁 근정전',
-  titleKo: '경복궁 근정전',
+  titleLocal: '경복궁 근정전',
   floor: 1,
   license: 'KOGL-1',
   licenseLabel: '공공누리 제1유형 (출처표시)',
@@ -55,7 +55,7 @@ describe('renderCredits', () => {
   });
 
   it('모든 유물을 출처표시 문구와 함께 한 줄씩 싣는다', () => {
-    const el = renderCredits([item({}), khs, item({ id: 'si-b', titleKo: '다른 유물', floor: 3 })]);
+    const el = renderCredits([item({}), khs, item({ id: 'si-b', titleLocal: '다른 유물', floor: 3 })]);
     const rows = [...el.querySelectorAll('.credits-item')];
     expect(rows).toHaveLength(3);
     const row = rows.find((one) => one.textContent!.includes('경복궁 근정전'))!;
@@ -120,11 +120,11 @@ describe('renderCredits', () => {
       id: 'si-p-a',
       source: 'smithsonian',
       title: 'Roses',
-      titleKo: '장미',
+      titleLocal: '장미',
       artist: 'Walter Shirlaw, born Paisley, Scotland 1838-died Madrid, Spain 1909',
       date: 'before 1888',
       holder: 'Smithsonian American Art Museum',
-      holderKo: '스미스소니언 미국미술관',
+      holderLocal: '스미스소니언 미국미술관',
       description: '',
       facts: [],
       topics: [],
@@ -180,7 +180,7 @@ describe('renderCredits', () => {
     });
 
     it('그림 제목에 든 HTML 은 글자로만 보인다', () => {
-      expect(renderCredits([khs], [], [painting({ titleKo: '<img src=x onerror=1>' })]).querySelector('img')).toBeNull();
+      expect(renderCredits([khs], [], [painting({ titleLocal: '<img src=x onerror=1>' })]).querySelector('img')).toBeNull();
     });
   });
 
@@ -193,7 +193,7 @@ describe('renderCredits', () => {
   });
 
   it('제목에 든 HTML 은 글자로만 보인다', () => {
-    const el = renderCredits([item({ titleKo: '<img src=x onerror=1>' })]);
+    const el = renderCredits([item({ titleLocal: '<img src=x onerror=1>' })]);
     expect(el.querySelector('img')).toBeNull();
   });
 });

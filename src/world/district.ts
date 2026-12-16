@@ -39,6 +39,8 @@ import { loadStreetKit, type StreetKit } from './streetKit';
 import { buildTowers } from './towers';
 import { tuftSpots } from './tufts';
 import { placeRect, seeded, type Environment } from './types';
+import { t } from '../i18n/lang';
+import { ART_STREET_LABEL } from '../i18n/words';
 
 const ENV: Record<Theme, Environment> = {
   light: {
@@ -148,7 +150,7 @@ function mapTexture(plan: DistrictPlan, here: [number, number]): Texture {
   (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px';
   ctx.font = `400 20px ${FONTS.sans}`;
   ctx.fillStyle = 'rgba(242,239,232,0.6)';
-  ctx.fillText('박물관 다섯 곳이 모인 거리', ox, 94);
+  ctx.fillText(t('박물관 다섯 곳이 모인 거리', 'A street of five museums'), ox, 94);
   rect(BOUNDS, '#1d2127');
   for (const zone of plan.zones) {
     if (zone.surface === 'grass') rect(clip(zone.rect), '#27382a');
@@ -182,7 +184,7 @@ function mapTexture(plan: DistrictPlan, here: [number, number]): Texture {
   ctx.font = `600 20px ${FONTS.sans}`;
   ctx.fillStyle = '#f0cf96';
   ctx.textAlign = 'right';
-  ctx.fillText('예술의 거리 →', px(BOUNDS[2]) - 10, pz((PASSAGE.z0 + PASSAGE.z1) / 2) + 7);
+  ctx.fillText(`${ART_STREET_LABEL} →`, px(BOUNDS[2]) - 10, pz((PASSAGE.z0 + PASSAGE.z1) / 2) + 7);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ff5a4d';
   ctx.beginPath();
@@ -193,10 +195,10 @@ function mapTexture(plan: DistrictPlan, here: [number, number]): Texture {
   ctx.stroke();
   ctx.font = `600 18px ${FONTS.sans}`;
   ctx.fillStyle = '#ff8d82';
-  ctx.fillText('현재 위치', px(here[0]) + 14, pz(here[1]) + 6);
+  ctx.fillText(t('현재 위치', 'You are here'), px(here[0]) + 14, pz(here[1]) + 6);
   ctx.fillStyle = 'rgba(242,239,232,0.55)';
   ctx.font = `400 18px ${FONTS.sans}`;
-  ctx.fillText('가까이에서 누르면 큰 지도가 열립니다', 760, 706);
+  ctx.fillText(t('가까이에서 누르면 큰 지도가 열립니다', 'Press up close to open the full map'), 760, 706);
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
@@ -378,7 +380,7 @@ export function buildDistrict(plan: DistrictPlan): DistrictView {
     const board = mat(null, 0x1d2622, { roughness: 0.7 });
     b.box(trim, x0 - 0.09, base + 0.86, mid - 3.5, x0, base + 2.24, mid + 3.5);
     b.box(board, x0 - 0.12, base + 0.95, mid - 3.41, x0, base + 2.15, mid + 3.41);
-    const title = raisedText([{ text: '예술의 거리', size: 0.62, weight: 600, tracking: 0.22, font: 'serif' }], { width: 6, height: 1, color: '#ecd9a4', depth: 0.04 });
+    const title = raisedText([{ text: ART_STREET_LABEL, size: 0.62, weight: 600, tracking: 0.22, font: 'serif' }], { width: 6, height: 1, color: '#ecd9a4', depth: 0.04 });
     labels.add(faceAlong(title, x0 - 0.125, base + 1.55, mid, [-1, 0]));
     // 철문: 살로 된 두 짝이 설주에 달려 바깥쪽(서쪽)으로 열리고, 그 위 부채꼴 살은 붙박이다.
     const leafTop = 2.3;

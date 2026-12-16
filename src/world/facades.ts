@@ -7,6 +7,7 @@ import { detailMatrix, frameEdges, sectionRun, type Detail } from './facadeDetai
 import type { FacadeKit } from './facadeKit';
 import { Batcher, mat, raisedText, worldUV, type TextLine } from './kit';
 import { placePoint } from './types';
+import { t } from '../i18n/lang';
 
 export interface FacadeMaterials {
   /** 유리창: 낮에는 어둡고 해질녘에는 불이 켜진다 */
@@ -206,7 +207,7 @@ const BUILD: Record<DistrictId, (c: Ctx) => Object3D[]> = {
       [
         { text: '05', size: 0.34, weight: 500, tracking: 0.2, color: '#7fc4ff', gap: 0.05 },
         { text: 'COSMOS', size: 0.86, weight: 700, tracking: 0.22, gap: 0.04 },
-        { text: '우주와 과학', size: 0.26, weight: 400, tracking: 0.3, opacity: 0.8 },
+        { text: t('우주와 과학', 'Space & Science'), size: 0.26, weight: 400, tracking: 0.3, opacity: 0.8 },
       ],
       9,
       2.4,
@@ -268,7 +269,7 @@ const BUILD: Record<DistrictId, (c: Ctx) => Object3D[]> = {
       c,
       [
         { text: '04   NATURA', size: 0.52, weight: 700, tracking: 0.22, font: 'serif', gap: 0.05 },
-        { text: '자연사', size: 0.2, weight: 400, tracking: 0.5, opacity: 0.85 },
+        { text: t('자연사', 'Natural History'), size: 0.2, weight: 400, tracking: 0.5, opacity: 0.85 },
       ],
       7.4,
       1.05,
@@ -318,7 +319,7 @@ const BUILD: Record<DistrictId, (c: Ctx) => Object3D[]> = {
       [
         { text: '02', size: 0.3, weight: 500, tracking: 0.2, gap: 0.08, opacity: 0.6 },
         { text: 'ATELIER', size: 0.74, weight: 700, tracking: 0.16, gap: 0.06 },
-        { text: '세계의 예술', size: 0.24, weight: 400, tracking: 0.25, opacity: 0.75 },
+        { text: t('세계의 예술', 'World Art'), size: 0.24, weight: 400, tracking: 0.25, opacity: 0.75 },
       ],
       7,
       2.3,
@@ -382,7 +383,7 @@ const BUILD: Record<DistrictId, (c: Ctx) => Object3D[]> = {
       c,
       [
         { text: 'ARCHIVE', size: 0.85, weight: 600, tracking: 0.55, font: 'serif', gap: 0.06 },
-        { text: '03  ·  미국의 역사', size: 0.24, weight: 500, tracking: 0.3, font: 'serif' },
+        { text: t('03  ·  미국의 역사', '03  ·  American History'), size: 0.24, weight: 500, tracking: 0.3, font: 'serif' },
       ],
       22,
       1.8,
@@ -485,7 +486,7 @@ const BUILD: Record<DistrictId, (c: Ctx) => Object3D[]> = {
       c,
       [
         { text: 'HERITAGE', size: 0.62, weight: 600, tracking: 0.3, font: 'serif', gap: 0.06 },
-        { text: '01  ·  한국 국가유산', size: 0.22, weight: 400, tracking: 0.3, font: 'serif', opacity: 0.85 },
+        { text: t('01  ·  한국 국가유산', '01  ·  Korean Heritage'), size: 0.22, weight: 400, tracking: 0.3, font: 'serif', opacity: 0.85 },
       ],
       5.6,
       1.5,

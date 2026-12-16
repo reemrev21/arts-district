@@ -29,9 +29,9 @@ const translations = { holders: { 'Smithsonian American Art Museum': '스미스�
 describe('buildPaintingCatalog', () => {
   it('제목과 소장처의 번역, 라이선스 표시 문구를 붙이고 원문은 그대로 둔다', () => {
     const [info] = buildPaintingCatalog([base], translations);
-    expect(info.titleKo).toBe('장미');
+    expect(info.titleLocal).toBe('장미');
     expect(info.title).toBe('Roses');
-    expect(info.holderKo).toBe('스미스소니언 미국미술관');
+    expect(info.holderLocal).toBe('스미스소니언 미국미술관');
     expect(info.licenseLabel).toBe('CC0 (퍼블릭 도메인)');
     expect(info.attribution).toBe(base.attribution);
     expect(info.sourceUrl).toBe(base.sourceUrl);
@@ -39,8 +39,8 @@ describe('buildPaintingCatalog', () => {
 
   it('번역이 없으면 원문 제목과 원문 소장처를 쓴다', () => {
     const [info] = buildPaintingCatalog([{ ...base, id: 'si-p-z', holder: 'Unknown Museum' }], translations);
-    expect(info.titleKo).toBe('Roses');
-    expect(info.holderKo).toBe('Unknown Museum');
+    expect(info.titleLocal).toBe('Roses');
+    expect(info.holderLocal).toBe('Unknown Museum');
   });
 });
 

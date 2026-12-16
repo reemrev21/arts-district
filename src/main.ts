@@ -7,9 +7,12 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import script from '../data/docent.ko.json';
+import scriptEn from '../data/docent.en.json';
+import scriptKo from '../data/docent.ko.json';
 import paintingRooms from '../data/painting-rooms.json';
 import { createAudio } from './audio/audio';
+import { applyDocumentLang, lang, t } from './i18n/lang';
+import { inspectLabel, streetText } from './i18n/words';
 import { catalog } from './data/catalog';
 import { MUSEUMS, assignArtifacts, assignPaintings, museumById, museumOf, salonCount, type DistrictId, type MuseumDef, type MuseumId } from './data/museums';
 import { createDocent } from './docent/controller';
@@ -57,7 +60,17 @@ const NEAR_EXHIBIT = 3.2;
 const STRIDE = 1.5;
 
 applyPageTheme(loadTheme());
+applyDocumentLang(
+  lang === 'en'
+    ? {
+        description:
+          'An unofficial virtual museum you can walk through, built from public 3D artifacts from Smithsonian Open Access (CC0) and Korea Heritage Service public data (KOGL Type 1). It is not an official service of either institution.',
+      }
+    : undefined,
+);
+const script = lang === 'en' ? scriptEn : scriptKo;
 const canvas = document.getElementById('view') as HTMLCanvasElement;
+canvas.setAttribute('aria-label', t('3D 박물관 화면', '3D museum view'));
 const params = new URLSearchParams(location.search);
 const counts = { ...Object.fromEntries(MUSEUMS.map((museum) => [museum.id, 0])), salon: salonCount(paintingRooms) } as Record<MuseumId, number>;
 for (const info of catalog) counts[museumOf(info.floor).id]++;
@@ -634,7 +647,7 @@ function run(renderer: THREE.WebGLRenderer) {
       const infoOf = new Map(paintings.infos.map((one) => [one.id, one]));
       for (const slot of hungSlots(plan)) {
         const info = infoOf.get(slot.id);
-        if (info) plan.interactables.push({ id: `salon-picture-${slot.id}`, kind: 'picture', position: slot.reach, radius: slot.radius, label: `${info.titleKo} 살펴보기`, picture: info.id });
+        if (info) plan.interactables.push({ id: `salon-picture-${slot.id}`, kind: 'picture', position: slot.reach, radius: slot.radius, label: inspectLabel(info.titleLocal), picture: info.id });
       }
     }
     const view = buildInterior(plan, loadInteriorKit(), loadStreetKit);
@@ -690,7 +703,7 @@ function run(renderer: THREE.WebGLRenderer) {
 
   // ── 예술의 거리: 받기, 통로로 걸어 드나들기, 안내 바로 가기 ─────────────────
   const PASSAGE_MID = (PASSAGE.z0 + PASSAGE.z1) / 2;
-  const FAILED_TEXT = '지금은 예술의 거리에 들어갈 수 없습니다';
+  const FAILED_TEXT = t('지금은 예술의 거리에 들어갈 수 없습니다', 'Art Street cannot be entered right now');
   /** 안내 바에서 눌러 받기를 기다리는 중 */
   let jumpWanted = false;
   let bandText = '';
@@ -698,7 +711,7 @@ function run(renderer: THREE.WebGLRenderer) {
   const showBand = () => {
     const at = controls.position;
     const inPassage = !inside && !street && at.x >= PASSAGE.x0 && at.z > PASSAGE.z0 && at.z < PASSAGE.z1;
-    const text = gate.state === 'loading' && (jumpWanted || inPassage) ? `예술의 거리를 준비하는 중 · ${Math.round(gate.progress * 100)}%` : '';
+    const text = gate.state === 'loading' && (jumpWanted || inPassage) ? t(`예술의 거리를 준비하는 중 · ${Math.round(gate.progress * 100)}%`, `Preparing Art Street · ${Math.round(gate.progress * 100)}%`) : '';
     if (text === bandText) return;
     bandText = text;
     hud.setLoading(text || null, gate.progress);
@@ -740,7 +753,7 @@ function run(renderer: THREE.WebGLRenderer) {
           );
           view.group.add(hung.group);
           for (const { slot, picture } of pairs)
-            plan.interactables.push({ id: `artstreet-picture-${slot.id}`, kind: 'picture', position: slot.reach, radius: slot.radius, label: `${picture.titleKo} 살펴보기`, picture: picture.id });
+            plan.interactables.push({ id: `artstreet-picture-${slot.id}`, kind: 'picture', position: slot.reach, radius: slot.radius, label: inspectLabel(picture.titleLocal), picture: picture.id });
           // 갤러리의 그림: 그림 목록의 차례대로 벽 자리에 건다. 파일은 그 방에 들어갈 때 받는다.
           const onWalls = new Map(
             plan.galleries.map((room) => {
@@ -750,7 +763,7 @@ function run(renderer: THREE.WebGLRenderer) {
           );
           for (const pairs of onWalls.values())
             for (const { slot, picture } of pairs)
-              plan.interactables.push({ id: `artstreet-picture-${slot.id}`, kind: 'picture', position: slot.reach, radius: slot.radius, label: `${picture.titleKo} 살펴보기`, picture: picture.id });
+              plan.interactables.push({ id: `artstreet-picture-${slot.id}`, kind: 'picture', position: slot.reach, radius: slot.radius, label: inspectLabel(picture.titleLocal), picture: picture.id });
           const hangRoom = (room: GalleryRoom) =>
             kit.hang(
               // 벽의 그림은 폭이 1.5m 까지라 2048px 파일로 건다. 낮음 품질에서는 1024px.
@@ -851,7 +864,7 @@ function run(renderer: THREE.WebGLRenderer) {
       controls.place(...room.entry.position, room.entry.yaw);
       syncGallery();
     });
-    hud.showRoom(room.name, room.about);
+    hud.showRoom(streetText(room.name), streetText(room.about));
   };
   /** 방의 문에서 거리의 그 갤러리 앞으로 */
   const leaveGallery = async () => {
@@ -1453,7 +1466,7 @@ function run(renderer: THREE.WebGLRenderer) {
     if (exhibitId && (pointed || !thing || exhibitDistance < thing.distance)) {
       const info = catalog.find((one) => one.id === exhibitId);
       action = { kind: 'exhibit', id: exhibitId };
-      hud.setPrompt(info ? `${info.titleKo} 살펴보기` : '살펴보기');
+      hud.setPrompt(inspectLabel(info?.titleLocal));
     } else if (thing) {
       action = { kind: 'thing', thing: thing.thing };
       hud.setPrompt(thing.thing.label);
@@ -1719,7 +1732,10 @@ function run(renderer: THREE.WebGLRenderer) {
       frames++;
       fpsTime += dt;
       if (fpsTime >= 0.5) {
-        hud.setFps(`${Math.round(frames / fpsTime)} fps · 그리기 ${renderer.info.render.calls}회 · 모델 ${exhibits.loadedCount}개`);
+        hud.setFps(t(
+          `${Math.round(frames / fpsTime)} fps · 그리기 ${renderer.info.render.calls}회 · 모델 ${exhibits.loadedCount}개`,
+          `${Math.round(frames / fpsTime)} fps · ${renderer.info.render.calls} draw calls · ${exhibits.loadedCount} models`,
+        ));
         frames = fpsTime = 0;
       }
     }
@@ -1789,7 +1805,7 @@ function run(renderer: THREE.WebGLRenderer) {
       const info = hover && inside ? lookAt(hover).info : null;
       if ((info?.id ?? null) !== targetId) {
         targetId = info?.id ?? null;
-        hud.setTarget(info ? info.titleKo : null);
+        hud.setTarget(info ? info.titleLocal : null);
         canvas.classList.toggle('is-pointing', Boolean(info));
       }
       updateAction(targetId);
@@ -1837,7 +1853,10 @@ function run(renderer: THREE.WebGLRenderer) {
         } else if (!warned) {
           warned = true;
           console.warn('화면에 아무것도 그려지지 않습니다.');
-          hud.showRoom('3D 화면을 그리지 못하고 있습니다', '브라우저를 다시 시작하거나 다른 브라우저에서 열어 주세요');
+          hud.showRoom(
+            t('3D 화면을 그리지 못하고 있습니다', 'The 3D view is not drawing'),
+            t('브라우저를 다시 시작하거나 다른 브라우저에서 열어 주세요', 'Please restart your browser or open the site in another browser'),
+          );
         }
       }
     }

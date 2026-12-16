@@ -249,9 +249,9 @@ const fact = (info: ExhibitInfo, names: string[]): string => {
 /** 명판에 적는 줄: 유물명, 시대, 재질, 출처 (자료에 있는 것만) */
 export function labelLines(info: ExhibitInfo): { title: string; details: string[]; source: string } {
   return {
-    title: info.titleKo,
+    title: info.titleLocal,
     details: [fact(info, PERIOD_FACTS), fact(info, MATERIAL_FACTS)].filter(Boolean),
-    source: `${info.holderKo} · ${info.licenseLabel}`,
+    source: `${info.holderLocal} · ${info.licenseLabel}`,
   };
 }
 

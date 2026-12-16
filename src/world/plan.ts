@@ -1,6 +1,8 @@
 // 박물관 내부의 평면: 방, 벽, 문, 계단, 전시 자리, 가구를 순수 계산으로 정한다 (three.js 없음).
 // 좌표는 건물마다 따로 쓴다: 정문이 원점, 안쪽이 -z, 층 바닥 높이는 층 번호 × FLOOR_H.
-import { roomKey, type DisplayMode, type MuseumDef, type MuseumId } from '../data/museums';
+import { itemCount, roomKey, type DisplayMode, type MuseumDef, type MuseumId } from '../data/museums';
+import { t } from '../i18n/lang';
+import { EXIT_TO_STREET, GUIDE_LABEL, SIT_LABEL } from '../i18n/words';
 import type { PictureSlot } from './artStreetPlan';
 import { box, groundHeight, inRect, yawToward, type Box, type Flat, type Interactable, type Ramp, type Rect, type Terrain, type Walkable } from './types';
 
@@ -346,8 +348,8 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
     const y = floor * FLOOR_H;
     const base = { floor, y, display: 'mixed' as DisplayMode, note: '', artifactIds: [] as string[], open: false };
     const present: PlanRoom[] = [
-      { ...base, id: roomKey(floor, 'lobby'), slot: 'lobby', kind: 'lobby', rect: LOBBY, title: floor === 0 ? '로비' : '라운지', subtitle: def.title },
-      { ...base, id: roomKey(floor, 'core'), slot: 'core', kind: 'core', rect: CORE, title: '계단', subtitle: '' },
+      { ...base, id: roomKey(floor, 'lobby'), slot: 'lobby', kind: 'lobby', rect: LOBBY, title: floor === 0 ? t('로비', 'Lobby') : t('라운지', 'Lounge'), subtitle: def.title },
+      { ...base, id: roomKey(floor, 'core'), slot: 'core', kind: 'core', rect: CORE, title: t('계단', 'Stairs'), subtitle: '' },
     ];
     for (const room of def.rooms) {
       const slot = template.rooms[room.slot];
@@ -429,7 +431,7 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
         const outside = low.kind === 'core' ? high : low;
         const normal: [number, number] = one.line === 'z' ? [0, low.kind === 'core' ? 1 : -1] : [low.kind === 'core' ? 1 : -1, 0];
         const [x, z] = onLine(one.line, one.at, one.center, WALL_T / 2 + 0.02, normal);
-        furniture.push({ kind: 'lintel', floor, roomId: outside.id, position: [x, y + one.height + 0.45, z], normal, size: [one.width + 1.2, 0, 0.5], text: ['계단', floor < floors - 1 ? (floor > 0 ? '위층 · 아래층' : '위층') : '아래층'] });
+        furniture.push({ kind: 'lintel', floor, roomId: outside.id, position: [x, y + one.height + 0.45, z], normal, size: [one.width + 1.2, 0, 0.5], text: [t('계단', 'Stairs'), floor < floors - 1 ? (floor > 0 ? t('위층 · 아래층', 'Up · Down') : t('위층', 'Up')) : t('아래층', 'Down')] });
         continue;
       }
       for (const [seenFrom, target, sign] of [
@@ -450,10 +452,10 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
     const lobby = present[0];
     const lift: [number, number, number] = [LOBBY[0] + WALL_T / 2, y, -6];
     furniture.push({ kind: 'elevator', floor, roomId: lobby.id, position: lift, normal: [1, 0], size: [2.2, 0.2, 2.9] });
-    interactables.push({ id: `elevator-${floor}`, kind: 'elevator', position: [lift[0] + 0.3, y + 1.4, lift[2]], radius: 2.8, label: '엘리베이터 · 층 선택' });
+    interactables.push({ id: `elevator-${floor}`, kind: 'elevator', position: [lift[0] + 0.3, y + 1.4, lift[2]], radius: 2.8, label: t('엘리베이터 · 층 선택', 'Elevator · Choose a floor') });
     stops.push({ floor, position: [lift[0] + 1.9, y, lift[2]], yaw: yawToward(1, 0) });
     furniture.push({ kind: 'directory', floor, roomId: lobby.id, position: [LOBBY[2] - WALL_T / 2, y + 1.9, -8], normal: [-1, 0], size: [3.2, 0.08, 2.3] });
-    interactables.push({ id: `directory-${floor}`, kind: 'sign', position: [LOBBY[2] - 0.4, y + 1.6, -8], radius: 3, label: '층별 안내 보기' });
+    interactables.push({ id: `directory-${floor}`, kind: 'sign', position: [LOBBY[2] - 0.4, y + 1.6, -8], radius: 3, label: t('층별 안내 보기', 'View the floor guide') });
     const benches: { x: number; z: number; along: Line; face: [number, number] }[] = [
       { x: LOBBY[0] + 0.75, z: -12.4, along: 'x', face: [1, 0] },
       { x: -6.5, z: -0.75, along: 'z', face: [0, -1] },
@@ -461,8 +463,8 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
     ];
     if (floor === 0) {
       furniture.push({ kind: 'exit', floor, roomId: lobby.id, position: [0, y, -WALL_T / 2], normal: [0, -1], size: [3.4, 0.2, 3.3] });
-      interactables.push({ id: 'exit', kind: 'exit', position: [0, 1.4, -0.5], radius: 3, label: '거리로 나가기' });
-      furniture.push({ kind: 'desk', floor, roomId: lobby.id, position: [6.4, y, -12.2], normal: [0, 1], size: [4, 0.9, 1.05], text: ['안내'] });
+      interactables.push({ id: 'exit', kind: 'exit', position: [0, 1.4, -0.5], radius: 3, label: EXIT_TO_STREET });
+      furniture.push({ kind: 'desk', floor, roomId: lobby.id, position: [6.4, y, -12.2], normal: [0, 1], size: [4, 0.9, 1.05], text: [GUIDE_LABEL] });
       colliders.push(box(4.4, y, -12.65, 8.4, y + 1.05, -11.75));
     } else {
       benches.push({ x: 0, z: -9, along: 'z', face: [0, -1] });
@@ -532,7 +534,7 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
           position: [x, y + 2.5, z],
           normal: longest.edge.normal,
           size: [4.6, 0, 3],
-          text: [`${floor + 1}F`, room.title, room.subtitle, count ? `${hung ? '그림' : '유물'} ${count}점` : room.note],
+          text: [`${floor + 1}F`, room.title, room.subtitle, count ? itemCount(count, hung) : room.note],
         });
         const depth = spec.wallOffset + (large ? 2.6 : 1.2);
         const [px, pz] = onLine(longest.edge.line, longest.edge.at, along, depth / 2, longest.edge.normal);
@@ -617,7 +619,7 @@ export function buildInteriorPlan(museum: MuseumDef, assignment: Map<string, str
       kind: 'bench',
       position: [x, y + 0.6, z],
       radius: 2.4,
-      label: '앉기',
+      label: SIT_LABEL,
       seat: { position: [x + face[0] * 0.05, y, z + face[1] * 0.05], yaw: yawToward(face[0], face[1]) },
     });
   }

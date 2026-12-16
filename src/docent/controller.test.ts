@@ -39,7 +39,7 @@ const info = (id: string) =>
   ({
     id,
     title: `Title ${id}`,
-    titleKo: `유물 ${id}`,
+    titleLocal: `유물 ${id}`,
     attribution: `출처 ${id}, CC0`,
     sourceUrl: `https://example.org/${id}`,
   }) as ExhibitInfo;

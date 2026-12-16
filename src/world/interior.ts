@@ -13,6 +13,13 @@ import { CEILING, FLOOR_H, RAIL_H, STAIR_Z, WALL_T, type Furniture, type Interio
 import { BOARDS, SIGN_KITS, nearestBay, postCentres, fitSize, spreadTracking, type BoardKind, type DoorSize, type SignKit, type SignKitId, type Span } from './signs';
 import type { StreetKit } from './streetKit';
 import { seeded, type Environment, type Rect } from './types';
+import { t } from '../i18n/lang';
+import { EXIT_TO_STREET, GUIDE_LABEL } from '../i18n/words';
+
+/** 층별 안내에서 지금 층을 적는 글씨 색의 영어 이름 */
+const SEAL_EN: Record<string, string> = { 푸른: 'blue', 노란: 'yellow', 붉은: 'red' };
+const FLOOR_GUIDE = t('층별 안내', 'Floor guide');
+const OPEN_MAP = t('가까이에서 누르면 지도가 열립니다', 'Press up close to open the map');
 
 interface Surface {
   tex: TexName | null;
@@ -861,7 +868,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
             { text: subtitle, size: 0.12, weight: 500, color: boardSoft, gap: 0.07 },
             { text: note, size: 0.1, weight: 400, color: boardSoft },
           ],
-          { padding: 0.26, after: seal(`${item.floor + 1}층`) },
+          { padding: 0.26, after: seal(t(`${item.floor + 1}층`, `${item.floor + 1}F`)) },
         );
         continue;
       }
@@ -882,32 +889,32 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
       if (signs) {
         // 세 층이 넘으면 글을 줄여 판 안에 다 넣는다.
         const k = plan.floors > 2 ? 0.76 : 1;
-        const lines: TextLine[] = [{ text: '층별 안내', size: 0.19 * k, weight: 700, font: style.font, gap: 0.1 * k }];
+        const lines: TextLine[] = [{ text: FLOOR_GUIDE, size: 0.19 * k, weight: 700, font: style.font, gap: 0.1 * k }];
         for (let floor = plan.floors - 1; floor >= 0; floor--) {
           const here = floor === item.floor;
           const def = museum.floors[floor];
-          const head = `${floor + 1}층  ${def.title}`;
+          const head = t(`${floor + 1}층  ${def.title}`, `${floor + 1}F  ${def.title}`);
           const rooms = def.rooms.map((room) => room.title).join(' · ');
           lines.push({ text: head, size: fitSize(head, 0.14 * k, BOARDS.directory.w - 0.44), weight: here ? 700 : 500, font: style.font, color: here ? signs.seal : boardInk, gap: 0.03 * k });
           lines.push({ text: rooms, size: fitSize(rooms, 0.08 * k, BOARDS.directory.w - 0.44), weight: 400, color: boardSoft, gap: 0.08 * k });
         }
-        lines.push({ text: `${signs.sealName} 글씨가 지금 계신 층입니다`, size: 0.07 * k, weight: 400, color: boardSoft });
-        lines.push({ text: '가까이에서 누르면 지도가 열립니다', size: 0.07 * k, weight: 400, color: boardSoft });
+        lines.push({ text: t(`${signs.sealName} 글씨가 지금 계신 층입니다`, `The floor in ${SEAL_EN[signs.sealName] ?? signs.sealName} is where you are`), size: 0.07 * k, weight: 400, color: boardSoft });
+        lines.push({ text: OPEN_MAP, size: 0.07 * k, weight: 400, color: boardSoft });
         hangBoard('directory', item, y - 0.1, lines, { padding: 0.2 });
         continue;
       }
       solid.box(trim, x - (nx ? 0.05 : w / 2 + 0.06), y - h / 2 - 0.06, z - (nz ? 0.05 : w / 2 + 0.06), x + (nx ? 0.05 : w / 2 + 0.06), y + h / 2 + 0.06, z + (nz ? 0.05 : w / 2 + 0.06));
       const lines: TextLine[] = [
         { text: `${museum.no} ${museum.name}`, size: 0.1, weight: 600, tracking: 0.2, color: '#9aa3ad', gap: 0.03 },
-        { text: '층별 안내', size: 0.2, weight: 700, gap: 0.14 },
+        { text: FLOOR_GUIDE, size: 0.2, weight: 700, gap: 0.14 },
       ];
       for (let floor = plan.floors - 1; floor >= 0; floor--) {
         const here = floor === item.floor;
         const def = museum.floors[floor];
-        lines.push({ text: `${floor + 1}F   ${def.title}${here ? '   ● 현재 층' : ''}`, size: 0.135, weight: here ? 700 : 500, color: here ? `#${style.accent.toString(16).padStart(6, '0')}` : '#f2f2f0', gap: 0.02 });
+        lines.push({ text: `${floor + 1}F   ${def.title}${here ? t('   ● 현재 층', '   ● You are here') : ''}`, size: 0.135, weight: here ? 700 : 500, color: here ? `#${style.accent.toString(16).padStart(6, '0')}` : '#f2f2f0', gap: 0.02 });
         lines.push({ text: def.rooms.map((room) => room.title).join(' · '), size: 0.082, weight: 400, color: '#aab0b7', gap: 0.1 });
       }
-      lines.push({ text: '가까이에서 누르면 지도가 열립니다', size: 0.07, weight: 400, color: '#7d848c' });
+      lines.push({ text: OPEN_MAP, size: 0.07, weight: 400, color: '#7d848c' });
       addLabel(lines, w, h, item, { background: '#14171b', align: 'left', padding: 0.2, color: '#f2f2f0', lift: 0.11 });
     } else if (item.kind === 'elevator') {
       const [w, , h] = item.size;
@@ -921,7 +928,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
       shell.box(glow(style.accent), x + 0.2, y + 1.15, z + w / 2 + 0.3, x + 0.215, y + 1.27, z + w / 2 + 0.38);
       addLabel(
         [
-          { text: `엘리베이터 ${item.floor + 1}층`, size: 0.17, weight: 600 },
+          { text: t(`엘리베이터 ${item.floor + 1}층`, `Elevator · ${item.floor + 1}F`), size: 0.17, weight: 600 },
         ],
         1.6,
         0.42,
@@ -963,11 +970,11 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
           for (const leaf of leaves) leaf.rotation.y = -leaf.userData.side * open * 1.45;
         },
       };
-      if (signs) hangDoorSign('거리로 나가기', 'm', x, y + h + 0.5, z - WALL_T / 2 + 0.02, item.normal);
+      if (signs) hangDoorSign(EXIT_TO_STREET, 'm', x, y + h + 0.5, z - WALL_T / 2 + 0.02, item.normal);
       else
         addLabel(
           [
-            { text: '거리로 나가기', size: 0.2, weight: 600, gap: 0.02 },
+            { text: EXIT_TO_STREET, size: 0.2, weight: 600, gap: 0.02 },
             { text: 'EXIT', size: 0.09, weight: 500, tracking: 0.4, opacity: 0.7 },
           ],
           3.2,
@@ -984,7 +991,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
       shell.box(glow(style.strip), x - w / 2 + 0.1, y + 0.02, z + d / 2, x + w / 2 - 0.1, y + 0.05, z + d / 2 + 0.012);
       const face = -16 + WALL_T / 2;
       if (signs) {
-        const front = textPlane([{ text: '안내', size: 0.24, weight: 700, font: style.font, tracking: 0.5 }], { width: 2.4, height: 0.5, color: signs.kit === 'pyeonaek' ? signs.letter : style.sign, engrave: signKit!.engrave, lit: !signKit!.lit });
+        const front = textPlane([{ text: GUIDE_LABEL, size: 0.24, weight: 700, font: style.font, tracking: 0.5 }], { width: 2.4, height: 0.5, color: signs.kit === 'pyeonaek' ? signs.letter : style.sign, engrave: signKit!.engrave, lit: !signKit!.lit });
         faceAlong(front, x, y + 0.56, z + d / 2 + 0.012, item.normal);
         labels.add(front);
         // 데스크 뒤 벽의 이름판: 기둥 사이 한 칸 안에 건다.
@@ -1006,7 +1013,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
       }
       addLabel(
         [
-          { text: '안내', size: 0.2, weight: 700, gap: 0.02 },
+          { text: GUIDE_LABEL, size: 0.2, weight: 700, gap: 0.02 },
           { text: 'INFORMATION', size: 0.07, weight: 500, tracking: 0.3, opacity: 0.7 },
         ],
         2.4,

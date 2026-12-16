@@ -1,5 +1,6 @@
 // 예술의 거리의 지도: 걷는 바닥과 건물 자리, 분수, 다섯 곳의 이름, 내 자리. 미니맵 자리와 메뉴의 지도에 같은 그림을 크기만 달리해 쓴다.
 import type { ArtStreetPlan } from '../world/artStreetPlan';
+import { t } from '../i18n/lang';
 import type { Rect } from '../world/types';
 import { pointOnMap, rectAttrs, round, svg } from './minimap';
 
@@ -26,11 +27,11 @@ export function streetMapData(plan: ArtStreetPlan): StreetMapData {
     fountain: { x: fountain.x, z: fountain.z, r: fountain.r },
     labels: [
       // 분수에 가리지 않게 광장의 북쪽 절반에 적는다.
-      { text: '광장', x: fountain.x, z: (square.rect[1] + fountain.z - fountain.r) / 2 },
-      { text: '카페', x: mid(tables.map((one) => one.x)), z: mid(tables.map((one) => one.z)) },
-      { text: '음악 골목', x: music.x, z: music.z },
-      { text: '회화관', x: (forecourt[0] + forecourt[2]) / 2, z: (forecourt[1] + forecourt[3]) / 2 },
-      { text: '박물관 지구 ←', x: (passage.x0 + passage.x1) / 2, z: 0 },
+      { text: t('광장', 'Square'), x: fountain.x, z: (square.rect[1] + fountain.z - fountain.r) / 2 },
+      { text: t('카페', 'Café'), x: mid(tables.map((one) => one.x)), z: mid(tables.map((one) => one.z)) },
+      { text: t('음악 골목', 'Music Lane'), x: music.x, z: music.z },
+      { text: t('회화관', 'Paintings'), x: (forecourt[0] + forecourt[2]) / 2, z: (forecourt[1] + forecourt[3]) / 2 },
+      { text: t('박물관 지구 ←', 'Museum District ←'), x: (passage.x0 + passage.x1) / 2, z: 0 },
     ],
     galleries: plan.galleries.map((one) => ({ name: one.name, x: one.door.stand.position[0], z: one.door.stand.position[2] })),
   };
@@ -46,7 +47,7 @@ export function createStreetMap(data: StreetMapData, options: { size: number; on
     Math.max(...all.map((one) => one[3])) + STREET_MAP_PAD,
   ];
   const width = view[2] - view[0];
-  const element = svg('svg', { viewBox: `${view[0]} ${view[1]} ${width} ${view[3] - view[1]}`, class: 'streetmap', role: 'img', 'aria-label': '예술의 거리 지도' }) as SVGSVGElement;
+  const element = svg('svg', { viewBox: `${view[0]} ${view[1]} ${width} ${view[3] - view[1]}`, class: 'streetmap', role: 'img', 'aria-label': t('예술의 거리 지도', 'Map of Art Street') }) as SVGSVGElement;
   // 화면에서 11~13px 쯤으로 읽히는 글자 크기 (지도 좌표). 미니맵 자리는 size 보다 좁게 놓여서 넉넉히 잡는다.
   const font = round((13 * width) / options.size);
   const me = svg('g', { class: 'streetmap-me' });

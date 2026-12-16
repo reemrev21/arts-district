@@ -1,5 +1,7 @@
 // 박물관 거리의 배치: 건물 자리, 길, 광장, 나무·가로등·의자, 충돌과 높낮이를 순수 계산으로 정한다.
 import { MUSEUMS, type DistrictId } from '../data/museums';
+import { t } from '../i18n/lang';
+import { enterLabel, SIT_LABEL } from '../i18n/words';
 import { PASSAGE } from './passagePlan';
 import {
   box,
@@ -251,7 +253,7 @@ export function buildDistrictPlan(): DistrictPlan {
     ramps.push(placeRamp(placement, { rect: [-podium.stairHalf, podium.depth, podium.stairHalf, podium.depth + podium.stairDepth], axis: 'z', dir: -1, y0: PAVE, y1: top }));
     for (const rect of parapets(podium)) colliders.push(placeBox(placement, box(rect[0], 0, rect[1], rect[2], top + 0.5, rect[3])));
     const [dx, dz] = placePoint(placement, 0, 0.8);
-    interactables.push({ id: `enter-${site.id}`, kind: 'enter', position: [dx, top + 1.4, dz], radius: 5.2, label: `${museum.no} ${museum.name} · ${museum.title} 들어가기`, museum: site.id });
+    interactables.push({ id: `enter-${site.id}`, kind: 'enter', position: [dx, top + 1.4, dz], radius: 5.2, label: enterLabel(`${museum.no} ${museum.name} · ${museum.title}`), museum: site.id });
     const [tx, tz] = placePoint(placement, podium.stairHalf + 3, podium.depth + podium.stairDepth + 1.6);
     totems.push({ id: site.id, x: tx, z: tz, face: [0, placement.flip ? -1 : 1] });
     colliders.push(box(tx - 0.6, 0, tz - 0.25, tx + 0.6, 4, tz + 0.25));
@@ -323,7 +325,7 @@ export function buildDistrictPlan(): DistrictPlan {
       kind: 'bench',
       position: [bench.x, PAVE + 0.6, bench.z],
       radius: 2.6,
-      label: '앉기',
+      label: SIT_LABEL,
       seat: { position: [bench.x + bench.face[0] * 0.1, PAVE, bench.z + bench.face[1] * 0.1], yaw: yawToward(bench.face[0], bench.face[1]) },
     });
   });
@@ -337,7 +339,7 @@ export function buildDistrictPlan(): DistrictPlan {
   ];
   signs.forEach((sign, index) => {
     colliders.push(box(sign.x - 0.9, 0, sign.z - 0.2, sign.x + 0.9, 2.4, sign.z + 0.2));
-    interactables.push({ id: `map-${index}`, kind: 'sign', position: [sign.x, PAVE + 1.5, sign.z + sign.face[1] * 0.4], radius: 3.4, label: '지구 지도 보기' });
+    interactables.push({ id: `map-${index}`, kind: 'sign', position: [sign.x, PAVE + 1.5, sign.z + sign.face[1] * 0.4], radius: 3.4, label: t('지구 지도 보기', 'View the district map') });
   });
 
   // 둘레를 막는 주변 건물

@@ -5,6 +5,17 @@ import { paintingCatalog } from './data/paintingCatalog';
 import './style.css';
 import { renderCreditsPage } from './ui/credits';
 import { applyPageTheme, loadTheme } from './ui/theme';
+import { applyDocumentLang, lang } from './i18n/lang';
+import { CREDITS_TITLE } from './ui/credits';
 
 applyPageTheme(loadTheme());
+applyDocumentLang(
+  lang === 'en'
+    ? {
+        title: `${CREDITS_TITLE} · Museum District`,
+        description:
+          'Sources and licenses of the 3D artifacts shown in Museum District. This site is an unofficial virtual museum and is not an official service of the Smithsonian Institution or the Korea Heritage Service.',
+      }
+    : undefined,
+);
 document.body.append(renderCreditsPage(catalog, street.sources, paintingCatalog));

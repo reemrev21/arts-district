@@ -8,15 +8,15 @@ const info: ExhibitInfo = {
   id: 'si-a',
   source: 'smithsonian',
   title: 'Apollo 11 Command Module',
-  titleKo: '아폴로 11호 사령선',
+  titleLocal: '아폴로 11호 사령선',
   holder: 'National Air and Space Museum',
-  holderKo: '국립항공우주박물관',
+  holderLocal: '국립항공우주박물관',
   description: 'Carried three astronauts.',
-  descriptionKo: '우주비행사 세 명을 태웠다.',
+  descriptionLocal: '우주비행사 세 명을 태웠다.',
   facts: [['제작 시기', '1969']],
   floor: 5,
   room: 'National Air and Space Museum',
-  roomKo: '국립항공우주박물관',
+  roomLocal: '국립항공우주박물관',
   model: '/models/si/a.glb',
   license: 'CC0',
   licenseLabel: 'CC0 (퍼블릭 도메인)',
@@ -30,7 +30,7 @@ describe('renderInfoPanel', () => {
   it('제목·원제·소장처·라이선스·출처표시·원본 링크를 모두 보여 준다', () => {
     const panel = renderInfoPanel(info);
     const text = panel.textContent ?? '';
-    for (const expected of [info.titleKo, info.title, info.holderKo, info.holder, info.licenseLabel, info.attribution, info.verifiedAt, '1969']) {
+    for (const expected of [info.titleLocal, info.title, info.holderLocal, info.holder, info.licenseLabel, info.attribution, info.verifiedAt, '1969']) {
       expect(text).toContain(expected);
     }
     const link = panel.querySelector<HTMLAnchorElement>(`a[href="${info.sourceUrl}"]`)!;
@@ -43,7 +43,7 @@ describe('renderInfoPanel', () => {
 
   it('한국어 설명을 보여 주고 원문은 접어 둔다', () => {
     const panel = renderInfoPanel(info);
-    expect(panel.textContent).toContain(info.descriptionKo);
+    expect(panel.textContent).toContain(info.descriptionLocal);
     const details = panel.querySelector('details')!;
     expect(details.open).toBe(false);
     expect(details.textContent).toContain(info.description);
@@ -62,20 +62,20 @@ describe('renderInfoPanel', () => {
   });
 
   it('제목에 HTML 이 들어 있어도 요소로 만들지 않는다', () => {
-    const panel = renderInfoPanel({ ...info, titleKo: '<img src=x onerror=alert(1)>', description: '<script>alert(1)</script>' });
+    const panel = renderInfoPanel({ ...info, titleLocal: '<img src=x onerror=alert(1)>', description: '<script>alert(1)</script>' });
     expect(panel.querySelector('img')).toBeNull();
     expect(panel.querySelector('script')).toBeNull();
     expect(panel.textContent).toContain('<img src=x onerror=alert(1)>');
   });
 
   it('설명이 없으면 설명 영역을 만들지 않는다', () => {
-    const panel = renderInfoPanel({ ...info, description: '', descriptionKo: '' });
+    const panel = renderInfoPanel({ ...info, description: '', descriptionLocal: '' });
     expect(panel.querySelector('.info-description')).toBeNull();
     expect(panel.querySelector('details')).toBeNull();
   });
 
   it('번역이 없으면 원문 설명을 바로 보여 준다', () => {
-    const panel = renderInfoPanel({ ...info, descriptionKo: '' });
+    const panel = renderInfoPanel({ ...info, descriptionLocal: '' });
     expect(panel.querySelector('.info-description')!.textContent).toContain(info.description);
     expect(panel.querySelector('details')).toBeNull();
   });
@@ -101,14 +101,14 @@ describe('renderInfoPanel', () => {
   });
 
   it('번역 제목이 원제와 같으면 원제를 되풀이하지 않는다', () => {
-    const panel = renderInfoPanel({ ...info, titleKo: info.title });
+    const panel = renderInfoPanel({ ...info, titleLocal: info.title });
     expect(panel.querySelector('.info-original')).toBeNull();
   });
 
   it('<br> 태그와 줄바꿈 표시는 실제 줄바꿈으로 보여 준다', () => {
     const panel = renderInfoPanel({
       ...info,
-      descriptionKo: '첫 줄<br>둘째 줄<BR />셋째 줄&lt;br&gt;넷째 줄\r\n다섯째 줄<br><br>새 문단',
+      descriptionLocal: '첫 줄<br>둘째 줄<BR />셋째 줄&lt;br&gt;넷째 줄\r\n다섯째 줄<br><br>새 문단',
       description: 'Line one<br/>line two',
     });
     const description = panel.querySelector('.info-description')!;
@@ -124,7 +124,7 @@ describe('renderInfoPanel', () => {
   it('설명 중간의 이모지 앞에서 줄을 바꾼다', () => {
     const panel = renderInfoPanel({
       ...info,
-      descriptionKo: '📌 개요입니다. 🏛️ 역사 이야기 ✨🌙 밤의 모습 👨‍👩‍👧 가족\n🎨 이미 새 줄',
+      descriptionLocal: '📌 개요입니다. 🏛️ 역사 이야기 ✨🌙 밤의 모습 👨‍👩‍👧 가족\n🎨 이미 새 줄',
     });
     const p = panel.querySelector('.info-description p')!;
     const lines = [...p.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent);
@@ -142,7 +142,7 @@ describe('renderInfoPanel', () => {
   });
 
   it('제목과 항목 값의 <br> 은 글자로 남기지 않는다', () => {
-    const panel = renderInfoPanel({ ...info, titleKo: '백자<br>달항아리', facts: [['크기', '높이 41cm<br>지름 40cm']] });
+    const panel = renderInfoPanel({ ...info, titleLocal: '백자<br>달항아리', facts: [['크기', '높이 41cm<br>지름 40cm']] });
     expect(panel.querySelector('.info-title')!.textContent).toBe('백자 달항아리');
     expect(panel.querySelector('.info-facts dd')!.textContent).toBe('높이 41cm · 지름 40cm');
   });
@@ -153,13 +153,13 @@ describe('renderPaintingPanel', () => {
     id: 'si-p-a',
     source: 'smithsonian',
     title: 'Roses',
-    titleKo: '장미',
+    titleLocal: '장미',
     artist: 'Walter Shirlaw, born Paisley, Scotland 1838-died Madrid, Spain 1909',
     date: 'before 1888',
     heightCm: 61.8,
     widthCm: 49.5,
     holder: 'Smithsonian American Art Museum',
-    holderKo: '스미스소니언 미국미술관',
+    holderLocal: '스미스소니언 미국미술관',
     description: '',
     facts: [['재료', 'oil on canvas']],
     topics: [],
@@ -200,7 +200,7 @@ describe('renderPaintingPanel', () => {
   });
 
   it('출처에 든 HTML 은 글자로만 보이고, http(s) 가 아닌 원본 주소에는 링크를 걸지 않는다', () => {
-    const panel = renderPaintingPanel({ ...painting, titleKo: '<img src=x onerror=1>', artist: '<b>x</b>', sourceUrl: 'javascript:alert(1)' });
+    const panel = renderPaintingPanel({ ...painting, titleLocal: '<img src=x onerror=1>', artist: '<b>x</b>', sourceUrl: 'javascript:alert(1)' });
     expect(panel.querySelector('img')).toBeNull();
     expect(panel.querySelector('b')).toBeNull();
     expect([...panel.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([painting.licenseEvidenceUrl]);

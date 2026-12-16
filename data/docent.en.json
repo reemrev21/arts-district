@@ -1,0 +1,508 @@
+{
+  "cosmos": {
+    "intro": [
+      "Welcome to the audio guide of the Space & Science museum.",
+      "Our theme is space exploration and the universe seen in X-rays.",
+      "We start in the Space Exploration gallery and then head upstairs."
+    ],
+    "stops": [
+      {
+        "id": "si-nasm_A19700102000",
+        "lines": [
+          "This is Columbia, the Apollo 11 Command Module.",
+          "It was the crew's living quarters for most of the first crewed lunar landing mission, in July 1969.",
+          "It carried Neil Armstrong, Buzz Aldrin and Michael Collins to the Moon and back.",
+          "Of the spacecraft's three parts, only the Command Module returned to Earth."
+        ]
+      },
+      {
+        "id": "si-nasm_A20120325000",
+        "lines": [
+          "This is Discovery, the third Space Shuttle orbiter to fly in space.",
+          "From 1984 it flew 39 Earth-orbital missions and spent a total of 365 days in space.",
+          "It traveled almost 240 million kilometers, more than the other orbiters.",
+          "It was named for renowned sailing ships of exploration.",
+          "It is preserved as intact as possible, as it last flew in 2011."
+        ]
+      },
+      {
+        "id": "si-dpo_3d_200012",
+        "lines": [
+          "This is the Cassiopeia A supernova remnant.",
+          "Using a technique borrowed from medical imaging, astronomers can now travel through its heart.",
+          "The data come from two telescopes, Chandra and Spitzer.",
+          "The colors show different chemical elements in the debris from the explosion."
+        ]
+      },
+      {
+        "id": "si-dpo_3d_200117",
+        "lines": [
+          "The Crab Nebula is the remains of an exploded star, about 6,500 light years from Earth.",
+          "The engine powering it is a pulsar, a rapidly spinning neutron star.",
+          "The pulsar shoots out pulses of radiation 30 times a second.",
+          "Built from Chandra X-ray Observatory data, this model shows a ringed disk and jets of particles firing from opposite ends."
+        ]
+      },
+      {
+        "id": "si-dpo_3d_200122",
+        "lines": [
+          "Tycho's Supernova Remnant comes from a stellar explosion recorded in 1572.",
+          "It is named for Tycho Brahe, the 16th-century astronomer who described the supernova.",
+          "It came from an exploding white dwarf, and left only an empty shell of material.",
+          "This model imagines how the remnant might look at an age of 1,000 years."
+        ]
+      },
+      {
+        "id": "si-dpo_3d_200120",
+        "lines": [
+          "The Chandra X-ray Observatory is a telescope designed to detect X-rays from very hot regions of the Universe.",
+          "These include exploded stars, clusters of galaxies, and matter around black holes.",
+          "Earth's atmosphere absorbs X-rays, so Chandra must orbit high above it.",
+          "At its highest, it reaches an altitude of 139,000 kilometers."
+        ]
+      },
+      {
+        "id": "si-dpo_3d_200118",
+        "lines": [
+          "This model, based on a scientific simulation, shows the first 18 hours after U Scorpii erupted on January 28, 2010.",
+          "A nova is a star that suddenly becomes tens to hundreds of times brighter, then fades back within a few months.",
+          "A white dwarf pulls material from a companion star until enough builds up to trigger a thermonuclear explosion on its surface.",
+          "About 40,000 light years away, U Scorpii has been seen to erupt about once every decade."
+        ]
+      }
+    ],
+    "outro": [
+      "This concludes the Space & Science museum audio guide.",
+      "Press Inspect in front of any object to turn it around yourself."
+    ]
+  },
+  "natura": {
+    "intro": [
+      "Welcome to the audio guide of the Natural History museum.",
+      "This tour visits the Paleobiology gallery downstairs and the Plants and Animals gallery on the top floor.",
+      "For each specimen, we briefly give its classification, geologic age and where it was collected."
+    ],
+    "stops": [
+      {
+        "id": "si-nmnhpaleobiology_3451287",
+        "lines": [
+          "This is a theropod dinosaur of the family Allosauridae.",
+          "It dates from the Late Jurassic and was collected in 1883 in Fremont County, Colorado, United States."
+        ]
+      },
+      {
+        "id": "si-nmnhpaleobiology_3421187",
+        "lines": [
+          "This is a shark of the order Lamniformes, family Otodontidae.",
+          "The fossil is from the Miocene and comes from Coffee County, Georgia, United States."
+        ]
+      },
+      {
+        "id": "si-nmnhpaleobiology_3448903",
+        "lines": [
+          "This is a hadrosaurid dinosaur, one of the ornithopods.",
+          "It dates from the Late Cretaceous and comes from Sampson County, North Carolina, United States."
+        ]
+      },
+      {
+        "id": "si-nmnhpaleobiology_3448760",
+        "lines": [
+          "This is a pterosaur of the family Pteranodontidae.",
+          "The Late Cretaceous fossil was found in 1927 in Wheeler County, Oregon, United States."
+        ]
+      },
+      {
+        "id": "si-nmnhpaleobiology_3450090",
+        "lines": [
+          "This animal is a cynodont, one of the synapsids.",
+          "The Early Triassic fossil was collected in 1961 in the Orange Free State, South Africa."
+        ]
+      },
+      {
+        "id": "si-nmnhpaleobiology_12576972",
+        "lines": [
+          "This is an amphibian fossil from the Early Permian.",
+          "It was collected in 1988 in Baylor County, Texas, United States."
+        ]
+      },
+      {
+        "id": "si-dpo_3d_200018",
+        "lines": [
+          "This is a fossil whale excavation site at Cerro Ballena, near the town of Caldera in the Atacama Region of northern Chile.",
+          "After the Pan-American Highway was expanded in 2010 and 2011, Chilean and US paleontologists studied the site.",
+          "They documented over 40 skeletons of fossil whales and other marine animals.",
+          "The fossils are 7 to 9 million years old, from the late Miocene.",
+          "Many skeletons were buried belly up, evidence the whales were long dead when they reached the tidal flat.",
+          "Taken together, the evidence points to ancient harmful algal blooms as the likeliest cause of death."
+        ]
+      },
+      {
+        "id": "si-nmnhbotany_2862975",
+        "lines": [
+          "This plant specimen is a monocot of the palm family, Arecaceae.",
+          "It was collected in 1972 in the Seychelles, Africa."
+        ]
+      },
+      {
+        "id": "si-nmnhvz_5036822",
+        "lines": [
+          "This is a shark of the order Carcharhiniformes, family Carcharhinidae.",
+          "It was collected in 1948 at Bimini, Bahamas, in the North Atlantic."
+        ]
+      },
+      {
+        "id": "si-nmnhvz_7289628",
+        "lines": [
+          "This mammal belongs to the order Proboscidea, family Elephantidae.",
+          "It was collected in 1933 in Shandong, China."
+        ]
+      },
+      {
+        "id": "si-nmnheducation_10815597",
+        "lines": [
+          "This is the shell of a gastropod mollusk of the family Muricidae.",
+          "Its English name is Venus Comb Murex, and it belongs to the Education and Outreach collection."
+        ]
+      },
+      {
+        "id": "si-nmnheducation_15006160",
+        "lines": [
+          "The White-tailed Deer is a mammal of the order Artiodactyla, family Cervidae.",
+          "This specimen also belongs to the Education and Outreach collection."
+        ]
+      }
+    ],
+    "outro": [
+      "This concludes the Natural History museum audio guide.",
+      "Press Inspect in front of any object to turn it around yourself."
+    ]
+  },
+  "atelier": {
+    "intro": [
+      "Welcome to the World Art museum audio guide.",
+      "Downstairs, we'll visit Asian Art, Design, and African Art in turn.",
+      "Then we'll go upstairs to Portraits and Sculpture."
+    ],
+    "stops": [
+      {
+        "id": "si-fsg_F1916.345",
+        "lines": [
+          "This limestone sculpture is a kneeling winged monster.",
+          "It's a guardian-demon whose repellent ugliness was believed to avert evil.",
+          "In Cave 7 at Xiangtangshan it served as a pillar base beneath a row of Buddha images, signaling its role as a protector of Buddhist Law.",
+          "Cave 7 originally held at least twenty-four similar sculptures.",
+          "They so appealed to Japanese and Western collectors that most were removed for sale in the early twentieth century.",
+          "Each sculpture is slightly different."
+        ]
+      },
+      {
+        "id": "si-fsg_F1921.2",
+        "lines": [
+          "This high relief carving shows the Western Paradise of the Buddha Amitabha.",
+          "Newborn souls emerge from lotus blossoms, and Amitabha, presiding over the pond, welcomes them.",
+          "It's among the earliest known depictions of the Western Paradise in Chinese art.",
+          "It comes from Cave 2 at the Southern Xiangtangshan cave-temple site.",
+          "The Xiangtangshan caves lay close to Ye, the capital of the Northern Qi dynasty."
+        ]
+      },
+      {
+        "id": "si-chndm_1959-144-1",
+        "lines": [
+          "This small embroidered panel for a cabinet door dates from the late 16th to early 17th century.",
+          "An oak tree in raised embroidery fills the oval; its trunk and branches are worked in silver metallic thread, now tarnished.",
+          "A salamander sits at the base of the tree, and crutches, a wax leg and a censer hang from its limbs.",
+          "Coiled serpents fill the two upper corners, and in the lower corners serpents emerge from cornucopias."
+        ]
+      },
+      {
+        "id": "si-nmafa_2005-6-9",
+        "lines": [
+          "This ivory hunting horn is carved in relief with scenes of a European hunt.",
+          "Its materials and superb artistry can be attributed to Sierra Leone.",
+          "But certain features suggest a Bullom or Temne artist made it for a European client.",
+          "Heraldic shields and inscriptions near the base narrow its date to between 1494 and 1500.",
+          "It was a royal gift from Crown Prince Manuel I of Portugal to King Ferdinand V of Castile and Aragon."
+        ]
+      },
+      {
+        "id": "si-npg_S_NPG.71.6",
+        "lines": [
+          "This plaster sculpture shows the hands of Abraham Lincoln.",
+          "Sculptor Leonard Wells Volk cast them soon after Lincoln won the Republican presidential nomination in May 1860.",
+          "This plaster was cast around 1917.",
+          "The right hand grasps a sawed-off broom handle, which Lincoln fetched from a shed when Volk suggested he hold on to something.",
+          "Lincoln smoothed the edges of the wood."
+        ]
+      },
+      {
+        "id": "si-saam_2011.29",
+        "lines": [
+          "This is Girl Skating, a bronze modeled in 1906 by Abastenia St. Léger Eberle.",
+          "Eberle worked at a community center for children on Manhattan's Lower East Side.",
+          "It was her first piece showing the children of Manhattan's streets, and it began her focus on urban poverty.",
+          "Its uneven surfaces accentuate the girl's tattered appearance, yet her outstretched arms and open mouth convey the joy of play."
+        ]
+      },
+      {
+        "id": "si-saam_1968.155.8",
+        "lines": [
+          "This is a plaster model of Hiram Powers' Greek Slave.",
+          "It was made in his studio directly from Powers' clay model, and records the date March 12, 1843.",
+          "Instead of modeling the chains, Powers attached real metal chains.",
+          "They scraped into the plaster figure's right thigh.",
+          "Between 1844 and 1869, several full-scale marble replicas used this plaster as their reference."
+        ]
+      }
+    ],
+    "outro": [
+      "This concludes the World Art museum audio guide.",
+      "Press Inspect in front of an object to turn it around yourself."
+    ]
+  },
+  "archive": {
+    "intro": [
+      "Welcome to the American History museum audio guide.",
+      "Its themes are invention and industry, everyday clothing, and sports and memory.",
+      "We'll start downstairs in Invention and Everyday Life, then go upstairs."
+    ],
+    "stops": [
+      {
+        "id": "si-nmah_703302",
+        "lines": [
+          "This model accompanied US patent number 132, for an electric motor, issued to Thomas Davenport.",
+          "Issued on February 25, 1837, it was the first US patent for an electric motor.",
+          "Four electromagnets, painted red, are made to revolve within a ring of steel magnets.",
+          "The original model was destroyed in the 1836 Patent Office fire, so Davenport, a Vermont blacksmith, made this replacement."
+        ]
+      },
+      {
+        "id": "si-nmah_1096762",
+        "lines": [
+          "Alfred Vail made this telegraph key as an improvement on Samuel Morse's original transmitter.",
+          "It's believed to be from the first Baltimore-Washington telegraph line.",
+          "Vail helped Morse develop a practical system for sending coded signals over a wire, successfully demonstrated in 1844.",
+          "Morse's telegraph marked the arrival of instant long-distance communication in America."
+        ]
+      },
+      {
+        "id": "si-nmah_1847611",
+        "lines": [
+          "This weaver's apron is made of blue and white striped cotton ticking.",
+          "Inside its large pocket is a sewn strip to hold reed hooks.",
+          "Young girls often worked as spinners, running machines that made yarn, or as bobbin girls, replacing full bobbins with empty ones.",
+          "Girls often wore aprons like this one to protect their clothes."
+        ]
+      },
+      {
+        "id": "si-nmah_513641",
+        "lines": [
+          "In 1776, Thomas Jefferson wrote the Declaration of Independence on this portable desk.",
+          "He designed it himself, with a hinged writing board and a locking drawer.",
+          "It remained his companion through his life as a revolutionary, diplomat and president.",
+          "In 1825, Jefferson sent it to his granddaughter Eleanora Randolph Coolidge as a wedding present.",
+          "The Coolidge family kept it until April 1880, when they donated it to the U.S. government."
+        ]
+      },
+      {
+        "id": "si-nmah_1181785",
+        "lines": [
+          "This jar was made in 1862 by David Drake, known as Dave.",
+          "Dave was an enslaved potter at a plantation pottery in the Edgefield District of South Carolina.",
+          "In a state that outlawed literacy among enslaved people, Dave defiantly proclaimed he could read and write by signing his name on his vessels.",
+          "He is the only enslaved potter known to have signed and dated his work.",
+          "This jar is the last known piece inscribed with one of his poems."
+        ]
+      },
+      {
+        "id": "si-npm_0.279483.3",
+        "lines": [
+          "Pilot Amelia Earhart owned and wore this leather flight suit, lined with wool.",
+          "Early airplanes offered scant protection from the icy cold at altitude, so suits like this were essential for long-distance flights.",
+          "In 1932, Earhart became the first woman to fly solo across the Atlantic.",
+          "She also earned revenue by carrying mail for stamp collectors on her flights."
+        ]
+      },
+      {
+        "id": "si-nmah_1105750",
+        "lines": [
+          "This dress is made from feed sack fabric.",
+          "In the 1920s and 1930s, American farmwomen turned feed sacks and flour bags into dresses and household necessities.",
+          "Dorothy Overall of Caldwell, Kansas, made this dress in 1959 for the Cotton Bag Sewing Contest.",
+          "She won second place in the contest's Mid-South section."
+        ]
+      }
+    ],
+    "outro": [
+      "This concludes the American History museum audio guide.",
+      "Press Inspect in front of an object to turn it around yourself."
+    ]
+  },
+  "heritage": {
+    "intro": [
+      "Welcome to the Korean Heritage museum audio guide.",
+      "It gathers measured models of palace and ritual architecture.",
+      "At each palace building you'll hear about that palace; then come spaces for rites and learning, a city gate and a stone pagoda.",
+      "We start with the palaces downstairs, then go up to Rites, Learning and the Capital."
+    ],
+    "stops": [
+      {
+        "id": "khs-15115269",
+        "lines": [
+          "This is Daejeon Naesojubang, the Inner Royal Kitchen of Gyeongbokgung Palace.",
+          "Gyeongbokgung was the main royal palace of Joseon, first built in 1395, the fourth year of King Taejo.",
+          "It is counted among Korea's most representative cultural heritage."
+        ]
+      },
+      {
+        "id": "khs-15114605",
+        "lines": [
+          "This is the Old Seonwonjeon Hall of Changdeokgung Palace.",
+          "Changdeokgung is a Joseon palace at the foot of Eungbong, the left peak of Bugaksan Mountain.",
+          "It was built in 1405, the fifth year of King Taejong, as a secondary palace east of Gyeongbokgung.",
+          "It and neighboring Changgyeonggung served different purposes, but formed one palace precinct.",
+          "So in Joseon times the two were called sibling palaces, or Donggwol, the Eastern Palaces."
+        ]
+      },
+      {
+        "id": "khs-15114524",
+        "lines": [
+          "This is the Namsipjagak Pavilion of Myeongjeongjeon Hall, Changgyeonggung Palace.",
+          "Changgyeonggung was built in 1483, under King Seongjong, on the old site of Suganggung, to house three queen dowagers.",
+          "They were the queens of Sejo, Yejong and Deokjong.",
+          "Suganggung had been prepared in 1418, when King Sejong took the throne, for Taejong, who had stepped down as retired king."
+        ]
+      },
+      {
+        "id": "khs-15114570",
+        "lines": [
+          "This is Gongsindang Hall at Jongmyo Shrine.",
+          "Jongmyo is the Joseon royal shrine for the spirit tablets of kings and queens, and of those honored as kings after death, with their queens.",
+          "Besides the main hall, Jeongjeon, and the separate shrine, Yeongnyeongjeon, it has several auxiliary buildings."
+        ]
+      },
+      {
+        "id": "khs-15115303",
+        "lines": [
+          "These are the Sadan and Jikdan Altars of Sajikdan Altar.",
+          "Sajikdan was where rites were held for the god of the land and the god of grain.",
+          "When King Taejo, founder of Joseon, made Hanyang his capital and built the palace and Jongmyo Shrine, Sajikdan was built too.",
+          "The god of the land was honored at the eastern Guksadan altar, the god of grain at the western Gukjikdan.",
+          "On each altar, the seat of the god was placed on the north side."
+        ]
+      },
+      {
+        "id": "khs-15114565",
+        "lines": [
+          "This is Myeongnyundang Hall of Seoul Munmyo and Seonggyungwan.",
+          "Munmyo is a shrine where rites are held for the spirit tablets of Confucius, who brought Confucianism together, and other sages.",
+          "It is divided into the Daeseongjeon area for rites and the Myeongnyundang area, with buildings for study.",
+          "Munmyo was a place of rites, and also the center of Confucianism where Joseon scholars studied."
+        ]
+      },
+      {
+        "id": "khs-15114594",
+        "lines": [
+          "The Seoul city wall was built to protect Hanseongbu, home to key state facilities.",
+          "Heunginjimun Gate is the east gate of its eight gates, often called Dongdaemun.",
+          "It was first built in 1396 under King Taejo, as the wall went up, and rebuilt in 1453 under King Danjong.",
+          "The present gate was newly built in 1869 under King Gojong.",
+          "Of the eight gates, only Heunginjimun has an ongseong, an enclosing outer wall."
+        ]
+      },
+      {
+        "id": "khs-15150537",
+        "lines": [
+          "This is Dabotap Pagoda at Bulguksa Temple in Gyeongju, a National Treasure.",
+          "It is regarded as a distinctive stone pagoda representing the Unified Silla period."
+        ]
+      }
+    ],
+    "outro": [
+      "This ends the Korean Heritage museum audio guide.",
+      "In front of an object, press Inspect to turn it around yourself."
+    ]
+  },
+  "salon": {
+    "intro": [
+      "Welcome to the Paintings museum audio guide.",
+      "Downstairs, we tour landscapes up to 1899 in the order they were painted.",
+      "Then, upstairs, we see landscapes from 1900 on and waterside scenes."
+    ],
+    "stops": [
+      {
+        "id": "si-p-saam_1965.12",
+        "lines": [
+          "Cotopaxi, the Ecuadorian volcano, painted by Frederic Edwin Church in 1855.",
+          "Church was an ambitious painter and an enthusiastic amateur scientist.",
+          "Geology was a new science then, and he believed volcanoes held clues to the earth's age and origins.",
+          "On his first visit to Ecuador, he waited a whole day near the hacienda shown here for the clouds to reveal the peak.",
+          "American critics complained it lacked the soft atmospheric haze they expected in landscapes.",
+          "But in the thin, clear air of the high Andes, the icy slopes gleamed just as he painted them."
+        ]
+      },
+      {
+        "id": "si-p-saam_1999.81",
+        "lines": [
+          "Mount Chocorua, in New Hampshire's White Mountains, by William James Stillman, 1856.",
+          "Stillman was a friend of the English critic John Ruskin, and an ardent follower of his belief",
+          "that all great art expresses man's delight in God's work, not his own.",
+          "So he painted everything in careful detail, from the mossy rocks in front to the snow on the peak."
+        ]
+      },
+      {
+        "id": "si-p-saam_1978.68",
+        "lines": [
+          "Autumn Sunshine, by George Cochran Lambdin, 1880.",
+          "He painted it while living in Philadelphia's Germantown, famed for its gardens.",
+          "Instead of the traditional vase on a tabletop, he painted potted plants on a greenhouse floor.",
+          "Showing the flowers still growing makes a more natural image.",
+          "Soft yellows and pinks bring out the delicate texture of the chrysanthemum petals."
+        ]
+      },
+      {
+        "id": "si-p-saam_1929.6.141",
+        "lines": [
+          "Misty May Morn, by John Henry Twachtman, 1899.",
+          "That year it was shown as Morning at an exhibition of the Ten, to considerable praise.",
+          "The Ten were artists who left the conservative Society of American Artists to pursue impressionism's loose brushstrokes and bright palette.",
+          "It captures the spring countryside of Greenwich, Connecticut, in delicate color.",
+          "He bought a farm there in 1889 and settled with his family.",
+          "It is the only painting from his Connecticut years that he specifically dated."
+        ]
+      },
+      {
+        "id": "si-p-saam_1983.95.184",
+        "lines": [
+          "Lions in the Desert, by Henry Ossawa Tanner.",
+          "Tanner learned to draw lions on trips to the zoo in Philadelphia, where he grew up.",
+          "In Paris in 1891, he sketched them at the Jardin des Plantes and took an animal anatomy course at the natural history museum.",
+          "He painted this on a visit to the Middle East, which he described as a barren landscape.",
+          "He saw no actual lions there; he added them later in his studio."
+        ]
+      },
+      {
+        "id": "si-p-saam_1965.11.1",
+        "lines": [
+          "The Hills, by Preston Dickinson, circa 1919.",
+          "He painted it a few years after returning to New York from France.",
+          "He admired the French modernists, especially Paul Cézanne, who turned subjects into simple shapes and planes of color.",
+          "This landscape is built from triangles and curves; even the clouds echo the hills and buildings.",
+          "Expressive brushwork and vibrant color evoke a windswept day in the New York countryside."
+        ]
+      },
+      {
+        "id": "si-p-saam_1912.6.2",
+        "lines": [
+          "After a Storm, Amagansett, by Arthur Turnbull Hill, 1912.",
+          "Amagansett, Long Island, was a favorite subject of 19th-century American landscape painters, and Hill painted it several times.",
+          "Bright, translucent colors evoke the fresh air after a thunderstorm.",
+          "The receding storm clouds fill most of the canvas, dwarfing the tiny figures on the beach."
+        ]
+      }
+    ],
+    "outro": [
+      "This ends the Paintings museum audio guide.",
+      "In front of a painting, press Inspect to see it up close."
+    ]
+  }
+}

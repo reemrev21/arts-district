@@ -1,3 +1,5 @@
+import { t } from '../i18n/lang';
+
 /** data/paintings.json 의 한 항목. 그림 수집 스크립트(scripts/collect/paintings-*.mjs)만 쓴다. */
 export interface Painting {
   /** 'si-p-<record_ID>' | 'met-<objectID>' */
@@ -46,12 +48,12 @@ export const PAINTING_SOURCES = {
   met: { prefix: 'met-', evidence: 'https://www.metmuseum.org/policies/image-resources', site: 'metmuseum.org' },
 } as const;
 
-/** 화면에 보여 줄 그림 정보: 원문 + 한국어 제목·소장처 + 라이선스 표시 문구. */
+/** 화면에 보여 줄 그림 정보: 원문 + 화면 언어의 제목·소장처 + 라이선스 표시 문구. */
 export interface PaintingInfo extends Painting {
   /** 번역이 없으면 원문 제목 */
-  titleKo: string;
+  titleLocal: string;
   /** 번역이 없으면 원문 소장처 */
-  holderKo: string;
+  holderLocal: string;
   licenseLabel: string;
 }
 
@@ -64,8 +66,8 @@ interface PaintingTranslations {
 export function buildPaintingCatalog(items: Painting[], tr: PaintingTranslations): PaintingInfo[] {
   return items.map((one) => ({
     ...one,
-    titleKo: tr.items[one.id]?.title || one.title,
-    holderKo: tr.holders[one.holder] || one.holder,
-    licenseLabel: 'CC0 (퍼블릭 도메인)',
+    titleLocal: tr.items[one.id]?.title || one.title,
+    holderLocal: tr.holders[one.holder] || one.holder,
+    licenseLabel: t('CC0 (퍼블릭 도메인)', 'CC0 (public domain)'),
   }));
 }

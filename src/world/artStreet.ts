@@ -28,6 +28,7 @@ import { artStreetUrl, colorMapsOf, filesFor, filesToFetch, readLoadList, textur
 import { withLeafBack } from './artStreetLeaf';
 import type { SignBoard } from './artStreetPlan';
 import { FONTS } from './kit';
+import { streetText } from '../i18n/words';
 import type { Quality } from './lighting';
 
 export interface ArtStreetView {
@@ -244,13 +245,14 @@ export async function loadArtStreet(renderer: WebGLRenderer, quality: Quality, o
         if (!ctx) continue;
         let size = canvas.height * 0.5;
         ctx.font = `600 ${size}px ${FONTS.serif}`;
-        const fit = (canvas.width * 0.84) / Math.max(1, ctx.measureText(board.text).width);
+        const text = streetText(board.text);
+        const fit = (canvas.width * 0.84) / Math.max(1, ctx.measureText(text).width);
         if (fit < 1) size *= fit;
         ctx.font = `600 ${size}px ${FONTS.serif}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#d9bd84';
-        ctx.fillText(board.text, canvas.width / 2, canvas.height / 2 + size * 0.04);
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2 + size * 0.04);
         const map = new CanvasTexture(canvas);
         map.colorSpace = SRGBColorSpace;
         map.anisotropy = anisotropy;

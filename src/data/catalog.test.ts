@@ -28,23 +28,23 @@ const translations = {
 describe('buildCatalog', () => {
   it('번역이 있으면 한국어 제목·소장처·설명을 붙인다', () => {
     const [info] = buildCatalog([base], translations);
-    expect(info.titleKo).toBe('아폴로 11호 사령선');
-    expect(info.holderKo).toBe('국립항공우주박물관');
-    expect(info.descriptionKo).toBe('우주비행사 세 명을 태웠다.');
+    expect(info.titleLocal).toBe('아폴로 11호 사령선');
+    expect(info.holderLocal).toBe('국립항공우주박물관');
+    expect(info.descriptionLocal).toBe('우주비행사 세 명을 태웠다.');
     expect(info.title).toBe('Apollo 11 Command Module');
   });
 
   it('번역이 없으면 원문 제목·소장처를 쓰고 한국어 설명은 비운다', () => {
     const [info] = buildCatalog([{ ...base, id: 'si-b', holder: 'Unknown Museum' }], translations);
-    expect(info.titleKo).toBe(base.title);
-    expect(info.holderKo).toBe('Unknown Museum');
-    expect(info.descriptionKo).toBe('');
+    expect(info.titleLocal).toBe(base.title);
+    expect(info.holderLocal).toBe('Unknown Museum');
+    expect(info.descriptionLocal).toBe('');
   });
 
   it('제목만 번역된 항목은 설명을 비운다', () => {
     const [info] = buildCatalog([base], { holders: {}, items: { 'si-a': { title: '제목' } } });
-    expect(info.titleKo).toBe('제목');
-    expect(info.descriptionKo).toBe('');
+    expect(info.titleLocal).toBe('제목');
+    expect(info.descriptionLocal).toBe('');
   });
 
   it('라이선스 표시 문구를 붙인다', () => {
@@ -55,8 +55,8 @@ describe('buildCatalog', () => {
 
   it('전시실 이름도 번역하고, 번역이 없으면 원문을 쓴다', () => {
     const [known, unknown] = buildCatalog([base, { ...base, id: 'si-c', room: 'NMNH - Somewhere' }], translations);
-    expect(known.roomKo).toBe('국립항공우주박물관');
-    expect(unknown.roomKo).toBe('NMNH - Somewhere');
+    expect(known.roomLocal).toBe('국립항공우주박물관');
+    expect(unknown.roomLocal).toBe('NMNH - Somewhere');
   });
 
   it('facts 가 없으면 빈 배열로 채운다', () => {

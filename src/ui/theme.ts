@@ -1,8 +1,11 @@
 // 화면 모드(밝게·어둡게): 글자 화면의 색과 전시실의 색·조명을 함께 바꾼다.
 import type { FloorNo } from '../data/types';
+import { t } from '../i18n/lang';
 
 export type Theme = 'light' | 'dark';
-export const THEME_LABELS: Record<Theme, string> = { light: '밝게', dark: '어둡게' };
+export const THEME_LABELS: Record<Theme, string> = t({ light: '밝게', dark: '어둡게' }, { light: 'Light', dark: 'Dark' });
+/** 화면 모드를 바꾸는 버튼의 이름: '화면을 밝게' */
+export const themeSwitchLabel = (theme: Theme): string => t(`화면을 ${THEME_LABELS[theme]}`, `Switch to ${theme} mode`);
 
 const icon = (body: string) =>
   `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;

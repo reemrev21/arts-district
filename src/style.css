@@ -96,6 +96,13 @@ select option { background: var(--ink-2); color: var(--paper); }
 .start-title-word > span { display: block; animation: start-title 1200ms cubic-bezier(0.2, 0.75, 0.1, 1) both; }
 .start-title-word + .start-title-word > span { animation-delay: 140ms; }
 @keyframes start-title { from { transform: translateY(108%); } }
+/* 언어 고르기: 시작 화면 오른쪽 위와 출처 페이지 머리에 둔다. 지금 언어는 밝게, 다른 언어는 흐리게 */
+.lang-switch { display: flex; gap: 0.2rem; font-size: 0.8rem; letter-spacing: 0.04em; }
+.lang-switch button { padding: 0.4rem 0.6rem; color: var(--paper-dim); }
+.lang-switch button + button { border-left: 1px solid var(--line); }
+.lang-switch button[aria-current] { color: var(--paper-strong); cursor: default; }
+.lang-switch button:not([aria-current]):hover, .lang-switch button:not([aria-current]):focus-visible { color: var(--paper); }
+.start-lang { position: absolute; top: clamp(0.8rem, 2.4vh, 1.4rem); right: var(--gutter); animation: start-in 900ms 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
 .start-plinth {
   grid-row: 3;
@@ -607,6 +614,8 @@ select option { background: var(--ink-2); color: var(--paper); }
 .info-facts dt, .info-rights dt { color: var(--paper-dim); }
 .info-facts dd, .info-rights dd { margin: 0; font-weight: 400; color: var(--paper-body); overflow-wrap: anywhere; }
 .info-rights { font-size: 0.82rem; }
+/* 영어 항목 이름(Physical description 등)은 길어서 이름 칸을 넓힌다 */
+:root:lang(en) .info-facts, :root:lang(en) .info-rights { grid-template-columns: 7.5rem 1fr; }
 .info-rights dd { font-weight: 300; }
 
 /* 출처와 라이선스 */
@@ -614,7 +623,7 @@ select option { background: var(--ink-2); color: var(--paper); }
 html:has(body.page), body.page { height: auto; min-height: 100%; }
 body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: text; user-select: text; }
 .credits-page { max-width: calc(720px + 2 * clamp(20px, 6vw, 96px)); margin: 0 auto; padding: clamp(24px, 6vh, 72px) clamp(20px, 6vw, 96px) clamp(48px, 10vh, 120px); }
-.credits-nav { margin-bottom: clamp(2rem, 6vh, 4rem); font-size: 0.85rem; }
+.credits-nav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: clamp(2rem, 6vh, 4rem); font-size: 0.85rem; }
 .credits-home { display: inline-block; padding: 0.4rem 0; color: var(--paper-dim); text-decoration: none; }
 .credits-home::before { content: '←'; margin-right: 0.5em; }
 .credits-home:hover, .credits-home:focus-visible { color: var(--paper); }

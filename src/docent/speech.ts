@@ -1,4 +1,5 @@
 // 도슨트 말하기: 브라우저 내장 음성 합성(speechSynthesis)으로 읽고, 쓸 수 없으면 자막 시간만큼 기다린다.
+import { lang, type Lang } from '../i18n/lang';
 import { lineSeconds } from './script';
 
 export interface Narrator {
@@ -26,12 +27,16 @@ const NOVELTY = [
 ];
 const NOVELTY_NAME = new RegExp(`^(?:${NOVELTY.join('|')})\\b`, 'i');
 
+/** 대본 언어마다 목소리에 붙이는 언어 태그 */
+export const SPEECH_LANG: Record<Lang, string> = { ko: 'ko-KR', en: 'en-US' };
+
 /**
- * 한국어 목소리만 고른다. 효과 목소리를 빼고 고급 이름 → default → 기기 안의 목소리 → 아무거나 순으로,
+ * 대본 언어(기본은 이 페이지의 언어)의 목소리만 고른다. 효과 목소리를 빼고 고급 이름 → default → 기기 안의 목소리 → 아무거나 순으로,
  * 효과 목소리뿐이면 그중 default → 첫 번째
  */
-export function pickVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const korean = voices.filter((v) => /^ko(?:[-_]|$)/i.test(v.lang));
+export function pickVoice(voices: SpeechSynthesisVoice[], language: Lang = lang): SpeechSynthesisVoice | null {
+  const prefix = new RegExp(`^${language}(?:[-_]|$)`, 'i');
+  const korean = voices.filter((v) => prefix.test(v.lang));
   if (korean.length === 0) return null;
   const plain = korean.filter((v) => !NOVELTY_NAME.test(v.name));
   return (
@@ -163,7 +168,7 @@ export function createNarrator(options: Options): Narrator {
 
         const u = new Utterance(rest);
         pending.utterance = u;
-        u.lang = 'ko-KR';
+        u.lang = SPEECH_LANG[lang];
         u.voice = voice;
         u.rate = rate;
         u.volume = options.volume();

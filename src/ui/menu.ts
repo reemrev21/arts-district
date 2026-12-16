@@ -1,6 +1,7 @@
 // 메뉴 화면: 지구 지도와 빠른 이동, 설정, 조작법.
 // 전시 안내(층별 전시와 전시실)는 같은 판을 쓰지만 탭 없이 따로 열린다 (안내 바의 전시 안내 버튼).
-import { ALL_MUSEUMS, MUSEUMS, countLabel, floorLabel, type MuseumDef, type MuseumId } from '../data/museums';
+import { ALL_MUSEUMS, MUSEUMS, countLabel, floorCount, floorLabel, pieceCount, type MuseumDef, type MuseumId } from '../data/museums';
+import { LANGS, LANG_NAMES, lang, switchLang, t, type Lang } from '../i18n/lang';
 import { MUSEUM_TINT } from '../world/emblem';
 import { QUALITIES, QUALITY_LABELS, type Quality } from '../world/lighting';
 import type { Rect } from '../world/types';
@@ -11,10 +12,10 @@ import type { Settings } from './settings';
 
 export type MenuTab = 'map' | 'guide' | 'settings' | 'help';
 const TABS: [MenuTab, string][] = [
-  ['map', '지도'],
-  ['guide', '전시 안내'],
-  ['settings', '설정'],
-  ['help', '조작법'],
+  ['map', t('지도', 'Map')],
+  ['guide', t('전시 안내', 'Exhibition Guide')],
+  ['settings', t('설정', 'Settings')],
+  ['help', t('조작법', 'Controls')],
 ];
 
 /** 지도에 그릴 지구의 모양 (거리 좌표) */
@@ -52,19 +53,34 @@ export interface Menu {
   setVolume(volume: number): void;
 }
 
-const HELP: [string, string][] = [
-  ['끌기', '둘러보기'],
-  ['바닥 누르기 · 휠', '그 자리로 걸어가기'],
-  ['W A S D · 방향키', '걷기, 좌우로 돌기'],
-  ['Shift', '달리기'],
-  ['E · 안내 누르기', '입장, 나가기, 앉기, 안내판·엘리베이터 쓰기, 유물 살펴보기'],
-  ['유물 누르기', '가까이에서 살펴보기 (돌리기, 확대·축소, 설명과 출처)'],
-  ['숫자 1–9', '박물관 안에서 그 층으로 이동'],
-  ['M', '지도 열기'],
-  ['G', '전시 안내 열기 (층과 전시실 목록)'],
-  ['F', '전체 화면 켜기 · 끄기 (전체 화면에서는 Esc 로도 끝납니다)'],
-  ['Esc', '메뉴 열기 · 닫기, 살펴보기 끝내기'],
-];
+const HELP: [string, string][] = t(
+  [
+    ['끌기', '둘러보기'],
+    ['바닥 누르기 · 휠', '그 자리로 걸어가기'],
+    ['W A S D · 방향키', '걷기, 좌우로 돌기'],
+    ['Shift', '달리기'],
+    ['E · 안내 누르기', '입장, 나가기, 앉기, 안내판·엘리베이터 쓰기, 유물 살펴보기'],
+    ['유물 누르기', '가까이에서 살펴보기 (돌리기, 확대·축소, 설명과 출처)'],
+    ['숫자 1–9', '박물관 안에서 그 층으로 이동'],
+    ['M', '지도 열기'],
+    ['G', '전시 안내 열기 (층과 전시실 목록)'],
+    ['F', '전체 화면 켜기 · 끄기 (전체 화면에서는 Esc 로도 끝납니다)'],
+    ['Esc', '메뉴 열기 · 닫기, 살펴보기 끝내기'],
+  ],
+  [
+    ['Drag', 'Look around'],
+    ['Click the floor · wheel', 'Walk to that spot'],
+    ['W A S D · arrow keys', 'Walk, turn left and right'],
+    ['Shift', 'Run'],
+    ['E · click the prompt', 'Enter, exit, sit, use signs and elevators, inspect an artifact'],
+    ['Click an artifact', 'Inspect it up close (rotate, zoom, description and source)'],
+    ['Number keys 1–9', 'Go to that floor inside a museum'],
+    ['M', 'Open the map'],
+    ['G', 'Open the exhibition guide (floors and galleries)'],
+    ['F', 'Turn full screen on or off (Esc also leaves full screen)'],
+    ['Esc', 'Open or close the menu, leave the inspect view'],
+  ],
+);
 
 const SVG = 'http://www.w3.org/2000/svg';
 const svg = (tag: string, attrs: Record<string, string | number>, text = '') => {
@@ -104,14 +120,14 @@ export function createMenu(options: {
   root.hidden = true;
   const panel = el('div', 'menu-panel');
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', '메뉴');
+  panel.setAttribute('aria-label', t('메뉴', 'Menu'));
 
   const head = el('header', 'menu-head');
   const where = el('div', 'menu-where');
   const whereName = el('h2');
   const whereFloor = el('p', 'menu-where-floor');
   where.append(whereName, whereFloor);
-  const resume = el('button', 'primary', '돌아가기');
+  const resume = el('button', 'primary', t('돌아가기', 'Resume'));
   resume.addEventListener('click', () => api.close());
   head.append(where, resume);
 
@@ -137,12 +153,12 @@ export function createMenu(options: {
     for (const [id, button] of tabButtons) button.setAttribute('aria-selected', String(id === tab));
     for (const [id, page] of pages) page.hidden = id !== tab;
     tabs.hidden = tab === 'guide';
-    panel.setAttribute('aria-label', tab === 'guide' ? '전시 안내' : '메뉴');
+    panel.setAttribute('aria-label', tab === 'guide' ? t('전시 안내', 'Exhibition Guide') : t('메뉴', 'Menu'));
   };
 
   // ── 지도 ──────────────────────────────────────────────────────────────────
   const bounds = mapView(options.map);
-  const chart = svg('svg', { viewBox: `${bounds[0]} ${bounds[1]} ${bounds[2] - bounds[0]} ${bounds[3] - bounds[1]}`, class: 'menu-chart', role: 'img', 'aria-label': '박물관 지구 지도' });
+  const chart = svg('svg', { viewBox: `${bounds[0]} ${bounds[1]} ${bounds[2] - bounds[0]} ${bounds[3] - bounds[1]}`, class: 'menu-chart', role: 'img', 'aria-label': t('박물관 지구 지도', 'Map of the museum district') });
   chart.append(
     svg('rect', { ...rectAttrs(bounds), class: 'chart-ground' }),
     svg('rect', { ...rectAttrs([bounds[0], options.map.road[1], bounds[2], options.map.road[3]]), class: 'chart-road' }),
@@ -163,7 +179,7 @@ export function createMenu(options: {
   }
   if (options.map.artStreet) {
     const [, z0, x1, z1] = options.map.artStreet;
-    const mark = svg('text', { x: x1 - 2, y: (z0 + z1) / 2 + 2, class: 'chart-art', role: 'button', 'aria-label': '예술의 거리로 이동' }, ART_STREET_MARK);
+    const mark = svg('text', { x: x1 - 2, y: (z0 + z1) / 2 + 2, class: 'chart-art', role: 'button', 'aria-label': t('예술의 거리로 이동', 'Go to Art Street') }, ART_STREET_MARK);
     mark.addEventListener('click', () => options.onArtStreet?.());
     chart.append(mark);
   }
@@ -179,13 +195,13 @@ export function createMenu(options: {
     const text = el('div', 'menu-museum-text');
     const name = el('p', 'menu-museum-name');
     name.append(el('span', 'menu-museum-no', museum.no), document.createTextNode(museum.name), el('span', 'menu-museum-title', museum.title));
-    text.append(name, el('p', 'menu-museum-theme', `${museum.theme} · ${museum.paintings ? countLabel(museum, options.counts[museum.id]) : `${options.counts[museum.id]}점`} · ${museum.floors.length}개 층`));
+    text.append(name, el('p', 'menu-museum-theme', `${museum.theme} · ${museum.paintings ? countLabel(museum, options.counts[museum.id]) : pieceCount(options.counts[museum.id])} · ${floorCount(museum.floors.length)}`));
     const actions = el('div', 'menu-museum-actions');
-    const go = el('button', '', '문 앞으로');
-    go.setAttribute('aria-label', `${museum.name} 문 앞으로 이동`);
+    const go = el('button', '', t('문 앞으로', 'To the door'));
+    go.setAttribute('aria-label', t(`${museum.name} 문 앞으로 이동`, `Go to the door of ${museum.name}`));
     go.addEventListener('click', () => options.onTravel(museum.id));
-    const enter = el('button', '', '입장');
-    enter.setAttribute('aria-label', `${museum.name} 입장`);
+    const enter = el('button', '', t('입장', 'Enter'));
+    enter.setAttribute('aria-label', t(`${museum.name} 입장`, `Enter ${museum.name}`));
     enter.addEventListener('click', () => options.onEnter(museum.id));
     actions.append(go, enter);
     row.append(text, actions);
@@ -196,7 +212,7 @@ export function createMenu(options: {
 
   // ── 전시 안내 ────────────────────────────────────────────────────────────
   const guide = pages.get('guide')!;
-  /** 박물관 이름 줄: 색 점, 번호, 이름, 한국어 이름 */
+  /** 박물관 이름 줄: 색 점, 번호, 이름, 주제를 적은 이름 */
   const guideName = (museum: MuseumDef) => {
     const name = el('h3', 'menu-guide-name');
     const dot = el('span', 'menu-guide-dot');
@@ -208,18 +224,18 @@ export function createMenu(options: {
     guide.replaceChildren();
     if (!museum) {
       // 거리: 박물관마다 층 구성을 보여 주고, 여기서 바로 들어갈 수 있게 한다.
-      guide.append(el('p', 'menu-note', '둘러볼 박물관을 고르세요. 들어가면 층과 전시실로 바로 이동할 수 있습니다.'));
+      guide.append(el('p', 'menu-note', t('둘러볼 박물관을 고르세요. 들어가면 층과 전시실로 바로 이동할 수 있습니다.', 'Choose a museum to visit. Once inside, you can jump straight to any floor or gallery.')));
       for (const one of ALL_MUSEUMS) {
         const block = el('section', 'menu-floor menu-guide-museum');
         const head = el('div', 'menu-guide-museum-head');
         const text = el('div');
-        text.append(guideName(one), el('p', 'menu-guide-theme', `${one.theme} · ${countLabel(one, options.counts[one.id])} · ${one.floors.length}개 층`));
+        text.append(guideName(one), el('p', 'menu-guide-theme', `${one.theme} · ${countLabel(one, options.counts[one.id])} · ${floorCount(one.floors.length)}`));
         const actions = el('div', 'menu-guide-actions');
-        const door = el('button', 'menu-guide-door', '문 앞으로');
-        door.setAttribute('aria-label', `${one.name} 문 앞으로 이동`);
+        const door = el('button', 'menu-guide-door', t('문 앞으로', 'To the door'));
+        door.setAttribute('aria-label', t(`${one.name} 문 앞으로 이동`, `Go to the door of ${one.name}`));
         door.addEventListener('click', () => options.onTravel(one.id));
-        const enter = el('button', 'menu-guide-enter', '입장');
-        enter.setAttribute('aria-label', `${one.name} 입장`);
+        const enter = el('button', 'menu-guide-enter', t('입장', 'Enter'));
+        enter.setAttribute('aria-label', t(`${one.name} 입장`, `Enter ${one.name}`));
         enter.addEventListener('click', () => options.onEnter(one.id));
         actions.append(door, enter);
         head.append(text, actions);
@@ -238,8 +254,8 @@ export function createMenu(options: {
     guide.style.setProperty('--tint', MUSEUM_TINT[museum.id]);
     const total = rooms.reduce((sum, one) => sum + one.count, 0);
     const head = el('div', 'menu-guide-head');
-    head.append(guideName(museum), el('p', 'menu-guide-theme', `${museum.theme} · ${museum.architecture}`), el('p', 'menu-guide-meta', `${countLabel(museum, total)} · ${museum.floors.length}개 층`));
-    guide.append(head, el('p', 'menu-note', '층이나 전시실을 누르면 그곳으로 바로 이동합니다.'));
+    head.append(guideName(museum), el('p', 'menu-guide-theme', `${museum.theme} · ${museum.architecture}`), el('p', 'menu-guide-meta', `${countLabel(museum, total)} · ${floorCount(museum.floors.length)}`));
+    guide.append(head, el('p', 'menu-note', t('층이나 전시실을 누르면 그곳으로 바로 이동합니다.', 'Click a floor or a gallery to go straight there.')));
     for (let index = museum.floors.length - 1; index >= 0; index--) {
       const block = el('section', 'menu-floor');
       const floorButton = el('button', 'menu-floor-button');
@@ -247,9 +263,9 @@ export function createMenu(options: {
       if (index === floor) {
         block.classList.add('is-current');
         floorButton.setAttribute('aria-current', 'true');
-        floorButton.append(el('span', 'menu-here', '현재 층'));
+        floorButton.append(el('span', 'menu-here', t('현재 층', 'This floor')));
       } else {
-        floorButton.append(el('span', 'menu-go', '이 층으로'));
+        floorButton.append(el('span', 'menu-go', t('이 층으로', 'Go to this floor')));
       }
       floorButton.addEventListener('click', () => options.onFloor(index));
       block.append(floorButton);
@@ -263,12 +279,12 @@ export function createMenu(options: {
         const side = el('span', 'menu-room-side');
         if (room.id === roomId) {
           button.setAttribute('aria-current', 'true');
-          side.append(el('span', 'menu-room-here', '지금 여기'));
+          side.append(el('span', 'menu-room-here', t('지금 여기', 'You are here')));
         }
         // 홀·회랑·쉼터처럼 유물을 두지 않는 곳에는 유물 수를 적지 않는다.
         const def = museum.floors[index].rooms.find((one) => one.title === room.title);
         const gallery = room.count > 0 || !def || Boolean(def.match || def.rest);
-        if (gallery) side.append(el('span', 'menu-room-count', room.count ? `${room.count}점` : '준비 중'));
+        if (gallery) side.append(el('span', 'menu-room-count', room.count ? pieceCount(room.count) : t('준비 중', 'Coming soon')));
         if (!room.count) button.classList.add(gallery ? 'is-empty' : 'is-passage');
         button.append(text, side);
         button.addEventListener('click', () => options.onRoom(room.id));
@@ -300,7 +316,7 @@ export function createMenu(options: {
     settings.quality = quality.value as Quality;
     change();
   });
-  field('그래픽 품질', quality, '느리면 낮추세요. 높음은 그림자와 음영이 더 곱습니다.');
+  field(t('그래픽 품질', 'Graphics quality'), quality, t('느리면 낮추세요. 높음은 그림자와 음영이 더 곱습니다.', 'Lower this if things run slowly. High gives finer shadows and shading.'));
   const slider = (min: number, max: number, step: number, value: number, onInput: (value: number) => void) => {
     const input = el('input');
     input.type = 'range';
@@ -315,8 +331,8 @@ export function createMenu(options: {
     return input;
   };
   const volume = slider(0, 1, 0.05, settings.volume, (value) => (settings.volume = value));
-  field('환경음 크기', volume);
-  field('둘러보기 감도', slider(0.4, 2, 0.1, settings.sensitivity, (value) => (settings.sensitivity = value)));
+  field(t('환경음 크기', 'Ambient sound volume'), volume);
+  field(t('둘러보기 감도', 'Look sensitivity'), slider(0.4, 2, 0.1, settings.sensitivity, (value) => (settings.sensitivity = value)));
   const toggle = (key: 'invertLook' | 'autoRun' | 'bob') => {
     const input = el('input');
     input.type = 'checkbox';
@@ -327,9 +343,20 @@ export function createMenu(options: {
     });
     return input;
   };
-  field('시점 상하 반전',toggle('invertLook'), '켜면 화면을 끄는 쪽으로 시선이 움직입니다.');
-  field('항상 달리기', toggle('autoRun'), 'Shift 를 누르면 걷습니다.');
-  field('걸을 때 화면 흔들림', toggle('bob'));
+  field(t('시점 상하 반전', 'Invert vertical look'), toggle('invertLook'), t('켜면 화면을 끄는 쪽으로 시선이 움직입니다.', 'When on, the view moves in the direction you drag.'));
+  field(t('항상 달리기', 'Always run'), toggle('autoRun'), t('Shift 를 누르면 걷습니다.', 'Hold Shift to walk.'));
+  field(t('걸을 때 화면 흔들림', 'View bobbing while walking'), toggle('bob'));
+  // 언어: 글자가 3D 간판에도 그려져 있어, 바꾸면 선택을 저장하고 페이지를 다시 연다. 이름은 두 언어로 적어 어느 화면에서든 찾을 수 있게 한다.
+  const language = el('select');
+  for (const one of LANGS) {
+    const option = el('option', '', LANG_NAMES[one]);
+    option.value = one;
+    option.lang = one;
+    language.append(option);
+  }
+  language.value = lang;
+  language.addEventListener('change', () => switchLang(language.value as Lang));
+  field('언어 · Language', language, t('바꾸면 시작 화면부터 다시 엽니다.', 'Changing this reopens the site from the start screen.'));
 
   // ── 조작법 ────────────────────────────────────────────────────────────────
   const help = el('dl', 'menu-help');
@@ -341,7 +368,7 @@ export function createMenu(options: {
   pages.get('help')!.append(help);
 
   const foot = el('footer', 'menu-foot');
-  const exit = el('button', 'menu-exit', '거리로 나가기');
+  const exit = el('button', 'menu-exit', t('거리로 나가기', 'Exit to the street'));
   exit.addEventListener('click', options.onExit);
   exit.hidden = true;
   // 출처 페이지는 새 창으로 연다: 걷던 자리와 불러온 전시실을 잃지 않게 한다.
@@ -379,7 +406,7 @@ export function createMenu(options: {
     setPlace(museum, floor, rooms, roomId = null) {
       const art = !museum && Boolean(streetMap);
       whereName.textContent = museum ? `${museum.no} ${museum.name}` : art ? ART_STREET_NAME : DISTRICT_NAME;
-      whereFloor.textContent = museum ? `${museum.title} · ${floorLabel(floor)} ${museum.floors[floor]?.title ?? ''}` : art ? ART_STREET_SUB : '박물관 지구 · 거리';
+      whereFloor.textContent = museum ? `${museum.title} · ${floorLabel(floor)} ${museum.floors[floor]?.title ?? ''}` : art ? ART_STREET_SUB : t('박물관 지구 · 거리', 'Museum district · street');
       exit.hidden = !museum;
       for (const [id, row] of museumRows) row.classList.toggle('is-current', id === museum?.id);
       for (const [id, shape] of siteShapes) shape.classList.toggle('is-current', id === museum?.id);

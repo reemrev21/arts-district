@@ -1,11 +1,12 @@
 // 조명과 품질 단계. 거리와 박물관 실내가 같은 광원을 쓰고, 환경(Environment)만 바꿔 끼운다.
 // 유물마다 실시간 광원을 두지 않는다: 하늘빛 + 방향광 하나 (실내에서는 천장에서 곧게 내려오는 빛).
 import * as THREE from 'three';
+import { t } from '../i18n/lang';
 import type { Environment } from './types';
 
 export type Quality = 'low' | 'medium' | 'high';
 export const QUALITIES: Quality[] = ['low', 'medium', 'high'];
-export const QUALITY_LABELS: Record<Quality, string> = { low: '낮음', medium: '보통', high: '높음' };
+export const QUALITY_LABELS: Record<Quality, string> = t({ low: '낮음', medium: '보통', high: '높음' }, { low: 'Low', medium: 'Medium', high: 'High' });
 
 export interface Lighting {
   setQuality(quality: Quality): void;

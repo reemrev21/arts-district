@@ -2,10 +2,12 @@
 import type { ExhibitInfo } from '../data/catalog';
 import { EXTERNAL_REL, externalUrl } from '../data/links';
 import type { PaintingInfo } from '../data/paintings';
+import { t } from '../i18n/lang';
+import { factLabel } from '../i18n/words';
 
 const SOURCE_NAMES: Record<ExhibitInfo['source'], string> = {
   smithsonian: 'Smithsonian Open Access',
-  khs: '국가유산청 (공공데이터포털)',
+  khs: t('국가유산청 (공공데이터포털)', 'Korea Heritage Service (Public Data Portal)'),
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -81,20 +83,20 @@ function row(list: HTMLElement, term: string, ...content: (string | HTMLElement)
 export function renderInfoPanel(info: ExhibitInfo): HTMLElement {
   const panel = el('article', 'info-panel');
 
-  panel.append(el('h2', 'info-title', oneLine(info.titleKo)));
-  if (info.title && info.title !== info.titleKo) panel.append(el('p', 'info-original', oneLine(info.title)));
+  panel.append(el('h2', 'info-title', oneLine(info.titleLocal)));
+  if (info.title && info.title !== info.titleLocal) panel.append(el('p', 'info-original', oneLine(info.title)));
 
-  const holder = el('p', 'info-holder', info.holderKo);
-  if (info.holder !== info.holderKo) holder.append(el('span', 'info-holder-original', info.holder));
+  const holder = el('p', 'info-holder', info.holderLocal);
+  if (info.holder !== info.holderLocal) holder.append(el('span', 'info-holder-original', info.holder));
   panel.append(holder);
 
-  if (info.descriptionKo || info.description) {
+  if (info.descriptionLocal || info.description) {
     const description = el('div', 'info-description');
-    appendText(description, info.descriptionKo || info.description);
+    appendText(description, info.descriptionLocal || info.description);
     panel.append(description);
-    if (info.descriptionKo && info.description) {
+    if (info.descriptionLocal && info.description) {
       const details = el('details', 'info-source-text');
-      details.append(el('summary', undefined, '원문 보기'));
+      details.append(el('summary', undefined, t('원문 보기', 'Show original text')));
       appendText(details, info.description);
       panel.append(details);
     }
@@ -102,17 +104,17 @@ export function renderInfoPanel(info: ExhibitInfo): HTMLElement {
 
   if (info.facts.length) {
     const facts = el('dl', 'info-facts');
-    for (const [label, value] of info.facts) row(facts, label, value);
+    for (const [label, value] of info.facts) row(facts, factLabel(label), value);
     panel.append(facts);
   }
 
   // 출처와 이용조건: 유물마다 반드시 보여 준다.
   const rights = el('dl', 'info-rights');
-  row(rights, '데이터 출처', SOURCE_NAMES[info.source] ?? info.source);
-  row(rights, '이용조건', link(info.licenseEvidenceUrl, info.licenseLabel));
-  row(rights, '출처표시', info.attribution);
-  row(rights, '원본', link(info.sourceUrl, '원본 페이지 열기'));
-  row(rights, '확인일', info.verifiedAt);
+  row(rights, t('데이터 출처', 'Data source'), SOURCE_NAMES[info.source] ?? info.source);
+  row(rights, t('이용조건', 'License'), link(info.licenseEvidenceUrl, info.licenseLabel));
+  row(rights, t('출처표시', 'Attribution'), info.attribution);
+  row(rights, t('원본', 'Original'), link(info.sourceUrl, t('원본 페이지 열기', 'Open the original page')));
+  row(rights, t('확인일', 'Verified'), info.verifiedAt);
   panel.append(rights);
 
   return panel;
@@ -129,14 +131,14 @@ const cm = (value: number) => String(Math.round(value * 10) / 10);
 export function renderPaintingPanel(info: PaintingInfo): HTMLElement {
   const panel = el('article', 'info-panel');
 
-  panel.append(el('h2', 'info-title', oneLine(info.titleKo)));
-  if (info.title && info.title !== info.titleKo) panel.append(el('p', 'info-original', oneLine(info.title)));
+  panel.append(el('h2', 'info-title', oneLine(info.titleLocal)));
+  if (info.title && info.title !== info.titleLocal) panel.append(el('p', 'info-original', oneLine(info.title)));
 
-  panel.append(el('p', 'info-artist', [oneLine(info.artist) || '작가 미상', oneLine(info.date)].filter(Boolean).join(', ')));
+  panel.append(el('p', 'info-artist', [oneLine(info.artist) || t('작가 미상', 'Artist unknown'), oneLine(info.date)].filter(Boolean).join(', ')));
   if (info.heightCm && info.widthCm) panel.append(el('p', 'info-size', `${cm(info.heightCm)} × ${cm(info.widthCm)} cm`));
 
-  const holder = el('p', 'info-holder', info.holderKo);
-  if (info.holder !== info.holderKo) holder.append(el('span', 'info-holder-original', info.holder));
+  const holder = el('p', 'info-holder', info.holderLocal);
+  if (info.holder !== info.holderLocal) holder.append(el('span', 'info-holder-original', info.holder));
   panel.append(holder);
 
   if (info.description) {
@@ -147,17 +149,17 @@ export function renderPaintingPanel(info: PaintingInfo): HTMLElement {
 
   if (info.facts.length) {
     const facts = el('dl', 'info-facts');
-    for (const [label, value] of info.facts) row(facts, label, value);
+    for (const [label, value] of info.facts) row(facts, factLabel(label), value);
     panel.append(facts);
   }
 
   // 출처와 이용조건: 그림마다 반드시 보여 준다.
   const rights = el('dl', 'info-rights');
-  row(rights, '데이터 출처', PAINTING_SOURCE_NAMES[info.source] ?? info.source);
-  row(rights, '이용조건', link(info.licenseEvidenceUrl, info.licenseLabel));
-  row(rights, '출처표시', info.attribution);
-  row(rights, '원본', link(info.sourceUrl, '원본 페이지 열기'));
-  row(rights, '확인일', info.verifiedAt);
+  row(rights, t('데이터 출처', 'Data source'), PAINTING_SOURCE_NAMES[info.source] ?? info.source);
+  row(rights, t('이용조건', 'License'), link(info.licenseEvidenceUrl, info.licenseLabel));
+  row(rights, t('출처표시', 'Attribution'), info.attribution);
+  row(rights, t('원본', 'Original'), link(info.sourceUrl, t('원본 페이지 열기', 'Open the original page')));
+  row(rights, t('확인일', 'Verified'), info.verifiedAt);
   panel.append(rights);
 
   return panel;

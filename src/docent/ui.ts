@@ -2,17 +2,21 @@
 import './docent.css';
 import type { ExhibitInfo } from '../data/catalog';
 import { EXTERNAL_REL, externalUrl } from '../data/links';
+import { lang, t } from '../i18n/lang';
 import { CREDITS_URL } from '../ui/credits';
-import { MAX_LINE } from './script';
+import { PACING } from './script';
 import type { Rate } from './store';
 import type { TourState } from './tour';
 
 /** 도슨트 줄에 보이는 것: 이름과 출처 표시·원본 링크. 유물과 그림이 함께 쓴다. */
-export type DocentInfo = Pick<ExhibitInfo, 'titleKo' | 'title' | 'attribution' | 'sourceUrl'>;
+export type DocentInfo = Pick<ExhibitInfo, 'titleLocal' | 'title' | 'attribution' | 'sourceUrl'>;
 
-export const UNOFFICIAL_NOTE = '도슨트 해설은 각 유물의 출처 설명을 이 사이트가 간추려 고쳐 쓴 것이며, 소장 기관의 공식 해설이 아닙니다.';
+export const UNOFFICIAL_NOTE = t(
+  '도슨트 해설은 각 유물의 출처 설명을 이 사이트가 간추려 고쳐 쓴 것이며, 소장 기관의 공식 해설이 아닙니다.',
+  "The docent commentary is this site's own summary and rewording of each artifact's source description; it is not the official commentary of the holding institution.",
+);
 /** 도슨트 줄의 출처 옆에 늘 붙는 짧은 표시. 누르면 출처와 라이선스 페이지가 열리고, 전체 문장은 title 에 있다 */
-export const UNOFFICIAL_LABEL = '이 사이트가 간추린 해설 · 소장 기관의 공식 해설 아님';
+export const UNOFFICIAL_LABEL = t('이 사이트가 간추린 해설 · 소장 기관의 공식 해설 아님', 'Summarized by this site · Not the official commentary of the holding institution');
 
 export interface DocentUi {
   root: HTMLElement;
@@ -46,12 +50,13 @@ export interface DocentMode {
   other?: boolean;
 }
 
-export const WAITING_NOTE = '도슨트가 기다리고 있습니다 · 살펴보기를 닫으면 다음 유물로 안내합니다';
+export const WAITING_NOTE = t('도슨트가 기다리고 있습니다 · 살펴보기를 닫으면 다음 유물로 안내합니다', 'The docent is waiting · Close Inspect to go on to the next item');
 /** 다른 유물을 살펴보는 동안 해설하는 유물 이름 뒤에 붙이는 말 */
-export const NARRATING = '해설 중';
+export const NARRATING = t('해설 중', '(now narrating)');
 const NOTICE_MS = 4000;
 /** 자막이 빈 동안(이동 중) 줄 높이를 잴 때 잠깐 넣는 가장 긴 문장 길이의 글. 좁은 화면에서는 자막 칸이 글만큼 자란다 */
-const SAMPLE_LINE = '가나다라마 '.repeat(Math.ceil(MAX_LINE / 6)).slice(0, MAX_LINE);
+const MAX_LINE = PACING[lang].maxLine;
+const SAMPLE_LINE = t('가나다라마 ', 'abcde ').repeat(Math.ceil(MAX_LINE / 6)).slice(0, MAX_LINE);
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -104,11 +109,11 @@ export function createDocentUi(handlers: {
   invite.setAttribute('aria-labelledby', 'docent-invite-title');
   invite.hidden = true;
   const inviteCard = el('div', 'docent-invite-card');
-  const inviteTitle = el('h2', 'docent-invite-title', '도슨트와 함께 둘러볼까요?');
+  const inviteTitle = el('h2', 'docent-invite-title', t('도슨트와 함께 둘러볼까요?', 'Take a tour with the docent?'));
   inviteTitle.id = 'docent-invite-title';
   const inviteBody = el('p', 'docent-invite-body');
-  const join = button('docent-join primary', '함께 보기', () => handlers.onJoin());
-  const solo = button('docent-solo', '혼자 보기', () => handlers.onSolo());
+  const join = button('docent-join primary', t('함께 보기', 'Join the tour'), () => handlers.onJoin());
+  const solo = button('docent-solo', t('혼자 보기', 'Explore on my own'), () => handlers.onSolo());
   const inviteActions = el('div', 'docent-invite-actions');
   inviteActions.append(join, solo);
   inviteCard.append(el('p', 'docent-invite-kicker', 'DOCENT'), inviteTitle, inviteBody, inviteActions, el('p', 'docent-note', UNOFFICIAL_NOTE));
@@ -162,16 +167,16 @@ export function createDocentUi(handlers: {
   nameLine.append(name);
   meta.append(nameLine, sourceSlot, count);
   const controls = el('div', 'docent-controls');
-  const prev = button('docent-btn docent-prev', ICONS.prev + '<span>이전</span>', () => handlers.onPrev(), true);
-  const toggle = button('docent-btn docent-toggle', ICONS.pause + '<span>멈춤</span>', () => handlers.onToggle(), true);
-  const next = button('docent-btn docent-next', '<span>다음</span>' + ICONS.next, () => handlers.onNext(), true);
+  const prev = button('docent-btn docent-prev', ICONS.prev + t('<span>이전</span>', '<span>Back</span>'), () => handlers.onPrev(), true);
+  const toggle = button('docent-btn docent-toggle', ICONS.pause + t('<span>멈춤</span>', '<span>Pause</span>'), () => handlers.onToggle(), true);
+  const next = button('docent-btn docent-next', t('<span>다음</span>', '<span>Next</span>') + ICONS.next, () => handlers.onNext(), true);
   const rateButton = button('docent-btn docent-rate', '1×', () => handlers.onRate());
-  rateButton.setAttribute('aria-label', '말하기 속도 바꾸기');
-  const inspect = button('docent-btn docent-inspect', '살펴보기', () => handlers.onInspect());
-  const end = button('docent-btn docent-end', '끝내기', () => handlers.onEnd());
-  prev.setAttribute('aria-label', '이전');
-  toggle.setAttribute('aria-label', '멈춤');
-  next.setAttribute('aria-label', '다음');
+  rateButton.setAttribute('aria-label', t('말하기 속도 바꾸기', 'Change speaking speed'));
+  const inspect = button('docent-btn docent-inspect', t('살펴보기', 'Inspect'), () => handlers.onInspect());
+  const end = button('docent-btn docent-end', t('끝내기', 'End'), () => handlers.onEnd());
+  prev.setAttribute('aria-label', t('이전', 'Back'));
+  toggle.setAttribute('aria-label', t('멈춤', 'Pause'));
+  next.setAttribute('aria-label', t('다음', 'Next'));
   controls.append(prev, toggle, next, rateButton, inspect, end);
   bar.append(notice, caption, meta, progress, controls);
 
@@ -179,15 +184,15 @@ export function createDocentUi(handlers: {
   const chip = el('div', 'docent-chip');
   chip.hidden = true;
   const chipText = el('span', 'docent-chip-text');
-  const resume = button('docent-resume', '이어서 보기', () => handlers.onToggle());
-  const chipEnd = button('docent-chip-end', '끝내기', () => handlers.onEnd());
+  const resume = button('docent-resume', t('이어서 보기', 'Resume tour'), () => handlers.onToggle());
+  const chipEnd = button('docent-chip-end', t('끝내기', 'End'), () => handlers.onEnd());
   // 기다리는 동안 살펴보는 유물의 해설로 넘어가는 버튼
-  const chipListen = button('docent-resume docent-chip-listen', '이 유물 해설 듣기', () => handlers.onListen());
+  const chipListen = button('docent-resume docent-chip-listen', t('이 유물 해설 듣기', 'Hear about this item'), () => handlers.onListen());
   chipListen.hidden = true;
   chip.append(chipText, resume, chipListen, chipEnd);
 
   // 살펴보는 유물의 해설 듣기
-  const offer = button('docent-offer', '도슨트 해설 듣기', () => handlers.onListen());
+  const offer = button('docent-offer', t('도슨트 해설 듣기', 'Hear the docent'), () => handlers.onListen());
   offer.hidden = true;
 
   root.append(invite, bar, chip, offer);
@@ -204,7 +209,10 @@ export function createDocentUi(handlers: {
       return inviteOpen;
     },
     showInvite(total, minutes) {
-      inviteBody.textContent = `유물 ${total}점을 차례로 찾아가 소리와 자막으로 설명해 드립니다. 약 ${minutes}분이 걸리고, 언제든 멈추고 직접 둘러볼 수 있습니다.`;
+      inviteBody.textContent = t(
+        `유물 ${total}점을 차례로 찾아가 소리와 자막으로 설명해 드립니다. 약 ${minutes}분이 걸리고, 언제든 멈추고 직접 둘러볼 수 있습니다.`,
+        `The docent visits ${total} items in turn and explains each with voice and captions. It takes about ${minutes} min, and you can pause and explore on your own at any time.`,
+      );
       invite.hidden = false;
       if (!inviteOpen) {
         window.addEventListener('keydown', onKey, true);
@@ -251,8 +259,8 @@ export function createDocentUi(handlers: {
 
       const total = `${state.stopNumber} / ${state.stopCount}`;
       if (phase === 'paused') {
-        chipText.textContent = mode.solo ? '해설을 멈췄습니다' : `도슨트가 기다리고 있습니다 · ${total}`;
-        resume.textContent = mode.solo ? '이어서 듣기' : '이어서 보기';
+        chipText.textContent = mode.solo ? t('해설을 멈췄습니다', 'Commentary paused') : t(`도슨트가 기다리고 있습니다 · ${total}`, `The docent is waiting · ${total}`);
+        resume.textContent = mode.solo ? t('이어서 듣기', 'Resume listening') : t('이어서 보기', 'Resume tour');
         return;
       }
 
@@ -262,10 +270,10 @@ export function createDocentUi(handlers: {
       caption.textContent = state.text;
       prev.hidden = next.hidden = !!mode.inspect;
       count.hidden = progress.hidden = !!mode.solo;
-      name.textContent = exhibit ? (mode.other ? `${exhibit.titleKo} ${NARRATING}` : exhibit.titleKo) : '도슨트';
+      name.textContent = exhibit ? (mode.other ? `${exhibit.titleLocal} ${NARRATING}` : exhibit.titleLocal) : t('도슨트', 'Docent');
       original?.remove();
       original = null;
-      if (exhibit && exhibit.title !== exhibit.titleKo) {
+      if (exhibit && exhibit.title !== exhibit.titleLocal) {
         original = el('span', 'docent-original', exhibit.title);
         nameLine.append(original);
       }

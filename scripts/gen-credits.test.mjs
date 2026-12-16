@@ -36,9 +36,10 @@ describe('creditsMarkdown', () => {
     expect(text.indexOf('## 도슨트 해설')).toBeLessThan(text.indexOf('## 건물과 거리, 소리'));
   });
 
-  it('생성기의 해설 문구는 화면의 UNOFFICIAL_NOTE 와 글자까지 같다', () => {
+  it('생성기의 해설 문구는 화면의 UNOFFICIAL_NOTE(한국어) 와 글자까지 같다', () => {
     const ui = readFileSync(new URL('../src/docent/ui.ts', import.meta.url), 'utf8');
-    const note = /UNOFFICIAL_NOTE = '([^']+)'/.exec(ui)?.[1];
+    // 화면 문구는 t(한국어, 영어) 로 적혀 있다. CREDITS.md 는 한국어로 만든다.
+    const note = /UNOFFICIAL_NOTE = t\(\s*'([^']+)'/.exec(ui)?.[1];
     expect(note).toBeTruthy();
     expect(text).toContain(note);
   });

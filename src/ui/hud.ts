@@ -1,11 +1,12 @@
 // 걷는 동안의 화면 표시: 지금 있는 박물관과 층, 층 이동, 가리킨 유물 이름, 할 수 있는 일 안내.
-import { ALL_MUSEUMS, countLabel, floorLabel, type MuseumDef, type MuseumId } from '../data/museums';
-import { THEME_ICONS, THEME_LABELS, type Theme } from './theme';
+import { ALL_MUSEUMS, countLabel, floorCount, floorLabel, type MuseumDef, type MuseumId } from '../data/museums';
+import { t } from '../i18n/lang';
+import { THEME_ICONS, THEME_LABELS, themeSwitchLabel, type Theme } from './theme';
 
 export const DISTRICT_NAME = 'MUSEUM DISTRICT';
 /** 예술의 거리에 있을 때 이름 아래에 적는 글 */
-export const ART_STREET_SUB = '해 질 녘의 거리';
-export const ART_STREET_NAME = '예술의 거리';
+export const ART_STREET_SUB = t('해 질 녘의 거리', 'A street at dusk');
+export const ART_STREET_NAME = t('예술의 거리', 'Art Street');
 
 /** 숫자 키(1–9)를 층 번호(0부터)로 바꾼다. 그 박물관에 없는 층과 다른 키는 null */
 export function floorFromKey(code: string, floors: number): number | null {
@@ -94,14 +95,14 @@ export function createHud(options: {
   const placeName = el('p', 'hud-place-name');
   const placeFloor = el('p', 'hud-place-floor');
   // 좁은 화면에서는 안내 바에 글자를 둘 자리가 없어, 전시 안내 버튼을 여기에 둔다.
-  const placeGuide = el('button', 'hud-place-guide', '전시 안내');
+  const placeGuide = el('button', 'hud-place-guide', t('전시 안내', 'Guide'));
   placeGuide.addEventListener('click', options.onGuide);
   // 좁은 화면에서는 안내 바의 거리 버튼 대신 여기에서 거리로 나간다 (박물관 안에서만 보인다).
-  const placeStreet = el('button', 'hud-place-street', '거리로 나가기');
+  const placeStreet = el('button', 'hud-place-street', t('거리로 나가기', 'Exit to the street'));
   placeStreet.addEventListener('click', options.onExit);
   placeStreet.hidden = true;
   // 좁은 화면에서는 바에 둘 자리가 없어 도슨트 버튼도 전시 안내 아래 이 칸에 둔다 (넓은 화면에서는 숨는다).
-  const placeDocent = el('button', 'hud-place-docent', '도슨트');
+  const placeDocent = el('button', 'hud-place-docent', t('도슨트', 'Docent'));
   placeDocent.hidden = true;
   // 누른 뒤 초점을 내려놓아 스페이스바(도슨트 멈춤)가 이 버튼을 다시 누르지 않게 한다(아래 상단 버튼도 같다).
   placeDocent.addEventListener('click', () => {
@@ -119,7 +120,7 @@ export function createHud(options: {
   // 위쪽 가운데: 안내 바. 지구의 다섯 박물관과 회화관 바로가기, 지도·화면 모드·메뉴를 한 띠에 묶는다.
   const bar = el('div', 'hud-bar');
   const nav = el('nav', 'hud-nav');
-  nav.setAttribute('aria-label', '박물관 바로가기');
+  nav.setAttribute('aria-label', t('박물관 바로가기', 'Museum shortcuts'));
   const navList = el('ol');
   nav.append(navList);
   const navItems = ALL_MUSEUMS.map((one) => {
@@ -132,15 +133,15 @@ export function createHud(options: {
     card.append(
       el('p', 'hud-nav-card-title', one.title),
       el('p', 'hud-nav-card-theme', one.theme),
-      el('p', 'hud-nav-card-meta', `${countLabel(one, options.counts[one.id])} · ${one.floors.length}개 층`),
+      el('p', 'hud-nav-card-meta', `${countLabel(one, options.counts[one.id])} · ${floorCount(one.floors.length)}`),
     );
     const actions = el('div', 'hud-nav-card-actions');
-    const enter = el('button', 'hud-nav-enter', '입장');
+    const enter = el('button', 'hud-nav-enter', t('입장', 'Enter'));
     enter.addEventListener('click', () => options.onEnter(one.id));
-    const here = el('button', 'hud-nav-guide', '전시 안내');
+    const here = el('button', 'hud-nav-guide', t('전시 안내', 'Guide'));
     here.addEventListener('click', options.onGuide);
     here.hidden = true;
-    const door = el('button', 'hud-nav-door', '문 앞으로');
+    const door = el('button', 'hud-nav-door', t('문 앞으로', 'To the door'));
     door.addEventListener('click', () => options.onTravel(one.id));
     actions.append(enter, here, door);
     card.append(actions);
@@ -153,8 +154,8 @@ export function createHud(options: {
   const street = el('button', 'hud-street');
   street.innerHTML =
     '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.6 3.5 3.5 16.5M12.4 3.5l4.1 13M10 4.5v2M10 9v2.2M10 13.8v2.2"/></svg>'; // 이 파일에 적어 둔 그림뿐이다.
-  const streetTip = el('span', 'hud-tip', '거리로 나가기');
-  street.append(el('span', 'hud-street-label', '거리'), streetTip);
+  const streetTip = el('span', 'hud-tip', t('거리로 나가기', 'Exit to the street'));
+  street.append(el('span', 'hud-street-label', t('거리', 'Street')), streetTip);
   street.addEventListener('click', () => {
     if (museum || inArt) options.onExit();
   });
@@ -189,16 +190,16 @@ export function createHud(options: {
   // 전시 안내는 아이콘만으로는 알아보기 어려워 이름을 늘 적어 둔다.
   const guide = el('button', 'hud-guide');
   guide.innerHTML = ICONS.guide; // 이 파일에 적어 둔 그림뿐이다.
-  guide.append(el('span', 'hud-guide-label', '전시 안내'));
-  const guideTip = el('span', 'hud-tip', '층과 전시실 보기');
+  guide.append(el('span', 'hud-guide-label', t('전시 안내', 'Guide')));
+  const guideTip = el('span', 'hud-tip', t('층과 전시실 보기', 'Floors and galleries'));
   guideTip.dataset.key = 'G';
   guide.append(guideTip);
-  guide.setAttribute('aria-label', '전시 안내 열기');
+  guide.setAttribute('aria-label', t('전시 안내 열기', 'Open the exhibition guide'));
   guide.addEventListener('click', options.onGuide);
   // 도슨트: 전시 안내 옆에 같은 모양으로 두고, 도슨트를 쓸 수 있을 때만 보인다.
   const docent = el('button', 'hud-docent');
   docent.innerHTML = ICONS.docent; // 이 파일에 적어 둔 그림뿐이다.
-  const docentLabel = el('span', 'hud-docent-label', '도슨트');
+  const docentLabel = el('span', 'hud-docent-label', t('도슨트', 'Docent'));
   docent.append(docentLabel);
   docent.hidden = true;
   docent.setAttribute('aria-pressed', 'false');
@@ -206,7 +207,7 @@ export function createHud(options: {
     options.onDocent?.();
     docent.blur();
   });
-  const map = tool('hud-map', ICONS.map, '지도', 'M');
+  const map = tool('hud-map', ICONS.map, t('지도', 'Map'), 'M');
   map.button.addEventListener('click', options.onMap);
   let theme = options.theme;
   const other = (): Theme => (theme === 'light' ? 'dark' : 'light');
@@ -215,20 +216,21 @@ export function createHud(options: {
   const showTheme = () => {
     themeTool.button.querySelector('svg')!.outerHTML = THEME_ICONS[other()];
     themeTool.tip.textContent = THEME_LABELS[other()];
-    themeTool.button.setAttribute('aria-label', `화면을 ${THEME_LABELS[other()]}`);
+    themeTool.button.setAttribute('aria-label', themeSwitchLabel(other()));
   };
   showTheme();
   let soundOn = options.sound;
-  const soundTool = tool('hud-sound-toggle', ICONS.sound, '소리 끄기');
+  const soundTool = tool('hud-sound-toggle', ICONS.sound, t('소리 끄기', 'Mute sound'));
   soundTool.button.addEventListener('click', () => options.onSound(!soundOn));
   const showSoundState = () => {
     soundTool.button.querySelector('svg')!.outerHTML = soundOn ? ICONS.sound : ICONS.muted;
-    soundTool.tip.textContent = soundOn ? '소리 끄기' : '소리 켜기';
-    soundTool.button.setAttribute('aria-label', soundOn ? '소리 끄기' : '소리 켜기');
+    const soundLabel = soundOn ? t('소리 끄기', 'Mute sound') : t('소리 켜기', 'Turn sound on');
+    soundTool.tip.textContent = soundLabel;
+    soundTool.button.setAttribute('aria-label', soundLabel);
   };
   showSoundState();
   let fullscreenOn = false;
-  const fullscreenTool = tool('hud-fullscreen', ICONS.fullscreen, '전체 화면', 'F');
+  const fullscreenTool = tool('hud-fullscreen', ICONS.fullscreen, t('전체 화면', 'Full screen'), 'F');
   // 누른 뒤 초점을 내려놓아, 이어서 누른 스페이스바나 Enter 가 이 버튼을 다시 누르지 않게 한다.
   fullscreenTool.button.addEventListener('click', () => {
     options.onFullscreen?.();
@@ -236,24 +238,24 @@ export function createHud(options: {
   });
   fullscreenTool.button.hidden = !options.onFullscreen;
   const showFullscreenState = () => {
-    const label = fullscreenOn ? '전체 화면 끝내기' : '전체 화면';
+    const label = fullscreenOn ? t('전체 화면 끝내기', 'Exit full screen') : t('전체 화면', 'Full screen');
     fullscreenTool.button.querySelector('svg')!.outerHTML = fullscreenOn ? ICONS.windowed : ICONS.fullscreen;
     fullscreenTool.tip.textContent = label;
     fullscreenTool.button.setAttribute('aria-label', label);
     fullscreenTool.button.setAttribute('aria-pressed', String(fullscreenOn));
   };
   showFullscreenState();
-  const menu = tool('hud-menu', ICONS.menu, '메뉴', 'Esc');
+  const menu = tool('hud-menu', ICONS.menu, t('메뉴', 'Menu'), 'Esc');
   menu.button.addEventListener('click', options.onMenu);
   tools.append(guide, docent, map.button, themeTool.button, soundTool.button, fullscreenTool.button, menu.button);
   bar.append(street, nav, tools);
 
-  const hint = el('p', 'hud-hint', '끌어서 둘러보고, 바닥을 눌러 걸어갑니다');
+  const hint = el('p', 'hud-hint', t('끌어서 둘러보고, 바닥을 눌러 걸어갑니다', 'Drag to look around, click the floor to walk'));
   hint.hidden = true;
   const sound = el('p', 'hud-sound');
   sound.setAttribute('role', 'status');
   sound.innerHTML = ICONS.sound;
-  sound.append(el('span', '', '소리와 함께 감상해 보세요. 전시관마다 다른 음악이 흐릅니다'));
+  sound.append(el('span', '', t('소리와 함께 감상해 보세요. 전시관마다 다른 음악이 흐릅니다', 'Try it with sound on. Each museum has its own music')));
   const room = el('div', 'hud-room');
   room.setAttribute('aria-live', 'polite');
   const roomTitle = el('p', 'hud-room-title');
@@ -294,26 +296,28 @@ export function createHud(options: {
       inArt = !next && artStreet;
       const room = inArt ? gallery : undefined;
       placeName.textContent = next ? `${next.no} ${next.name}` : room ? room.name : inArt ? ART_STREET_NAME : DISTRICT_NAME;
-      placeFloor.textContent = next ? `${floorLabel(floor)} · ${next.floors[floor]?.title ?? ''}` : room ? `${ART_STREET_NAME} · ${room.about}` : inArt ? ART_STREET_SUB : '박물관 지구 · 거리';
+      placeFloor.textContent = next ? `${floorLabel(floor)} · ${next.floors[floor]?.title ?? ''}` : room ? `${ART_STREET_NAME} · ${room.about}` : inArt ? ART_STREET_SUB : t('박물관 지구 · 거리', 'Museum district · street');
       const onStreet = !next && !inArt;
       street.classList.toggle('is-current', onStreet);
       if (onStreet) street.setAttribute('aria-current', 'true');
       else street.removeAttribute('aria-current');
-      street.setAttribute('aria-label', next ? '거리로 나가기' : inArt ? '박물관 지구로 나가기' : '거리 · 지금 있는 곳');
-      streetTip.textContent = inArt ? '박물관 지구로 나가기' : '거리로 나가기';
+      street.setAttribute('aria-label', next ? t('거리로 나가기', 'Exit to the street') : inArt ? t('박물관 지구로 나가기', 'Back to the museum district') : t('거리 · 지금 있는 곳', 'Street · you are here'));
+      streetTip.textContent = inArt ? t('박물관 지구로 나가기', 'Back to the museum district') : t('거리로 나가기', 'Exit to the street');
       placeStreet.hidden = onStreet;
       placeArt.hidden = !onStreet;
-      placeStreet.textContent = inArt ? '박물관 지구로 나가기' : '거리로 나가기';
+      placeStreet.textContent = inArt ? t('박물관 지구로 나가기', 'Back to the museum district') : t('거리로 나가기', 'Exit to the street');
       art.classList.toggle('is-current', inArt);
       if (inArt) art.setAttribute('aria-current', 'true');
       else art.removeAttribute('aria-current');
-      art.setAttribute('aria-label', inArt ? `${ART_STREET_NAME} · 지금 있는 곳` : `${ART_STREET_NAME}로 가기`);
+      art.setAttribute('aria-label', inArt ? t(`${ART_STREET_NAME} · 지금 있는 곳`, `${ART_STREET_NAME} · you are here`) : t(`${ART_STREET_NAME}로 가기`, `Go to ${ART_STREET_NAME}`));
       for (const one of navItems) {
         const current = one.museum === next;
         one.item.classList.toggle('is-current', current);
         if (current) one.button.setAttribute('aria-current', 'true');
         else one.button.removeAttribute('aria-current');
-        one.button.setAttribute('aria-label', current ? `${one.museum.no} ${one.museum.name} · 지금 있는 곳, 전시 안내 열기` : `${one.museum.no} ${one.museum.name} ${one.museum.title} 입장`);
+        one.button.setAttribute('aria-label', current
+            ? t(`${one.museum.no} ${one.museum.name} · 지금 있는 곳, 전시 안내 열기`, `${one.museum.no} ${one.museum.name} · you are here, open the exhibition guide`)
+            : t(`${one.museum.no} ${one.museum.name} ${one.museum.title} 입장`, `Enter ${one.museum.no} ${one.museum.name}, ${one.museum.title}`));
         one.enter.hidden = current;
         one.here.hidden = !current;
       }
@@ -368,7 +372,7 @@ export function createHud(options: {
     setDocent(state) {
       docent.hidden = state === 'hidden';
       docent.setAttribute('aria-pressed', String(state === 'on'));
-      const label = state === 'paused' ? '도슨트 이어서' : '도슨트';
+      const label = state === 'paused' ? t('도슨트 이어서', 'Resume docent') : t('도슨트', 'Docent');
       docentLabel.textContent = label;
       placeDocent.hidden = state === 'hidden';
       placeDocent.textContent = label;

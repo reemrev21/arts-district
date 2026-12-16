@@ -3,6 +3,7 @@ import type { DocentInfo } from './ui';
 import type { MuseumId } from '../data/museums';
 import type { Slot } from '../world/plan';
 import type { Box, Rect } from '../world/types';
+import { t } from '../i18n/lang';
 import { courseMinutes, type DocentScript } from './script';
 import { createNarrator, type Narrator } from './speech';
 import { loadDocentPrefs, nextRate, saveDocentPrefs } from './store';
@@ -112,7 +113,7 @@ const FRAME_MS = 1000 / 60;
 const REFIT_MS = 250;
 /** 도슨트 줄 밖의 도슨트 버튼(상단 바, 좁은 화면의 전시 안내 칸) */
 const DOCENT_BUTTONS = '.hud-docent, .hud-place-docent';
-const NO_VOICE = '이 기기에는 한국어 목소리가 없어 자막으로만 진행합니다.';
+const NO_VOICE = t('이 기기에는 한국어 목소리가 없어 자막으로만 진행합니다.', 'This device has no English voice, so the tour runs with captions only.');
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const easeOut = (k: number) => 1 - (1 - k) ** 3;

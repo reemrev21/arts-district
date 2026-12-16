@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { validateManifest } from '../src/data/validate.ts';
-import { validateDocent } from '../src/docent/script.ts';
+import { PACING, sameCourses, validateDocent } from '../src/docent/script.ts';
 import { validatePaintings } from '../src/data/validatePaintings.ts';
 
 const root = new URL('../', import.meta.url);
@@ -46,6 +46,19 @@ if (!existsSync(docentPath)) {
   }
 }
 
+// 영어 대본: 한국어 대본과 같은 검사를 영어의 문장 길이·읽는 속도로 하고, 정류장이 한국어 대본과 같아야 한다.
+const docentEnPath = new URL('data/docent.en.json', root);
+let docentEn;
+if (!existsSync(docentEnPath)) {
+  errors.push('data/docent.en.json 이 없습니다');
+} else {
+  try {
+    docentEn = JSON.parse(readFileSync(docentEnPath, 'utf8'));
+  } catch (error) {
+    errors.push(`data/docent.en.json 을 읽을 수 없습니다: ${error.message}`);
+  }
+}
+
 // 그림 매니페스트. 그림을 아직 모으지 않은 저장소에는 없을 수 있다.
 const paintingsPath = new URL('data/paintings.json', root);
 let paintings = [];
@@ -72,6 +85,11 @@ if (existsSync(paintingsPath)) {
 if (docent !== undefined) {
   const pictures = existsSync(paintingsPath) ? paintings.filter((one) => one && typeof one === 'object') : undefined;
   errors.push(...validateDocent(docent, items, pictures));
+}
+if (docentEn !== undefined) {
+  const pictures = existsSync(paintingsPath) ? paintings.filter((one) => one && typeof one === 'object') : undefined;
+  errors.push(...validateDocent(docentEn, items, pictures, PACING.en).map((error) => `docent.en › ${error}`));
+  if (docent !== undefined) errors.push(...sameCourses(docent, docentEn).map((error) => `docent.en › ${error}`));
 }
 
 if (errors.length) {
