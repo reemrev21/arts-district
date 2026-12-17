@@ -3,6 +3,7 @@ import { ALL_MUSEUMS, countLabel, floorCount, floorLabel, type MuseumDef, type M
 import { t } from '../i18n/lang';
 import { THEME_ICONS, THEME_LABELS, themeSwitchLabel, type Theme } from './theme';
 
+/** 박물관 다섯 곳이 모인 구역의 이름. 사이트 이름(SITE_NAME)과는 따로다 */
 export const DISTRICT_NAME = 'MUSEUM DISTRICT';
 /** 예술의 거리에 있을 때 이름 아래에 적는 글 */
 export const ART_STREET_SUB = t('해 질 녘의 거리', 'A street at dusk');

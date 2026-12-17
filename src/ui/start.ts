@@ -3,8 +3,8 @@
 import { ALL_MUSEUMS, MUSEUMS, countLabel, pieceCount, type MuseumId } from '../data/museums';
 import { t } from '../i18n/lang';
 import { MUSEUM_TINT } from '../world/emblem';
+import { SITE_NAME } from '../site';
 import { CREDITS_TITLE, CREDITS_URL, DISCLAIMER } from './credits';
-import { DISTRICT_NAME } from './hud';
 import { languageSwitch } from './langSwitch';
 
 export interface Start {
@@ -50,8 +50,8 @@ const SOURCES: { holder: string; links: [string, string][] }[] = [
     ],
   },
 ];
-/** 제목: 지구 이름을 낱말로 나눠 적는다 (대소문자는 글꼴에 맞춰 화면에서만 바꾼다) */
-const TITLE = DISTRICT_NAME.split(' ').map((word) => word[0] + word.slice(1).toLowerCase());
+/** 제목: 사이트 이름을 낱말로 나눠 적는다 */
+const TITLE = SITE_NAME.split(' ');
 const CHANGE_NOTE = t(
   '모델은 화면에 맞게 형식과 용량을 바꿔 실었고, 유물마다 소장처와 원본 주소를 함께 적습니다.',
   'The models were converted in format and reduced in size for the screen, and each artifact is shown with its holder and a link to the original.',

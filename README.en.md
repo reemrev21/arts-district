@@ -1,8 +1,8 @@
-# Museum District
+# Arts District
 
 [한국어](README.md) | **English**
 
-A virtual museum district you walk through in the browser, built from openly licensed 3D scans of museum objects and CC0 paintings. Walk into the museums that line the plaza and streets, move between floors and rooms, and pick any object to read about it, rotate it and zoom in. Nothing to install.
+A virtual arts district you can walk through in the browser: museums, galleries and paintings built from open 3D scans and CC0 artworks. It has two parts: the museum district, where five museums gather, and Art Street, with its galleries and painting museum. Walk into the museums that line the plaza and streets, move between floors and rooms, and pick any object to read about it, rotate it and zoom in. Nothing to install.
 
 > This site is an unofficial virtual museum built with open 3D data. It is not an official service of the Smithsonian Institution or the Korea Heritage Service.
 
@@ -83,8 +83,8 @@ Enter a gallery with "들어가기" (enter) at its door and leave with "거리�
 | Chrome | Only to capture screens with `npm run shots` |
 
 ```bash
-git clone https://github.com/reemrev21/Museum-District.git
-cd Museum-District
+git clone https://github.com/reemrev21/Arts-District.git
+cd Arts-District
 npm install
 npm run dev       # open the address it prints
 ```

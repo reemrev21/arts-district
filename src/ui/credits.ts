@@ -4,6 +4,7 @@ import { EXTERNAL_REL, externalUrl } from '../data/links';
 import { MUSEUMS } from '../data/museums';
 import type { PaintingInfo } from '../data/paintings';
 import { t } from '../i18n/lang';
+import { SITE_NAME } from '../site';
 import { languageSwitch } from './langSwitch';
 
 export const DISCLAIMER = t(
@@ -201,7 +202,7 @@ export function renderCreditsPage(catalog: ExhibitInfo[], street: StreetSource[]
   const root = el('main', 'credits-page');
   const nav = el('nav', 'credits-nav');
   nav.setAttribute('aria-label', t('사이트', 'Site'));
-  const home = el('a', 'credits-home', t('Museum District 로 돌아가기', 'Back to Museum District'));
+  const home = el('a', 'credits-home', t(`${SITE_NAME} 로 돌아가기`, `Back to ${SITE_NAME}`));
   home.href = '/';
   nav.append(home, languageSwitch('credits-lang'));
   root.append(nav, renderCredits(catalog, street, paintings));

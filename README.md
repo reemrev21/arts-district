@@ -1,8 +1,8 @@
-# Museum District
+# Arts District
 
 **한국어** | [English](README.en.md)
 
-공개된 3D 스캔 유물과 CC0 회화를 걸어 다니며 볼 수 있는 가상 박물관 지구입니다. 광장과 거리를 따라 선 박물관에 걸어 들어가 층과 전시실을 둘러보고, 유물을 고르면 설명과 함께 돌려 보고 확대·축소할 수 있습니다. 설치 없이 브라우저에서 열립니다.
+브라우저에서 걸어 다니는 가상의 예술 동네입니다. 공개된 3D 스캔 유물과 CC0 그림으로 만든 박물관·화랑·회화관이 있고, 박물관 다섯 곳이 모인 박물관 지구와 화랑·회화관이 있는 예술의 거리로 나뉩니다. 광장과 거리를 따라 선 박물관에 걸어 들어가 층과 전시실을 둘러보고, 유물을 고르면 설명과 함께 돌려 보고 확대·축소할 수 있습니다. 설치 없이 브라우저에서 열립니다.
 
 > 이 사이트는 공개 3D 데이터를 활용한 비공식 가상 박물관이며, 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.
 
@@ -83,8 +83,8 @@
 | Chrome | `npm run shots` 로 화면을 찍을 때만 |
 
 ```bash
-git clone https://github.com/reemrev21/Museum-District.git
-cd Museum-District
+git clone https://github.com/reemrev21/Arts-District.git
+cd Arts-District
 npm install
 npm run dev       # 안내되는 주소를 브라우저로 엽니다
 ```

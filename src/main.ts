@@ -64,7 +64,7 @@ applyDocumentLang(
   lang === 'en'
     ? {
         description:
-          'An unofficial virtual museum you can walk through, built from public 3D artifacts from Smithsonian Open Access (CC0) and Korea Heritage Service public data (KOGL Type 1). It is not an official service of either institution.',
+          'A virtual arts district you can walk through in the browser: museums, galleries and paintings built from open 3D scans and CC0 artworks. It is not an official service of the Smithsonian Institution or the Korea Heritage Service.',
       }
     : undefined,
 );

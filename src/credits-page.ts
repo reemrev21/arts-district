@@ -6,15 +6,16 @@ import './style.css';
 import { renderCreditsPage } from './ui/credits';
 import { applyPageTheme, loadTheme } from './ui/theme';
 import { applyDocumentLang, lang } from './i18n/lang';
+import { SITE_NAME } from './site';
 import { CREDITS_TITLE } from './ui/credits';
 
 applyPageTheme(loadTheme());
 applyDocumentLang(
   lang === 'en'
     ? {
-        title: `${CREDITS_TITLE} · Museum District`,
+        title: `${CREDITS_TITLE} · ${SITE_NAME}`,
         description:
-          'Sources and licenses of the 3D artifacts shown in Museum District. This site is an unofficial virtual museum and is not an official service of the Smithsonian Institution or the Korea Heritage Service.',
+          `Sources and licenses of the 3D artifacts shown in ${SITE_NAME}. This site is an unofficial virtual museum and is not an official service of the Smithsonian Institution or the Korea Heritage Service.`,
       }
     : undefined,
 );
