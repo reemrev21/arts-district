@@ -3,7 +3,8 @@
 // 글꼴 파일 @fontsource-variable/bodoni-moda/files/bodoni-moda-latin-opsz-normal.woff2 를 fontTools 로
 // 아래 광학 크기(opsz)에서 고정한 뒤 'A' 를 SVG 경로로 뽑았다(단위 2000/em, y 는 위쪽이 +).
 //
-// - 큰 아이콘(apple-touch-icon): 시작 화면 워드마크가 쓰는 opsz 96 의 실루엣 그대로.
+// - 큰 아이콘(apple-touch-icon): 시작 화면 워드마크가 쓰는 opsz 96 의 실루엣에 같은 색 외곽선을 조금 더했다.
+//   opsz 96 의 가는 획은 홈 화면 크기(60pt 안팎)에서 거의 보이지 않는다.
 // - 작은 아이콘(favicon.svg, favicon.ico): opsz 11 에 같은 색 외곽선을 더해 가장 얇은 획을 조금 두껍게 했다.
 //   opsz 96 의 가는 획은 16px 에서 사라져 A 가 사선 하나로만 보인다.
 //
@@ -51,7 +52,7 @@ export function iconSvg(glyph, { size, fill, extra = 0 }) {
 // 32 칸 격자에 글자 높이 24(fill 0.75): 16px 에서 꼭짓점이 2px, 바닥 세리프가 14px 경계에 맞는다.
 const SMALL = iconSvg('text', { size: 32, fill: 0.75, extra: 40 });
 // iOS 가 모서리를 둥글게 잘라 내므로 여백을 더 둔다.
-const LARGE = iconSvg('display', { size: 180, fill: 0.6 });
+const LARGE = iconSvg('display', { size: 180, fill: 0.6, extra: 24 });
 
 const png = (svg, px) => sharp(Buffer.from(svg), { density: 72 * (px / 32) * 4 }).resize(px, px).png().toBuffer();
 
