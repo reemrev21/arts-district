@@ -1134,7 +1134,7 @@ export function buildInterior(plan: InteriorPlan, kit?: Promise<FacadeKit>, stre
           for (const { layout, y } of gardens) {
             const { tree } = layout;
             const at: Inst = { p: [tree.x, y, tree.z], s: tree.s, yaw: tree.yaw, c: new Color().setHSL(0.24, 0.3, 0.86) };
-            green.add(instanced(parts.part('tree_round_b', 'bark'), parts.barkMat, [at]), instanced(parts.part('tree_round_b', 'leaves'), parts.leafMat, [at]));
+            green.add(instanced(parts.part('tree_garden', 'bark'), parts.barkMat, [at]), instanced(parts.part('tree_garden', 'leaves'), parts.leafMat, [at]));
             const shrubs = layout.shrubs.map<Inst>(({ x, z, s, yaw }) => ({ p: [x, y + 0.5 * s, z], s: s * 0.75, yaw, c: new Color().setHSL(0.22 + tint() * 0.08, 0.3, 0.78 + tint() * 0.12) }));
             green.add(instanced(parts.part('shrub', 'leaves'), parts.leafMat, shrubs), instanced(parts.part('shrub', 'shrub_core'), mat(null, 0x2c4420, { roughness: 1 }), shrubs));
             const tufts = layout.tufts.map<Inst>(({ x, z, s, yaw }) => ({ p: [x, y, z], s, yaw, c: new Color().setHSL(0.27 + tint() * 0.06, 0.42 + tint() * 0.12, 0.17 + tint() * 0.08) }));

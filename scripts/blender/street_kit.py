@@ -494,6 +494,126 @@ def conifer(name, seed, height=6.4, base=1.3, reach=2.0, lite=False):
     return mb.build(name, ['bark', 'leaves'])
 
 
+def garden_tree(name, seed, lite=False):
+    """안마당 가운데에 한 그루 서는 느티나무. 실제 크기(키 약 10 m)로 만들어 그대로 세운다.
+    - 줄기는 곧은 기둥이 아니라 굽으며 올라가고, 밑동이 벌어져 뿌리가 이끼 둔덕 위로 드러난다.
+    - 큰 가지는 한 높이에서 한꺼번에 나지 않고 줄기를 따라 어긋나게 나서 위로 휘어 오른다.
+    - 잔가지는 좌우로 어긋나게 나서 옆으로 펼쳐지고 끝이 조금 처진다. 잎은 그 잔가지를 따라 작은 판으로 층층이 붙는다.
+    lite 는 낮은 품질용: 가는 가지를 빼고 잎 판을 크고 적게 쓴다 (같은 씨앗이라 수형은 같다)."""
+    if lite:
+        name += '_lite'
+    rnd = random.Random(seed)
+    mb = MeshB()
+    up = Vector((0, 0, 1))
+    # 나무가 선 이끼 둔덕의 높이 (src/world/courtyard.ts 의 mounds 마지막 것: 반지름 1.9, 높이는 그 0.2 배)
+    mound = lambda r: 0.38 * math.sqrt(max(0.0, 1 - (r / 1.9) ** 2))
+    foot = mound(0)
+    G = dict(
+        children=(9, 6, 4), start=(0.24, 0.25, 0.22), angle=((38, 66), (36, 62), (40, 68)), ratio=(0.64, 0.52, 0.5),
+        taper=(0.84, 0.8, 0.82, 0.85), wobble=(0.045, 0.06, 0.08, 0.1), lift=(0.03, 0.075, 0.03, 0.0), droop=(0.0, 0.03, 0.05, 0.09),
+        sides=((7, 5, 3, 3) if lite else (14, 8, 5, 3)), step=((0.5, 0.45, 0.4, 0.3) if lite else (0.22, 0.3, 0.3, 0.24)),
+    )
+    sprays = []  # (자리, 가지 방향): 잎이 붙을 곳
+    tubes = 0
+
+    def bough(start, direction, length, radius, depth, phase):
+        nonlocal tubes
+        segs = max(3, int(length / G['step'][depth]))
+        d = direction.normalized()
+        p = start.copy()
+        pts, radii, dirs = [p.copy()], [radius], [d.copy()]
+        for i in range(segs):
+            t = (i + 1) / segs
+            bend = Vector((math.sin(t * 5.2 + phase) * 0.06, math.cos(t * 4.1 + phase * 1.7) * 0.05, 0)) if depth == 0 else Vector((0, 0, 0))
+            noise = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))) * G['wobble'][depth]
+            d = (d + noise + bend + up * (G['lift'][depth] * (1 - t) - G['droop'][depth] * t * t)).normalized()
+            p = p + d * (length / segs)
+            pts.append(p.copy())
+            dirs.append(d.copy())
+            r = radius * (1 - t * G['taper'][depth])
+            if depth == 0:
+                # 밑동이 둔덕 위에서 벌어진다.
+                r *= 1 + 0.7 * math.exp(-max(0.0, p.z - foot) / 0.3)
+            radii.append(max(0.007, r))
+        if depth == 0:
+            radii[0] = radii[1] * 1.05
+        if not (lite and depth >= 2):
+            mb.tube(pts, radii, G['sides'][depth], 0, u_tiles=max(1, round(math.tau * radius)), v0=rnd.random() * 3)
+            tubes += 1
+        if depth == 3:
+            for i in range(max(1, round(segs * 0.3)), segs + 1):
+                sprays.append((pts[i], dirs[i]))
+            return
+        sprays.append((pts[-1], dirs[-1]))
+        count = G['children'][depth]
+        turn = rnd.random() * math.tau
+        for c in range(count):
+            t = G['start'][depth] + (0.96 - G['start'][depth]) * (c + rnd.uniform(0.1, 0.9)) / count
+            i = min(segs, max(1, round(t * segs)))
+            axis = dirs[i]
+            if depth == 0:
+                # 줄기에서는 돌아가며 난다 (황금각).
+                perp = axis.cross(Vector((1, 0, 0))).normalized()
+                perp = Matrix.Rotation(turn + c * 2.39996 + rnd.uniform(-0.25, 0.25), 3, axis) @ perp
+            else:
+                # 가지에서는 좌우로 어긋나게 나서 옆으로 펼쳐진다.
+                side = axis.cross(up)
+                side = side.normalized() if side.length > 0.05 else Vector((1, 0, 0))
+                perp = Matrix.Rotation(rnd.gauss(0, 0.45), 3, axis) @ (side * (1 if c % 2 else -1))
+            lo, hi = G['angle'][depth]
+            # 아래쪽 가지일수록 더 벌어진다.
+            angle = math.radians(hi - (hi - lo) * t + rnd.uniform(-6, 6))
+            child = axis * math.cos(angle) + perp * math.sin(angle)
+            grow = length * G['ratio'][depth] * (1 - 0.42 * t if depth == 0 else 1 - 0.4 * t) * rnd.uniform(0.85, 1.15)
+            # 가지가 난 자리에서 줄기 속으로 조금 들어가 이음매가 뜨지 않게 한다.
+            bough(pts[i] - child * radii[i] * 0.4, child, grow, radii[i] * (0.56 if depth == 0 else 0.6), depth + 1, 0)
+
+    lean = Vector((rnd.uniform(-0.07, 0.07), rnd.uniform(-0.07, 0.07), 1))
+    bough(Vector((0, 0, -0.08)), lean, 8.4, 0.3, 0, rnd.random() * math.tau)
+
+    # 드러난 뿌리: 밑동에서 둔덕을 타고 내려가 흙에 묻힌다.
+    roots = 5 if lite else 7
+    for k in range(roots):
+        a = k / roots * math.tau + rnd.uniform(-0.3, 0.3)
+        reach = rnd.uniform(0.85, 1.55)
+        size = rnd.uniform(0.075, 0.12)
+        pts, radii = [], []
+        steps = 4 if lite else 8
+        for i in range(steps + 1):
+            t = i / steps
+            r = 0.14 + reach * t
+            a2 = a + math.sin(t * 3.1 + k * 1.9) * 0.22
+            rad = size * (1 - t) ** 0.8 + 0.015
+            z = mound(r) + 0.42 * math.exp(-r / 0.24) - rad * 0.45 * min(1, t * 3) - 0.16 * t ** 3
+            pts.append(Vector((math.cos(a2) * r, math.sin(a2) * r, z)))
+            radii.append(rad)
+        mb.tube(pts, radii, 5 if lite else 8, 0, u_tiles=1, v0=rnd.random() * 3)
+
+    bark_faces = len(mb.f)
+    # 잎: 잔가지를 따라 좌우로 번갈아 붙인다. 위를 보는 판과 바깥을 보는 판을 섞어, 밑에서 올려다봐도 옆에서 봐도 판의 날이 아니라 잎이 보이게 한다.
+    centre = Vector((0, 0, 6.2))
+    size = 1.25 if lite else 0.7
+    for index, (p, d) in enumerate(sprays):
+        if lite and index % 3:
+            continue
+        side = d.cross(up)
+        side = side.normalized() if side.length > 0.05 else Vector((1, 0, 0))
+        away = (p - centre).normalized()
+        for k in range(1 if lite else 4):
+            sign = 1 if (index + k) % 2 else -1
+            at = p + side * (sign * rnd.uniform(0.08, 0.42)) + d * rnd.uniform(-0.12, 0.2) + up * rnd.uniform(-0.14, 0.1)
+            if k == 0:
+                out = up * 0.9 + away * 0.35
+            elif k == 1:
+                out = away + up * 0.25
+            else:
+                out = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 0.6) + 0.3))
+            card(mb, rnd, at, out, size * rnd.uniform(0.72, 1.2), 0, flat=0.5)
+    cards = len(mb.f) - bark_faces
+    print('TREE', name, 'tubes', tubes, 'cards', cards, 'tris', bark_faces * 2 + cards * 4)
+    return mb.build(name, ['bark', 'leaves'])
+
+
 def shrub():
     """반지름 1 의 둥근 관목 (놓을 때 크기를 맞춘다). 속은 어두운 덩어리로 채워 비쳐 보이지 않게 한다."""
     rnd = random.Random(9)
@@ -667,6 +787,7 @@ for lite in (False, True):
     broadleaf('tree_round_b', 12, 0, 2.7, (0.15, -0.1, 4.5), (2.35, 2.55, 2.0), dict(ROUND, limbs=4, spread=(26, 50)), 1, 430, 0.82, lite)
     broadleaf('tree_tall', 13, 1, 2.7, (0, 0, 6.0), (1.7, 1.7, 3.5), TALL, 1, 420, 0.78, lite, lobe_count=13, lobe_r=0.8)
     conifer('tree_pine', 14, lite=lite)
+    garden_tree('tree_garden', 31, lite)
 LITE = False
 tuft()
 shrub()

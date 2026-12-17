@@ -224,5 +224,6 @@ export function gardenLayout([x0, z0, x1, z1]: Rect): Garden {
       tuft(one.x + Math.cos(a) * r, one.z + Math.sin(a) * r);
     }
   }
-  return { tree: { x: cx, z: cz, s: 1.5, yaw: 0.7 }, stones, rocks, lanterns, mounds, shrubs, tufts };
+  // 나무 모델(tree_garden)은 실제 크기로 만들어져 있어 키우지 않는다.
+  return { tree: { x: cx, z: cz, s: 1, yaw: 0.7 }, stones, rocks, lanterns, mounds, shrubs, tufts };
 }
