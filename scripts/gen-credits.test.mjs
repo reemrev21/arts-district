@@ -23,25 +23,43 @@ describe('creditsMarkdown', () => {
     expect(line).toContain('2026-11-10');
   });
 
-  it('비공식 사이트 고지와 두 라이선스 안내가 있다', () => {
+  it('비공식 사이트 고지와 두 라이선스 안내가 두 언어로 있다', () => {
     expect(text).toContain('비공식');
+    expect(text).toContain('It is not an official service of the Smithsonian Institution or the Korea Heritage Service.');
+    expect(text).toContain('KOGL Type 1');
     expect(text).toContain('CC0');
     expect(text).toContain('공공누리 제1유형');
   });
 
   it('도슨트 해설이 고쳐 쓴 비공식 해설이며 내장 음성 합성으로 재생됨을 밝힌다', () => {
-    expect(text).toContain('## 도슨트 해설');
+    expect(text).toContain('## Docent commentary · 도슨트 해설');
     expect(text).toContain('도슨트 해설은 각 유물의 출처 설명을 이 사이트가 간추려 고쳐 쓴 것이며, 소장 기관의 공식 해설이 아닙니다.');
     expect(text).toContain('방문자 기기의 내장 음성 합성');
-    expect(text.indexOf('## 도슨트 해설')).toBeLessThan(text.indexOf('## 건물과 거리, 소리'));
+    expect(text).toContain('speech synthesis built into the visitor’s device');
+    expect(text.indexOf('도슨트 해설')).toBeLessThan(text.indexOf('건물과 거리, 소리'));
   });
 
-  it('생성기의 해설 문구는 화면의 UNOFFICIAL_NOTE(한국어) 와 글자까지 같다', () => {
+  it('생성기의 해설 문구는 화면의 UNOFFICIAL_NOTE 두 언어와 글자까지 같다', () => {
     const ui = readFileSync(new URL('../src/docent/ui.ts', import.meta.url), 'utf8');
-    // 화면 문구는 t(한국어, 영어) 로 적혀 있다. CREDITS.md 는 한국어로 만든다.
-    const note = /UNOFFICIAL_NOTE = t\(\s*'([^']+)'/.exec(ui)?.[1];
-    expect(note).toBeTruthy();
-    expect(text).toContain(note);
+    // 화면 문구는 t('한국어', "영어") 로 적혀 있다.
+    const [, ko, en] = /UNOFFICIAL_NOTE = t\(\s*'([^']+)',\s*"([^"]+)"/.exec(ui) ?? [];
+    expect(ko).toBeTruthy();
+    expect(en).toBeTruthy();
+    expect(text).toContain(ko);
+    expect(text).toContain(en);
+  });
+
+  it('영어 문단 바로 아래에 한국어 문단이 온다', () => {
+    const lines = text.split('\n');
+    const en = lines.indexOf('This site is an unofficial virtual museum built with open 3D data. It is not an official service of the Smithsonian Institution or the Korea Heritage Service.');
+    expect(en).toBeGreaterThan(0);
+    expect(lines[en + 2]).toBe('이 사이트는 공개 3D 데이터를 활용한 비공식 가상 박물관이며, 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.');
+  });
+
+  it('박물관 번호와 이름은 사이트와 같다', () => {
+    expect(text).toContain('### 01 HERITAGE · Korean Heritage · 한국 국가유산관 (1)');
+    expect(text).toContain('### 05 COSMOS · Space & Science · 우주·과학관 (2)');
+    expect(text.indexOf('01 HERITAGE')).toBeLessThan(text.indexOf('05 COSMOS'));
   });
 
   it('제목의 마크다운 기호는 글자로 남긴다', () => {
@@ -52,11 +70,11 @@ describe('creditsMarkdown', () => {
     const lineOf = (sourceUrl) => creditsMarkdown([item({ sourceUrl })]).split('\n').find((line) => line.startsWith('- '));
 
     it('https 주소는 그대로 링크로 적는다', () => {
-      expect(lineOf('https://n2t.net/ark:/65665/ng49ca746a5')).toContain('원본 <https://n2t.net/ark:/65665/ng49ca746a5> /');
+      expect(lineOf('https://n2t.net/ark:/65665/ng49ca746a5')).toContain('/ <https://n2t.net/ark:/65665/ng49ca746a5> /');
     });
 
     it('http 주소는 https 로 적는다', () => {
-      expect(lineOf('http://n2t.net/ark:/65665/ys7e9eeb878')).toContain('원본 <https://n2t.net/ark:/65665/ys7e9eeb878> /');
+      expect(lineOf('http://n2t.net/ark:/65665/ys7e9eeb878')).toContain('/ <https://n2t.net/ark:/65665/ys7e9eeb878> /');
     });
 
     it.each([
@@ -67,7 +85,7 @@ describe('creditsMarkdown', () => {
     ])('%s 는 링크로 적지 않는다', (_label, sourceUrl) => {
       const line = lineOf(sourceUrl);
       expect(line).not.toMatch(/<[a-z]+:/i);
-      expect(line).toContain('/ 확인일 2026-11-10');
+      expect(line).toMatch(/ \/ 2026-11-10$/);
     });
 
     it('링크 밖으로 새는 글자가 든 주소는 링크로 적지 않고, 다른 링크나 태그를 만들지 못한다', () => {
@@ -96,13 +114,13 @@ describe('creditsMarkdown', () => {
     const withStreet = creditsMarkdown([item({})], street);
 
     it('거리의 외부 자료가 있으면 "거리에 쓴 공개 자료" 항목에 자료마다 이름·페이지 링크·CC0·확인한 날짜가 실린다', () => {
-      expect(withStreet).toContain('## 거리에 쓴 공개 자료');
+      expect(withStreet).toContain('## Open materials used on the street · 거리에 쓴 공개 자료');
       const lines = withStreet.split('\n').filter((line) => line.startsWith('* '));
       expect(lines).toHaveLength(2);
       expect(lines[0]).toContain('Cobble A');
       expect(lines[0]).toContain('<https://example.org/cobble_a>');
-      expect(lines[0]).toContain('CC0 (퍼블릭 도메인)');
-      expect(lines[0]).toContain('확인일 2026-11-12');
+      expect(lines[0]).toContain('CC0 (public domain · 퍼블릭 도메인)');
+      expect(lines[0]).toMatch(/ \/ 2026-11-12$/);
       expect(lines[1]).toContain('Wall \\[B\\]');
       expect(withStreet).toContain('<https://example.org/license>');
     });
@@ -144,21 +162,21 @@ describe('creditsMarkdown', () => {
     const withPaintings = creditsMarkdown([item({})], [], paintings);
 
     it('그림마다 "+ " 로 시작하는 줄이 하나씩 있고 작가·출처표시·라이선스·원본·확인일을 싣는다', () => {
-      expect(withPaintings).toContain('## 전시 그림 2점');
+      expect(withPaintings).toContain('## Paintings on display (2) · 전시 그림 2점');
       const lines = withPaintings.split('\n').filter((line) => line.startsWith('+ '));
       expect(lines).toHaveLength(2);
       expect(lines[0]).toContain('Roses \\[study\\]');
       expect(lines[0]).toContain('Walter Shirlaw, born Paisley, Scotland 1838-died Madrid, Spain 1909');
       expect(lines[0]).toContain('before 1888');
       expect(lines[0]).toContain('Smithsonian American Art Museum, Smithsonian Open Access (CC0)');
-      expect(lines[0]).toContain('CC0 (퍼블릭 도메인)');
-      expect(lines[0]).toContain('원본 <https://example.org/p/a>');
-      expect(lines[0]).toContain('확인일 2026-11-13');
+      expect(lines[0]).toContain('CC0 (public domain · 퍼블릭 도메인)');
+      expect(lines[0]).toContain('/ <https://example.org/p/a> /');
+      expect(lines[0]).toMatch(/ \/ 2026-11-13$/);
     });
 
     it('그림의 줄은 유물의 "- " 줄 수와 유물 건수 제목을 바꾸지 않는다', () => {
       expect(withPaintings.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(1);
-      expect(withPaintings).toContain('## 전시 유물 1건');
+      expect(withPaintings).toContain('## Artifacts on display (1) · 전시 유물 1건');
     });
 
     it('그림을 어떻게 골랐고 무엇을 바꿨는지 밝힌다', () => {
