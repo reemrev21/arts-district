@@ -12,7 +12,7 @@ A virtual arts district you can walk through in the browser: museums, galleries 
 - **Docent tour**: walks you from object to object with subtitles and speech
 - **A hand-built city**: the buildings, landscaping, sky, ambient sound and music are all produced by the code and Blender scripts in this repository
 
-The site's interface and the docent narration are available in Korean and English. The site opens in your browser's language; switch with the language buttons on the start screen and the credits page, or in the menu's settings (adding `?lang=en` to the address also works).
+The site's interface and the docent narration are available in Korean and English. The site opens in English unless you have chosen otherwise (it does not follow the browser's language); switch with the language buttons on the start screen and the credits page, or in the menu's settings (adding `?lang=en` to the address also works).
 
 ## Contents
 
@@ -237,7 +237,7 @@ Object data is split into a list and the model files, and the two are kept in di
 
 Korean titles and descriptions of the Smithsonian objects and the Korean names of holding institutions are kept separately in `data/translations.ko.json` and merged with the list for display (`src/data/catalog.ts`). In English, the English titles, descriptions and holder names of the Korea Heritage Service objects come from `data/translations.en.json`, and Smithsonian objects and paintings show their original English text. Attribution lines stay in their original wording in both languages.
 
-Interface text lives in `src/i18n/`. `lang.ts` picks the language once when the page opens (`?lang=` in the address → saved choice → browser language), and each string is written as `t(korean, english)`. Switching language saves the choice and reloads the page. `words.ts` maps the Korean fact labels set by the collection scripts and the Art Street sign text to English for display only.
+Interface text lives in `src/i18n/`. `lang.ts` picks the language once when the page opens (`?lang=` in the address → saved choice → English), and each string is written as `t(korean, english)`. Switching language saves the choice and reloads the page. `words.ts` maps the Korean fact labels set by the collection scripts and the Art Street sign text to English for display only.
 
 ### Model files
 
@@ -333,7 +333,7 @@ The third-party materials and libraries in the table above are not covered by th
 - **도슨트**: 유물을 차례로 찾아가며 자막과 소리로 설명
 - **직접 만든 거리**: 건물·조경·하늘·환경음·음악은 이 저장소의 코드와 Blender 스크립트가 만든 것
 
-화면의 글과 도슨트 해설은 한국어와 영어로 볼 수 있습니다. 브라우저 언어를 따라 열리고, 시작 화면·출처 페이지의 언어 버튼이나 메뉴의 설정에서 바꿀 수 있습니다(주소에 `?lang=en` 을 붙여도 됩니다).
+화면의 글과 도슨트 해설은 한국어와 영어로 볼 수 있습니다. 고른 적이 없으면 브라우저 언어와 상관없이 영어로 열리고, 시작 화면·출처 페이지의 언어 버튼이나 메뉴의 설정에서 바꿀 수 있습니다(주소에 `?lang=en` 을 붙여도 됩니다).
 
 ## 목차
 
@@ -558,7 +558,7 @@ docs/                설계·계획 문서
 
 스미스소니언 유물의 한국어 제목·설명과 소장처 이름은 `data/translations.ko.json` 에 따로 두고, 화면에 낼 때 목록과 합칩니다(`src/data/catalog.ts`). 영어 화면에서는 국가유산청 유물의 영어 제목·설명과 소장처 이름을 `data/translations.en.json` 에서 가져오고, 스미스소니언 유물과 그림은 원문(영어)을 그대로 보입니다. 출처 표기 문구는 어느 언어 화면에서든 원문 그대로 둡니다.
 
-화면의 글은 `src/i18n/` 에 있습니다. `lang.ts` 가 페이지를 열 때 언어를 한 번 정하고(주소의 `?lang=` → 저장한 선택 → 브라우저 언어), 글마다 `t(한국어, 영어)` 로 적습니다. 언어를 바꾸면 선택을 저장하고 페이지를 다시 엽니다. 수집 스크립트가 한국어로 붙인 항목 이름과 예술의 거리 간판 글은 `words.ts` 의 표로 영어 화면에서만 바꿔 보입니다.
+화면의 글은 `src/i18n/` 에 있습니다. `lang.ts` 가 페이지를 열 때 언어를 한 번 정하고(주소의 `?lang=` → 저장한 선택 → 영어), 글마다 `t(한국어, 영어)` 로 적습니다. 언어를 바꾸면 선택을 저장하고 페이지를 다시 엽니다. 수집 스크립트가 한국어로 붙인 항목 이름과 예술의 거리 간판 글은 `words.ts` 의 표로 영어 화면에서만 바꿔 보입니다.
 
 ### 모델 파일
 

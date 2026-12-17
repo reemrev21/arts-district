@@ -10,12 +10,13 @@ import { SITE_NAME } from './site';
 import { CREDITS_TITLE } from './ui/credits';
 
 applyPageTheme(loadTheme());
+// credits/index.html 에는 기본 언어(영어)로 적혀 있다.
 applyDocumentLang(
-  lang === 'en'
+  lang === 'ko'
     ? {
         title: `${CREDITS_TITLE} · ${SITE_NAME}`,
         description:
-          `Sources and licenses of the 3D artifacts shown in ${SITE_NAME}. This site is an unofficial virtual museum and is not an official service of the Smithsonian Institution or the Korea Heritage Service.`,
+          `${SITE_NAME} 에 전시된 3D 유물의 출처와 라이선스 목록입니다. 이 사이트는 비공식 가상 박물관이며, 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.`,
       }
     : undefined,
 );

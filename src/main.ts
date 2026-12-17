@@ -38,7 +38,7 @@ import { PALETTES, applyPageTheme, loadTheme, saveTheme, type Theme } from './ui
 import type { ArtStreetView } from './world/artStreet';
 import type { ArtStreetPlan } from './world/artStreetPlan';
 import { buildDistrict, districtEnvironment } from './world/district';
-import { BOUNDS, PLAZA, POOL, ROAD, SITES, arrival, buildDistrictPlan, doorOf } from './world/districtPlan';
+import { BOUNDS, PLAZA, POOL, ROAD, SITES, arrival, buildDistrictPlan, doorOf, titleView } from './world/districtPlan';
 import { buildInterior, interiorEnvironment, type InteriorView } from './world/interior';
 import { loadInteriorKit } from './world/interiorKit';
 import { loadStreetKit } from './world/streetKit';
@@ -60,11 +60,12 @@ const NEAR_EXHIBIT = 3.2;
 const STRIDE = 1.5;
 
 applyPageTheme(loadTheme());
+// index.html 에는 기본 언어(영어)로 적혀 있다.
 applyDocumentLang(
-  lang === 'en'
+  lang === 'ko'
     ? {
         description:
-          'A virtual arts district you can walk through in the browser: museums, galleries and paintings built from open 3D scans and CC0 artworks. It is not an official service of the Smithsonian Institution or the Korea Heritage Service.',
+          '브라우저에서 걸어 다니는 가상의 예술 동네. 공개된 3D 스캔 유물과 CC0 그림으로 만든 박물관·화랑·회화관. 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.',
       }
     : undefined,
 );
@@ -136,6 +137,12 @@ function run(renderer: THREE.WebGLRenderer) {
   scene.add(district.group);
   controls.setWorld(districtPlan.walkable);
   controls.place(...districtPlan.spawn.position, districtPlan.spawn.yaw);
+  /** 시작 화면이 떠 있는 동안: 처마 밑에서 거리를 내다보고, 창 크기가 바뀌면 그 자리를 다시 잡는다 */
+  let titled = false;
+  const placeTitle = () => {
+    const view = titleView(window.innerWidth / Math.max(1, window.innerHeight), camera.fov);
+    controls.place(...view.position, view.yaw, view.pitch);
+  };
 
   let theme = loadTheme();
   let settings = loadSettings();
@@ -530,20 +537,33 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 확인·촬영용 주소로 들어왔으면 처음 안내를 띄우지 않는다 */
   const invite = !['debug', 'shot', 'museum', 'floor', 'open', 'fps'].some((key) => params.has(key));
 
+  const enterStreet = () => {
+    entered = true;
+    titled = false;
+    start.hide();
+    hud.setVisible(true);
+    hud.setHint(true);
+    // 소리를 꺼 둔 사람에게는 권하지 않는다.
+    if (audible()) hud.showSound();
+    controls.enabled = true;
+    audio.start();
+  };
   const start = createStart({
     counts,
     webgl: true,
-    onEnter: () => {
-      entered = true;
-      start.hide();
-      hud.setVisible(true);
-      hud.setHint(true);
-      // 소리를 꺼 둔 사람에게는 권하지 않는다.
-      if (audible()) hud.showSound();
-      controls.enabled = true;
-      audio.start();
+    onEnter: enterStreet,
+    // 안내에서 박물관을 고르면 거리에 들어서며 바로 그 앞으로 간다.
+    onVisit: (id) => {
+      enterStreet();
+      void travel(id);
     },
   });
+  /** 시작 화면을 연다: 처마 밑에서 거리를 내다보는 자리에 서고, 들어가면 거기서 걷기 시작한다 */
+  const showStart = () => {
+    titled = true;
+    placeTitle();
+    start.show();
+  };
   controls.enabled = false;
   canvas.addEventListener('pointerdown', () => audio.start());
 
@@ -557,6 +577,7 @@ function run(renderer: THREE.WebGLRenderer) {
     camera.updateProjectionMatrix();
     if (beyond) portal.fit(renderer);
     inspect.resize();
+    if (titled) placeTitle();
   }
   window.addEventListener('resize', resize);
 
@@ -1603,7 +1624,7 @@ function run(renderer: THREE.WebGLRenderer) {
   };
   if (params.has('artstreet')) {
     void openArtStreet().then((opened) => {
-      if (!opened) start.show();
+      if (!opened) showStart();
     });
   } else if (debugMuseum || shot) {
     entered = true;
@@ -1632,7 +1653,7 @@ function run(renderer: THREE.WebGLRenderer) {
     if (debugMuseum?.paintings) void paintingKit().then(open);
     else open();
   } else {
-    start.show();
+    showStart();
   }
   if (params.has('debug')) {
     // 자동 확인용: 주요 동선을 스크립트로 따라갈 수 있게 한다.

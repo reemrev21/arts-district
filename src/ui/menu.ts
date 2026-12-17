@@ -1,7 +1,7 @@
 // 메뉴 화면: 지구 지도와 빠른 이동, 설정, 조작법.
 // 전시 안내(층별 전시와 전시실)는 같은 판을 쓰지만 탭 없이 따로 열린다 (안내 바의 전시 안내 버튼).
 import { ALL_MUSEUMS, MUSEUMS, countLabel, floorCount, floorLabel, pieceCount, type MuseumDef, type MuseumId } from '../data/museums';
-import { LANGS, LANG_NAMES, lang, switchLang, t, type Lang } from '../i18n/lang';
+import { LANGS, LANG_NAMES, LANG_SWITCH_LABEL, lang, switchLang, t, type Lang } from '../i18n/lang';
 import { MUSEUM_TINT } from '../world/emblem';
 import { QUALITIES, QUALITY_LABELS, type Quality } from '../world/lighting';
 import type { Rect } from '../world/types';
@@ -356,7 +356,7 @@ export function createMenu(options: {
   }
   language.value = lang;
   language.addEventListener('change', () => switchLang(language.value as Lang));
-  field('언어 · Language', language, t('바꾸면 시작 화면부터 다시 엽니다.', 'Changing this reopens the site from the start screen.'));
+  field(LANG_SWITCH_LABEL, language, t('바꾸면 시작 화면부터 다시 엽니다.', 'Changing this reopens the site from the start screen.'));
 
   // ── 조작법 ────────────────────────────────────────────────────────────────
   const help = el('dl', 'menu-help');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MUSEUMS } from '../data/museums';
 import { standAt } from '../player/stepPlayer';
-import { COSMOS_DRUM, PAVE, SITES, arrival, buildDistrictPlan } from './districtPlan';
+import { COSMOS_DRUM, PAVE, SITES, arrival, buildDistrictPlan, titleView } from './districtPlan';
 import { setGateBox } from './passagePlan';
 import { placePoint, rectsOverlap, placeRect } from './types';
 
@@ -18,6 +18,25 @@ describe('박물관 거리', () => {
 
   it('시작 지점이 막혀 있지 않다', () => {
     expect(blocked(plan.spawn.position[0], PAVE, plan.spawn.position[2])).toBe(false);
+  });
+
+  it.each([16 / 9, 3 / 2, 1, 9 / 19.5])('시작 화면에서 내다보는 자리(화면 비 %f)는 HERITAGE 기단 위이고 막혀 있지 않다', (aspect) => {
+    const [x, y, z] = titleView(aspect).position;
+    expect(y).toBe(PAVE + SITES.heritage.podium.height);
+    expect(plan.walkable.groundHeightAt(x, z, y)).toBeCloseTo(y);
+    expect(blocked(x, y, z)).toBe(false);
+  });
+
+  it('시작 화면은 거리를 비스듬히 내다보고, 화면이 좁을수록 가까운 기둥 쪽으로 더 돌아선다', () => {
+    const wide = titleView(16 / 9);
+    const tall = titleView(9 / 19.5);
+    expect(titleView(3 / 2).yaw).toBe(wide.yaw);
+    expect(tall.yaw).toBeGreaterThan(wide.yaw);
+    expect(tall.position).toEqual(wide.position);
+    // 건물 정면(문을 등진 방향)을 똑바로 보지 않는다: 거리 쪽을 향하되 옆으로 비낀다.
+    const [fx, fz] = [-Math.sin(wide.yaw), -Math.cos(wide.yaw)];
+    expect(fz).toBeLessThan(-0.3);
+    expect(Math.abs(fx)).toBeGreaterThan(0.3);
   });
 
   it.each(MUSEUMS.map((museum) => museum.id))('%s: 길에서 계단을 올라 문 앞까지 걸어갈 수 있다', (id) => {

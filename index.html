@@ -1,22 +1,22 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <title>Arts District</title>
-    <meta name="description" content="브라우저에서 걸어 다니는 가상의 예술 동네. 공개된 3D 스캔 유물과 CC0 그림으로 만든 박물관·화랑·회화관. 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다." />
+    <meta name="description" content="A virtual arts district you can walk through in the browser: museums, galleries and paintings built from open 3D scans and CC0 artworks. It is not an official service of the Smithsonian Institution or the Korea Heritage Service." />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="view" aria-label="3D 박물관 화면"></canvas>
+    <canvas id="view" aria-label="3D museum view"></canvas>
     <!-- 스크립트가 아예 시작하지 못한 경우(오래된 브라우저, 받기 실패)에 빈 화면 대신 보여 주는 안내 -->
     <p id="boot-note" hidden>
-      화면을 불러오지 못했습니다. 브라우저가 오래되었거나 연결이 끊겼을 수 있습니다. 최신 Chrome, Edge, Safari, Firefox 에서 다시 열어 주세요.
-      <span lang="en">The page could not load. Your browser may be out of date or the connection may have dropped. Please reopen it in a current Chrome, Edge, Safari or Firefox.</span>
+      The page could not load. Your browser may be out of date or the connection may have dropped. Please reopen it in a current Chrome, Edge, Safari or Firefox.
+      <span lang="ko">화면을 불러오지 못했습니다. 브라우저가 오래되었거나 연결이 끊겼을 수 있습니다. 최신 Chrome, Edge, Safari, Firefox 에서 다시 열어 주세요.</span>
     </p>
     <!-- 이 스크립트를 고치면 vercel.json 의 Content-Security-Policy 에 적힌 sha256 값도 바꿔야 한다(scripts/security-headers.test.mjs 가 본다). -->
     <script>

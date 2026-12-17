@@ -1,9 +1,8 @@
-// 시작 화면: 제목은 하늘에 걸고 거리 풍경은 가운데에 그대로 비워 두며, 아래에 입장, 다섯 박물관 안내, 자료 출처를 놓는다.
-// 출처와 비공식 안내는 이용조건이므로 이 화면에서 지우거나 숨기지 않는다.
-import { ALL_MUSEUMS, MUSEUMS, countLabel, pieceCount, type MuseumId } from '../data/museums';
+// 시작 화면: 처마 밑에서 거리를 내다보는 풍경을 화면 가득 두고, 그 위에 제목 · 입장 글 · 박물관 안내만 얹는다.
+// 출처와 비공식 안내는 이용조건이므로 이 화면에서 지우거나 숨기지 않는다(맨 아래 작은 글로 첫 화면에 그대로 둔다).
+import { ALL_MUSEUMS, MUSEUMS, countLabel, type MuseumDef, type MuseumId } from '../data/museums';
 import { t } from '../i18n/lang';
-import { MUSEUM_TINT } from '../world/emblem';
-import { SITE_NAME } from '../site';
+import { CONTACT_EMAIL, SITE_NAME } from '../site';
 import { CREDITS_TITLE, CREDITS_URL, DISCLAIMER } from './credits';
 import { languageSwitch } from './langSwitch';
 
@@ -11,27 +10,6 @@ export interface Start {
   show(): void;
   hide(): void;
 }
-
-const HELP: [string, string][] = t(
-  [
-    ['끌기', '둘러보기'],
-    ['바닥 누르기', '걸어가기'],
-    ['지도 누르기', '바로 이동'],
-    ['W A S D', '걷기'],
-    ['Shift', '달리기'],
-    ['E', '입장, 앉기, 살펴보기'],
-    ['Esc', '메뉴와 지도'],
-  ],
-  [
-    ['Drag', 'Look around'],
-    ['Click the floor', 'Walk there'],
-    ['Click the map', 'Jump there'],
-    ['W A S D', 'Walk'],
-    ['Shift', 'Run'],
-    ['E', 'Enter, sit, inspect'],
-    ['Esc', 'Menu and map'],
-  ],
-);
 
 /** 자료 출처: 기관 이름은 출처를 밝히는 문구로만 쓴다. [앞 글, [주소, 링크 글]...] */
 const SOURCES: { holder: string; links: [string, string][] }[] = [
@@ -56,6 +34,9 @@ const CHANGE_NOTE = t(
   '모델은 화면에 맞게 형식과 용량을 바꿔 실었고, 유물마다 소장처와 원본 주소를 함께 적습니다.',
   'The models were converted in format and reduced in size for the screen, and each artifact is shown with its holder and a link to the original.',
 );
+/** 오른쪽 위를 가리키는 가는 화살표: 글자 화살표(↗)는 글꼴에 따라 그림 문자로 바뀌므로 직접 그린다 */
+const ARROW =
+  '<svg class="start-arrow" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="square" aria-hidden="true"><path d="M1.5 10.5 10.5 1.5M3.5 1.5h7v7"/></svg>';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -64,15 +45,21 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return node;
 };
 
+/** 안내에 적는 이름: 건물에 새긴 대문자 이름을 첫 글자만 크게 적는다 (HERITAGE → Heritage) */
+const directoryName = (museum: MuseumDef): string => museum.name.charAt(0) + museum.name.slice(1).toLowerCase();
+
 export function createStart(options: {
   counts: Record<MuseumId, number>;
   webgl: boolean;
   onEnter: () => void;
+  /** 안내에서 고른 박물관 앞으로 바로 들어간다. 없으면 안내는 글자로만 보인다 */
+  onVisit?: (id: MuseumId) => void;
 }): Start {
   const root = el('main', 'start');
   root.hidden = true;
-  // 소개 글의 합계는 3D 유물만 센다 (회화관의 그림은 안내 목록에 따로 적는다).
+  // 합계는 3D 유물과 그림을 따로 센다 (회화관에 건 것은 유물이 아니라 그림이다).
   const total = MUSEUMS.reduce((sum, museum) => sum + options.counts[museum.id], 0);
+  const paintings = ALL_MUSEUMS.reduce((sum, museum) => sum + (museum.paintings ? options.counts[museum.id] : 0), 0);
 
   // 서비스 이름은 거리의 표지판과 같은 지구 이름이다. 낱말마다 줄을 나눌 수 있게 따로 싼다.
   const title = el('h1', 'start-title');
@@ -85,32 +72,23 @@ export function createStart(options: {
     title.append(line);
   }
 
-  const intro = el('section', 'start-intro');
-  const lead = el(
-    'p',
-    'start-lead',
-    t(
-      `스미스소니언 협회와 국가유산청이 공개한 3D 유물 ${total}점을,\n거리를 따라 선 다섯 박물관에서 걸어서 둘러봅니다.`,
-      `Walk through five museums along one street and see ${total} 3D artifacts\nreleased as open data by the Smithsonian Institution and the Korea Heritage Service.`,
-    ),
-  );
-  const entry = el('div', 'start-entry');
-  const enter = el('button', 'primary', t('거리로 들어가기', 'Enter the street'));
+  // 입장: 채운 버튼 대신 밑줄 그은 글 한 줄. 그 아래에 무엇이 몇 점 있는지만 적는다.
+  const entry = el('section', 'start-entry');
+  const enter = el('button', 'start-enter');
   enter.type = 'button';
+  enter.append(el('span', 'start-enter-text', t('거리로 들어가기', 'Enter the district')));
+  enter.insertAdjacentHTML('beforeend', ARROW);
   enter.addEventListener('click', options.onEnter);
-  // 들어가는 방향을 가리키는 가는 화살표: 가리키면 앞으로 조금 나아간다.
-  enter.insertAdjacentHTML(
-    'beforeend',
-    '<svg class="start-arrow" viewBox="0 0 28 12" width="28" height="12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 6h26M21.5 1 27 6l-5.5 5"/></svg>',
+  const tally = el(
+    'p',
+    'start-tally',
+    [
+      t(`3D 유물 ${total}점`, `${total} 3D artifact${total === 1 ? '' : 's'}`),
+      ...(paintings > 0 ? [t(`그림 ${paintings}점`, `${paintings} painting${paintings === 1 ? '' : 's'}`)] : []),
+    ].join(' · '),
   );
   if (options.webgl) {
-    const help = el('dl', 'start-help');
-    for (const [key, what] of HELP) {
-      const group = el('div');
-      group.append(el('dt', '', key), el('dd', '', what));
-      help.append(group);
-    }
-    entry.append(enter, help);
+    entry.append(enter, tally);
   } else {
     entry.append(
       el(
@@ -121,28 +99,36 @@ export function createStart(options: {
           'This browser cannot show 3D graphics (WebGL), so you cannot enter the museums. Please open the site again in a recent version of Chrome, Edge, Safari or Firefox.',
         ),
       ),
+      tally,
     );
   }
-  intro.append(lead, entry);
 
+  // 박물관 안내: 가는 선 하나 아래에 번호와 이름만 한 줄로 늘어놓는다. 누르면 그 박물관 앞으로 들어간다.
+  const visit = options.webgl ? options.onVisit : undefined;
   const board = el('ol', 'directory');
   board.setAttribute('aria-label', t('박물관 안내', 'Museum directory'));
   for (const museum of ALL_MUSEUMS) {
     const row = el('li');
-    row.style.setProperty('--tint', MUSEUM_TINT[museum.id]);
-    row.append(
-      el('span', 'directory-no', museum.no),
-      el('strong', 'directory-name', museum.name),
-      el('span', 'directory-count', museum.paintings ? countLabel(museum, options.counts[museum.id]) : pieceCount(options.counts[museum.id])),
-      el('span', 'directory-title', museum.title),
-      el('span', 'directory-theme', museum.theme),
-    );
+    row.dataset.museum = museum.id;
+    const label = visit ? el('button', 'directory-item') : el('span', 'directory-item');
+    label.append(el('span', 'directory-no', museum.no), el('span', 'directory-name', directoryName(museum)));
+    // 무엇을 모은 곳이고 몇 점인지는 가리켰을 때 보인다.
+    label.title = `${museum.title} · ${countLabel(museum, options.counts[museum.id])}`;
+    if (label instanceof HTMLButtonElement) {
+      label.type = 'button';
+      label.addEventListener('click', () => visit?.(museum.id));
+    }
+    row.append(label);
     board.append(row);
   }
 
   const legal = el('footer', 'start-legal');
   const sources = el('div', 'start-sources');
-  sources.append(el('h2', '', t('자료 출처', 'Data sources')));
+  // 아직 거리에 들어가기 전이므로 같은 창에서 출처 페이지로 넘어간다.
+  const credits = el('a', 'start-credits', CREDITS_TITLE);
+  credits.href = CREDITS_URL;
+  const head = el('div', 'start-sources-head');
+  head.append(el('h2', '', t('자료 출처', 'Data sources')), credits);
   const list = el('ul');
   for (const source of SOURCES) {
     const item = el('li');
@@ -156,17 +142,19 @@ export function createStart(options: {
     }
     list.append(item);
   }
-  sources.append(list);
+  sources.append(head, list);
   const notice = el('div', 'start-notice');
-  // 아직 거리에 들어가기 전이므로 같은 창에서 출처 페이지로 넘어간다.
-  const credits = el('a', 'start-credits', CREDITS_TITLE);
-  credits.href = CREDITS_URL;
-  notice.append(el('p', 'start-disclaimer', DISCLAIMER), el('p', '', CHANGE_NOTE), credits);
+  // 협업 제안과 문의를 받는 주소.
+  const contact = el('p', 'start-contact');
+  const mail = el('a', '', CONTACT_EMAIL);
+  mail.href = `mailto:${CONTACT_EMAIL}`;
+  contact.append(el('span', 'start-contact-label', t('협업 및 문의', 'Collaboration and contact')), mail);
+  notice.append(el('p', 'start-disclaimer', DISCLAIMER), el('p', '', CHANGE_NOTE), contact);
   legal.append(sources, notice);
 
-  const plinth = el('div', 'start-plinth');
-  plinth.append(intro, board, legal);
-  root.append(title, languageSwitch('start-lang'), plinth);
+  const foot = el('div', 'start-foot');
+  foot.append(board, legal);
+  root.append(title, languageSwitch('start-lang', { short: true }), entry, foot);
   if (!options.webgl) root.classList.add('is-flat');
   document.body.append(root);
 
