@@ -28,6 +28,7 @@ The site's interface and the docent narration are available in Korean and Englis
 - [Data storage and deployment](#data-storage-and-deployment)
 - [Copyright and attribution](#copyright-and-attribution)
 - [Contributing](#contributing)
+- [Collaboration and contact](#collaboration-and-contact)
 - [Software and materials used](#software-and-materials-used)
 - [License](#license)
 
@@ -293,6 +294,10 @@ Sources (Smithsonian Open Access, Korea's Public Data Portal)
 - Do not remove or hide attribution or the "not an official service" notice. Institution names, logos and trademarks appear only in attribution text.
 - If you propose adding material from another source, include its terms of use and a link to where they are stated.
 - The detailed rules are in [CLAUDE.md](CLAUDE.md) (in Korean). AI tools follow the same rules ([AGENTS.md](AGENTS.md)).
+
+## Collaboration and contact
+
+For collaboration proposals or questions, write to [reemrev21@gmail.com](mailto:reemrev21@gmail.com).
 
 ## Software and materials used
 
