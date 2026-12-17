@@ -11,7 +11,7 @@ import scriptEn from '../data/docent.en.json';
 import scriptKo from '../data/docent.ko.json';
 import paintingRooms from '../data/painting-rooms.json';
 import { createAudio } from './audio/audio';
-import { applyDocumentLang, lang, t } from './i18n/lang';
+import { applyDocumentLang, lang, switchLang, t, type Lang } from './i18n/lang';
 import { inspectLabel, streetText } from './i18n/words';
 import { catalog } from './data/catalog';
 import { MUSEUMS, assignArtifacts, assignPaintings, museumById, museumOf, salonCount, type DistrictId, type MuseumDef, type MuseumId } from './data/museums';
@@ -34,6 +34,7 @@ import { createMapNudge } from './ui/mapNudge';
 import { MAP_HINT, createMinimap } from './ui/minimap';
 import { DEFAULT_VOLUME, loadSettings, loadSound, saveSettings, saveSound, type Settings } from './ui/settings';
 import { createStart } from './ui/start';
+import { DISTRICT_PATH, isDistrictPath, saveResume, takeResume, type Resume } from './route';
 import { PALETTES, applyPageTheme, loadTheme, saveTheme, type Theme } from './ui/theme';
 import type { ArtStreetView } from './world/artStreet';
 import type { ArtStreetPlan } from './world/artStreetPlan';
@@ -419,6 +420,7 @@ function run(renderer: THREE.WebGLRenderer) {
     onExit: () => void (street ? goDistrict() : exitMuseum()),
     onArtStreet: () => void goArtStreet(),
     onInteract: () => interact(),
+    onLang: changeLang,
   });
 
   const menu = createMenu({
@@ -426,6 +428,7 @@ function run(renderer: THREE.WebGLRenderer) {
     counts,
     settings,
     onSettings: applySettings,
+    onLang: changeLang,
     onClose: () => {
       audio.setMuted(false);
       controls.enabled = free();
@@ -537,17 +540,85 @@ function run(renderer: THREE.WebGLRenderer) {
   /** 확인·촬영용 주소로 들어왔으면 처음 안내를 띄우지 않는다 */
   const invite = !['debug', 'shot', 'museum', 'floor', 'open', 'fps'].some((key) => params.has(key));
 
-  const enterStreet = () => {
+  /** 주소가 거리(/district)를 가리키는지. 뒤로·앞으로 가기로 주소만 바뀌면 다시 열어 그 화면을 보인다 */
+  let atDistrictPath = isDistrictPath(location.pathname);
+  /** 거리에 들어선다. again 이면 언어를 바꾸느라 다시 연 것이라 처음 안내(조작법, 소리 권하기)를 띄우지 않는다 */
+  const enterStreet = (again = false) => {
     entered = true;
     titled = false;
     start.hide();
     hud.setVisible(true);
-    hud.setHint(true);
-    // 소리를 꺼 둔 사람에게는 권하지 않는다.
-    if (audible()) hud.showSound();
+    if (!again) {
+      hud.setHint(true);
+      // 소리를 꺼 둔 사람에게는 권하지 않는다.
+      if (audible()) hud.showSound();
+    }
     controls.enabled = true;
     audio.start();
+    if (!atDistrictPath) {
+      history.pushState(null, '', `${DISTRICT_PATH}${location.search}${location.hash}`);
+      atDistrictPath = true;
+    }
   };
+  /**
+   * 거리 주소(/district)로 열었다: 시작 화면 없이 처마 밑 자리에서 걷기 시작한다.
+   * 언어를 바꾸느라 다시 연 것이면 서 있던 곳(거리, 예술의 거리, 박물관 안)의 그 자리로 돌아간다.
+   */
+  const openDistrict = async (at: Resume | null) => {
+    placeTitle();
+    enterStreet(Boolean(at));
+    if (!at) return;
+    const [x, y, z] = at.position;
+    const museum = museumById(at.place);
+    if (at.place === 'district') {
+      controls.place(x, y, z, at.yaw, at.pitch);
+      showPlace();
+      return;
+    }
+    if (at.place !== 'artstreet' && !museum) return;
+    // 받는 동안에는 걷지 못하게 하고, 받지 못했으면 거리의 처음 자리에 그대로 둔다.
+    busy = true;
+    controls.enabled = false;
+    try {
+      if (at.place === 'artstreet') {
+        gate.want();
+        showBand();
+        if (!(await gate.whenReady()) || !art) return;
+        showArtStreet();
+        controls.place(x, y, z, at.yaw, at.pitch);
+        syncGallery();
+      } else if (museum) {
+        // 회화관은 그림 목록을 받은 뒤에 연다(받지 못하면 빈 벽).
+        if (museum.paintings) await paintingKit();
+        loadInterior(museum);
+        controls.place(x, y, z, at.yaw, at.pitch);
+        floor = floorAt(inside!.plan, y);
+        room = roomAt(inside!.plan, x, z, y);
+        syncSalon(room);
+        docent.entered({ invite: false });
+      }
+      showPlace();
+    } finally {
+      busy = false;
+      controls.enabled = free();
+      showBand();
+    }
+  };
+  /**
+   * 거리 안에서 언어를 바꾼다: 서 있는 곳과 자리를 적어 두고 다시 연다.
+   * 주소가 /district 이므로 다시 열어도 시작 화면이 아니라 그 자리로 돌아온다.
+   */
+  function changeLang(next: Lang) {
+    if (next === lang) return;
+    if (entered) {
+      const { x, y, z } = controls.position;
+      saveResume({ place: inside?.museum.id ?? (street ? 'artstreet' : 'district'), position: [x, y, z], yaw: controls.yaw, pitch: controls.pitch });
+    }
+    switchLang(next);
+  }
+  window.addEventListener('popstate', () => {
+    if (isDistrictPath(location.pathname) !== atDistrictPath) location.reload();
+  });
   const start = createStart({
     counts,
     webgl: true,
@@ -566,6 +637,10 @@ function run(renderer: THREE.WebGLRenderer) {
   };
   controls.enabled = false;
   canvas.addEventListener('pointerdown', () => audio.start());
+  // 거리 주소로 바로 열었으면 누르기 전에는 소리를 낼 수 없다(브라우저가 막는다). 걷기 키를 눌러도 소리가 나게 한다.
+  window.addEventListener('keydown', () => {
+    if (entered) audio.start();
+  });
 
   function resize() {
     const width = window.innerWidth;
@@ -1652,6 +1727,8 @@ function run(renderer: THREE.WebGLRenderer) {
     // 회화관은 그림 목록을 받은 뒤에 연다(받지 못하면 빈 벽).
     if (debugMuseum?.paintings) void paintingKit().then(open);
     else open();
+  } else if (atDistrictPath) {
+    void openDistrict(takeResume());
   } else {
     showStart();
   }

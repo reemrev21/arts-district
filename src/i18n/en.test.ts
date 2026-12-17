@@ -50,15 +50,15 @@ describe('영어 화면', () => {
     expect(DISCLAIMER).toContain('not an official service');
   });
 
-  it('상단 바와 안내에는 한글이 없다', () => {
+  it('상단 바와 안내에는 언어 버튼("한국어" 풍선과 두 언어로 적은 이름표) 말고는 한글이 없다', () => {
     const counts = Object.fromEntries(ALL_MUSEUMS.map((museum) => [museum.id, 3])) as Record<MuseumId, number>;
     const noop = () => {};
     const hud = createHud({
       theme: 'dark', onTheme: noop, sound: true, onSound: noop, onMenu: noop, onMap: noop, onGuide: noop, onInteract: noop,
-      counts, onEnter: noop, onTravel: noop, onExit: noop, onDocent: noop, onArtStreet: noop,
+      counts, onEnter: noop, onTravel: noop, onExit: noop, onDocent: noop, onArtStreet: noop, onLang: noop,
     });
     hud.setPlace(null);
-    expect(korean(document.body)).toEqual([]);
+    expect(korean(document.body, [LANG_NAMES.ko, `${LANG_SWITCH_LABEL}: ${LANG_NAMES.ko}`])).toEqual([]);
   });
 
   it('도슨트 화면에는 한글이 없고, 공식 해설이 아니라는 문구는 출처 페이지와 같다', () => {

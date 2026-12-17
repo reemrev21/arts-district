@@ -1,6 +1,6 @@
 // 걷는 동안의 화면 표시: 지금 있는 박물관과 층, 층 이동, 가리킨 유물 이름, 할 수 있는 일 안내.
 import { ALL_MUSEUMS, countLabel, floorCount, floorLabel, type MuseumDef, type MuseumId } from '../data/museums';
-import { t } from '../i18n/lang';
+import { LANGS, LANG_CODES, LANG_NAMES, LANG_SWITCH_LABEL, lang, t, type Lang } from '../i18n/lang';
 import { THEME_ICONS, THEME_LABELS, themeSwitchLabel, type Theme } from './theme';
 
 /** 박물관 다섯 곳이 모인 구역의 이름. 사이트 이름(SITE_NAME)과는 따로다 */
@@ -86,6 +86,8 @@ export function createHud(options: {
   minimap?: HTMLElement;
   /** 같은 자리에 놓을 실내 층 미니맵 (박물관 안에서 거리 미니맵 대신 보인다) */
   floorMap?: HTMLElement;
+  /** 화면 언어를 바꾼다. 주지 않으면 언어 버튼을 두지 않는다 */
+  onLang?: (next: Lang) => void;
 }): Hud {
   const root = el('div', 'hud');
   root.hidden = true;
@@ -246,9 +248,17 @@ export function createHud(options: {
     fullscreenTool.button.setAttribute('aria-pressed', String(fullscreenOn));
   };
   showFullscreenState();
+  // 언어: 누르면 다른 언어로 다시 연다. 버튼에는 바꿀 언어의 짧은 표기(EN / KR)를, 풍선에는 그 언어의 이름을 그 언어로 적는다.
+  const otherLang = LANGS.find((one) => one !== lang) ?? lang;
+  const langTool = tool('hud-lang', '', LANG_NAMES[otherLang]);
+  langTool.button.prepend(el('span', 'hud-lang-code', LANG_CODES[otherLang]));
+  langTool.button.lang = otherLang;
+  langTool.button.setAttribute('aria-label', `${LANG_SWITCH_LABEL}: ${LANG_NAMES[otherLang]}`);
+  langTool.button.addEventListener('click', () => options.onLang?.(otherLang));
+  langTool.button.hidden = !options.onLang;
   const menu = tool('hud-menu', ICONS.menu, t('메뉴', 'Menu'), 'Esc');
   menu.button.addEventListener('click', options.onMenu);
-  tools.append(guide, docent, map.button, themeTool.button, soundTool.button, fullscreenTool.button, menu.button);
+  tools.append(guide, docent, map.button, themeTool.button, langTool.button, soundTool.button, fullscreenTool.button, menu.button);
   bar.append(street, nav, tools);
 
   const hint = el('p', 'hud-hint', t('끌어서 둘러보고, 바닥을 눌러 걸어갑니다', 'Drag to look around, click the floor to walk'));

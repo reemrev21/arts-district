@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL_MUSEUMS, MUSEUMS, SALON, type MuseumId } from '../data/museums';
+import { LANG_CODES, LANG_NAMES, lang } from '../i18n/lang';
 import { DISTRICT_NAME, createHud, floorFromKey } from './hud';
 
 const natura = MUSEUMS.find((museum) => museum.id === 'natura')!;
@@ -362,5 +363,28 @@ describe('도슨트 버튼', () => {
       expect(document.activeElement).not.toBe(button);
     }
     expect(onDocent).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('언어 버튼', () => {
+  const counts = Object.fromEntries(ALL_MUSEUMS.map((museum) => [museum.id, 1])) as Record<MuseumId, number>;
+  const noop = () => {};
+  const base = { theme: 'dark' as const, onTheme: noop, sound: true, onSound: noop, onMenu: noop, onMap: noop, onGuide: noop, onInteract: noop, counts, onEnter: noop, onTravel: noop, onExit: noop };
+
+  it('누르면 지금과 다른 언어를 고른다. 버튼에는 그 언어의 짧은 표기를, 풍선에는 그 언어의 이름을 적는다', () => {
+    const onLang = vi.fn();
+    createHud({ ...base, onLang });
+    const other = lang === 'en' ? 'ko' : 'en';
+    const button = document.querySelector<HTMLButtonElement>('.hud-lang')!;
+    expect(button.hidden).toBe(false);
+    expect(button.querySelector('.hud-lang-code')!.textContent).toBe(LANG_CODES[other]);
+    expect(button.querySelector('.hud-tip')!.textContent).toBe(LANG_NAMES[other]);
+    button.click();
+    expect(onLang).toHaveBeenCalledWith(other);
+  });
+
+  it('바꿀 곳을 주지 않으면 버튼을 숨긴다', () => {
+    createHud(base);
+    expect(document.querySelector<HTMLButtonElement>('.hud-lang')!.hidden).toBe(true);
   });
 });

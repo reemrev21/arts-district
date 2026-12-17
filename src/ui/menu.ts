@@ -114,6 +114,8 @@ export function createMenu(options: {
   onExit: () => void;
   /** 지도의 "예술의 거리 →" 를 눌렀다 */
   onArtStreet?: () => void;
+  /** 언어를 골랐다. 주지 않으면 그대로 다시 연다(switchLang) */
+  onLang?: (next: Lang) => void;
 }): Menu {
   const settings = { ...options.settings };
   const root = el('div', 'menu');
@@ -346,7 +348,7 @@ export function createMenu(options: {
   field(t('시점 상하 반전', 'Invert vertical look'), toggle('invertLook'), t('켜면 화면을 끄는 쪽으로 시선이 움직입니다.', 'When on, the view moves in the direction you drag.'));
   field(t('항상 달리기', 'Always run'), toggle('autoRun'), t('Shift 를 누르면 걷습니다.', 'Hold Shift to walk.'));
   field(t('걸을 때 화면 흔들림', 'View bobbing while walking'), toggle('bob'));
-  // 언어: 글자가 3D 간판에도 그려져 있어, 바꾸면 선택을 저장하고 페이지를 다시 연다. 이름은 두 언어로 적어 어느 화면에서든 찾을 수 있게 한다.
+  // 언어: 글자가 3D 간판에도 그려져 있어, 바꾸면 선택을 저장하고 페이지를 다시 연다(서 있던 자리로 돌아온다). 이름은 두 언어로 적어 어느 화면에서든 찾을 수 있게 한다.
   const language = el('select');
   for (const one of LANGS) {
     const option = el('option', '', LANG_NAMES[one]);
@@ -355,8 +357,8 @@ export function createMenu(options: {
     language.append(option);
   }
   language.value = lang;
-  language.addEventListener('change', () => switchLang(language.value as Lang));
-  field(LANG_SWITCH_LABEL, language, t('바꾸면 시작 화면부터 다시 엽니다.', 'Changing this reopens the site from the start screen.'));
+  language.addEventListener('change', () => (options.onLang ?? switchLang)(language.value as Lang));
+  field(LANG_SWITCH_LABEL, language, t('바꾸면 화면을 다시 불러온 뒤 지금 있던 자리로 돌아옵니다.', 'Changing this reloads the page and brings you back to where you were.'));
 
   // ── 조작법 ────────────────────────────────────────────────────────────────
   const help = el('dl', 'menu-help');

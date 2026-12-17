@@ -1,4 +1,4 @@
-// 언어 고르기 버튼 묶음: 시작 화면과 출처 페이지에 둔다(메뉴 설정에는 고르기 상자가 따로 있다).
+// 언어 고르기 버튼 묶음: 시작 화면과 출처 페이지에 둔다(거리 안에서는 상단 바의 언어 버튼과 메뉴 설정의 고르기 상자를 쓴다).
 import { LANGS, LANG_CODES, LANG_NAMES, LANG_SWITCH_LABEL, lang, switchLang } from '../i18n/lang';
 
 /**

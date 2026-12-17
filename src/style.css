@@ -313,6 +313,8 @@ button.directory-item:hover .directory-name, button.directory-item:focus-visible
 .hud-guide svg { display: block; flex: none; }
 .hud-guide:hover .hud-tip, .hud-guide:focus-visible .hud-tip { opacity: 1; visibility: visible; transition-delay: 250ms, 250ms; }
 .hud-tool svg { display: block; }
+/* 언어 버튼: 그림 대신 바꿀 언어의 짧은 표기를 적는다 */
+.hud-lang-code { font-size: 0.68rem; font-weight: 500; letter-spacing: 0.08em; line-height: 1; }
 .hud-tip {
   position: absolute; right: 0; top: calc(100% + 9px); display: flex; align-items: center; gap: 0.5rem; width: max-content;
   padding: 0.3rem 0.6rem; font-size: 0.72rem; color: var(--paper); background: rgba(var(--ink-rgb), 0.93); border: 1px solid var(--line);
@@ -716,6 +718,8 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .hud-nav-name { display: none; }
   .hud-guide { display: none; }
   .hud-fullscreen { display: none; }
+  /* 좁은 화면에서는 도구 줄에 자리가 없다. 언어는 메뉴의 설정에서 바꾼다. */
+  .hud-lang { display: none; }
   .hud-place-guide { display: block; min-height: 40px; }
   .hud-street { display: none; }
   .hud-place-street { display: block; min-height: 40px; }
