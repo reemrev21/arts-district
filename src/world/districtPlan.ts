@@ -190,22 +190,20 @@ export function arrival(id: DistrictId): { position: [number, number, number]; y
   return { position: [x, PAVE + site.podium.height, z], yaw: yawToward(0, site.placement.flip ? -1 : 1) };
 }
 /**
- * 시작 화면에서 거리를 내다보는 자리: HERITAGE 관 처마 밑에 서서, 가까운 기둥 하나를 왼쪽에 두고 거리를 비스듬히 본다.
- * 어두운 기둥과 처마가 화면 왼쪽을 채워 제목과 입장 글이 놓일 자리가 된다. 들어가면 이 자리에서 걷기 시작한다.
- * 화면이 좁으면(세로 화면) 기둥이 화면 밖으로 밀려나므로, 기둥이 왼쪽 가장자리에 남을 만큼 그쪽으로 더 돌아선다.
+ * 시작 화면에서 보는 자리: ATELIER 관 앞 광장, 입구 오른쪽으로 비켜선 자리에서 건물 정면을 비스듬히 본다.
+ * 큰 창과 입구, 이름판이 화면 오른쪽을 채우고, 건물을 따라 난 보행로와 내민 덩어리의 선이 화면 안쪽(왼쪽)으로 이어진다.
+ * 왼쪽은 광장과 밤하늘이라 제목과 입장 글이 놓일 자리가 된다. 들어가면 이 자리에서 걷기 시작한다.
+ * 입구는 화면 비와 상관없이 화면 너비의 74% 쯤에 온다. 화면이 좁으면(세로 화면) 그만큼 입구 쪽으로 더 돌아선다.
  * aspect 는 화면의 가로세로 비, fov 는 카메라의 세로 화각(도).
  */
 export function titleView(aspect = 16 / 9, fov = 68): { position: [number, number, number]; yaw: number; pitch: number } {
-  const site = SITES.heritage;
-  // 문 왼쪽 둘째 기둥에서 옆으로 두 걸음, 기둥 줄보다 조금 안쪽.
-  const [px, pz, radius] = site.pillars[3];
-  const [x, z] = placePoint(site.placement, px - 2.16, pz - 0.43);
-  const [pillarX, pillarZ] = placePoint(site.placement, px, pz);
-  // 기둥의 오른쪽 가장자리가 보이는 방향 (yaw 는 왼쪽으로 돌수록 커진다).
-  const edge = yawToward(pillarX - x, pillarZ - z) - Math.asin(radius / Math.hypot(pillarX - x, pillarZ - z));
-  // 그 가장자리가 화면 너비의 1/4 쯤보다 왼쪽으로 나가지 않게 한다.
-  const reach = Math.atan(0.48 * Math.tan((fov * Math.PI) / 360) * aspect);
-  return { position: [x, PAVE + site.podium.height, z], yaw: Math.max(0.85, edge - reach), pitch: 0.06 };
+  const site = SITES.atelier;
+  // 문에서 오른쪽으로 14m, 앞으로 15m (기단 계단 앞 광장 바닥).
+  const [x, z] = placePoint(site.placement, 14, 15);
+  const [doorX, doorZ] = placePoint(site.placement, 0, 0);
+  // 문이 화면 가운데에서 오른쪽으로 너비의 24% 만큼 비켜 보이게, 문 방향보다 그만큼 왼쪽을 본다 (yaw 는 왼쪽으로 돌수록 커진다).
+  const aside = Math.atan(0.48 * Math.tan((fov * Math.PI) / 360) * aspect);
+  return { position: [x, PAVE, z], yaw: yawToward(doorX - x, doorZ - z) + aside, pitch: 0.1 };
 }
 /** 박물관 문 (거리 좌표) */
 export function doorOf(id: DistrictId): { position: [number, number, number]; inward: [number, number] } {

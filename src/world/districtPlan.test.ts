@@ -20,23 +20,40 @@ describe('박물관 거리', () => {
     expect(blocked(plan.spawn.position[0], PAVE, plan.spawn.position[2])).toBe(false);
   });
 
-  it.each([16 / 9, 3 / 2, 1, 9 / 19.5])('시작 화면에서 내다보는 자리(화면 비 %f)는 HERITAGE 기단 위이고 막혀 있지 않다', (aspect) => {
+  it.each([16 / 9, 3 / 2, 1, 9 / 19.5])('시작 화면에서 보는 자리(화면 비 %f)는 ATELIER 앞 광장 바닥이고 막혀 있지 않다', (aspect) => {
     const [x, y, z] = titleView(aspect).position;
-    expect(y).toBe(PAVE + SITES.heritage.podium.height);
+    const { placement, podium } = SITES.atelier;
+    expect(y).toBe(PAVE);
     expect(plan.walkable.groundHeightAt(x, z, y)).toBeCloseTo(y);
     expect(blocked(x, y, z)).toBe(false);
+    // 기단 계단보다 앞(광장 쪽)이고, 문보다 오른쪽이다.
+    expect(z).toBeGreaterThan(placement.z + podium.depth + podium.stairDepth);
+    expect(x).toBeGreaterThan(placement.x);
   });
 
-  it('시작 화면은 거리를 비스듬히 내다보고, 화면이 좁을수록 가까운 기둥 쪽으로 더 돌아선다', () => {
+  it.each([16 / 9, 3 / 2, 1, 9 / 19.5])('시작 화면(화면 비 %f)에서 ATELIER 입구는 화면 오른쪽, 너비의 70~80% 쯤에 보인다', (aspect) => {
+    const fov = 68;
+    const view = titleView(aspect, fov);
+    const [x, , z] = view.position;
+    const [fx, fz] = [-Math.sin(view.yaw), -Math.cos(view.yaw)];
+    const [rx, rz] = [-fz, fx];
+    const [dx, dz] = [SITES.atelier.placement.x - x, SITES.atelier.placement.z - z];
+    const ahead = dx * fx + dz * fz;
+    expect(ahead).toBeGreaterThan(0);
+    const screenX = 0.5 + (0.5 * (dx * rx + dz * rz)) / ahead / (Math.tan((fov * Math.PI) / 360) * aspect);
+    expect(screenX).toBeGreaterThan(0.7);
+    expect(screenX).toBeLessThan(0.8);
+  });
+
+  it('시작 화면은 건물 정면을 비스듬히 본다: 화면이 좁을수록 입구 쪽으로 더 돌아서고, 자리는 같다', () => {
     const wide = titleView(16 / 9);
     const tall = titleView(9 / 19.5);
-    expect(titleView(3 / 2).yaw).toBe(wide.yaw);
-    expect(tall.yaw).toBeGreaterThan(wide.yaw);
     expect(tall.position).toEqual(wide.position);
-    // 건물 정면(문을 등진 방향)을 똑바로 보지 않는다: 거리 쪽을 향하되 옆으로 비낀다.
+    expect(tall.yaw).toBeLessThan(wide.yaw);
+    // 정면(문을 향한 -z)을 똑바로 보지 않고, 건물을 따라 왼쪽(-x)으로 비낀다.
     const [fx, fz] = [-Math.sin(wide.yaw), -Math.cos(wide.yaw)];
-    expect(fz).toBeLessThan(-0.3);
-    expect(Math.abs(fx)).toBeGreaterThan(0.3);
+    expect(fx).toBeLessThan(-0.5);
+    expect(fz).toBeLessThan(0);
   });
 
   it.each(MUSEUMS.map((museum) => museum.id))('%s: 길에서 계단을 올라 문 앞까지 걸어갈 수 있다', (id) => {
