@@ -19,6 +19,7 @@
     "postinstall": "node scripts/copy-draco.mjs",
     "collect:paintings": "node scripts/collect/paintings-si.mjs",
     "street:fetch": "node scripts/street-sources/fetch.mjs",
+    "favicon": "node scripts/favicon.mjs",
     "assets:artstreet": "blender -b --python-exit-code 1 -P scripts/blender/artstreet.py -- public/artstreet"
   },
   "dependencies": {

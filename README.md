@@ -178,6 +178,7 @@ docs/                Design and planning notes (in Korean)
 | `npm run street:fetch` | Downloads the CC0 materials for the Art Street and writes `data/street-sources.json` |
 | `npm run assets:artstreet` | Regenerates the Art Street (`public/artstreet/`) with Blender (needs Blender 5.2, about 20 minutes). `-- --only <zone>` rebakes the lighting of one zone, and `-- --lists` rewrites only the material images and lists |
 | `npm run shots` | Captures the screen from fixed viewpoints into `shots/` (for before/after comparisons of assets; needs the dev server and Chrome) |
+| `npm run favicon` | Regenerates the site icon (`public/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`): the A of the Bodoni Moda wordmark in ivory on ink black |
 
 ### Environment variables
 
@@ -301,7 +302,7 @@ For collaboration proposals or questions, write to [reemrev21@gmail.com](mailto:
 | --- | --- |
 | [three.js](https://threejs.org) | MIT |
 | Draco decoder (the copy bundled with three.js, copied to `public/draco/`) | Apache-2.0 |
-| Bodoni Moda typeface (via the [Fontsource](https://fontsource.org) package) | SIL Open Font License 1.1 |
+| Bodoni Moda typeface (via the [Fontsource](https://fontsource.org) package; the A in the site icon is its glyph) | SIL Open Font License 1.1 |
 | 3D objects and paintings from Smithsonian Open Access | CC0 |
 | 3D survey models from the Korea Heritage Service's public data | KOGL Type 1 (attribution) |
 | Art Street materials (Poly Haven) | CC0 |
@@ -498,6 +499,7 @@ docs/                설계·계획 문서
 | `npm run street:fetch` | 예술의 거리에 쓸 CC0 재질을 받고 `data/street-sources.json` 을 씁니다 |
 | `npm run assets:artstreet` | 예술의 거리(`public/artstreet/`)를 Blender 로 다시 만듭니다(Blender 5.2 필요, 20분쯤). `-- --only <구역>` 은 한 구역의 빛만, `-- --lists` 는 재질 그림과 목록만 다시 씁니다 |
 | `npm run shots` | 고정된 자리에서 화면을 찍어 `shots/` 에 둡니다(에셋을 바꾸기 전후 비교용, 개발 서버와 Chrome 필요) |
+| `npm run favicon` | 사이트 아이콘(`public/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`)을 다시 만듭니다. 먹색 바탕에 워드마크 글꼴 Bodoni Moda 의 A 를 아이보리색으로 둡니다 |
 
 ### 환경 변수
 
@@ -621,7 +623,7 @@ docs/                설계·계획 문서
 | --- | --- |
 | [three.js](https://threejs.org) | MIT |
 | Draco 디코더 (three.js 에 포함된 것을 `public/draco/` 로 복사) | Apache-2.0 |
-| 글꼴 Bodoni Moda ([Fontsource](https://fontsource.org) 패키지) | SIL Open Font License 1.1 |
+| 글꼴 Bodoni Moda ([Fontsource](https://fontsource.org) 패키지, 사이트 아이콘의 A 도 이 글꼴의 글자) | SIL Open Font License 1.1 |
 | 스미스소니언 Open Access 의 3D 유물과 회화 | CC0 |
 | 국가유산청 공공데이터의 3D 실측 모델 | 공공누리 제1유형 (출처표시) |
 | 예술의 거리의 재질 (Poly Haven) | CC0 |
