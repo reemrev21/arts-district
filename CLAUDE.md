@@ -57,7 +57,7 @@ npm run credits
 
 ## 배포
 
-- 사이트는 Vercel(프로젝트 `3d-museum`)에 있고, GitHub `main` 에 push 하면 프로덕션으로 배포됩니다.
+- 사이트는 Vercel(프로젝트 `arts-district`)에 있고, GitHub `main` 에 push 하면 프로덕션으로 배포됩니다.
 - 모델(`public/models/`)은 git 에 없습니다. Vercel Blob 저장소 `museum-models` 에 따로 올리며, 사이트는 환경 변수 `VITE_MODEL_BASE_URL` 로 그 주소를 받습니다. 유물이 바뀌면 `npm run upload` 를 실행합니다.
 - Hobby 요금제 한도는 Blob 저장 1GB, 월 전송 10GB 입니다. 넘으면 과금되지 않고 30일간 Blob 을 쓸 수 없게 되므로, 모델은 수집 단계의 압축(2048px WebP, Draco)을 거친 것만 올립니다.
 - `.env.local` 에는 Blob 토큰이 있습니다. 커밋하거나 출력에 싣지 않습니다.

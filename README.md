@@ -253,11 +253,11 @@ Painting files sit in `public/models/paintings/` and are not in git (currently 3
 ```
 Sources (Smithsonian Open Access, Korea's Public Data Portal)
    │  npm run collect  (licence check, download, compression)
-   ├─ data/manifest.json ── git push ──▶ GitHub main ──▶ Vercel project 3d-museum (site)
+   ├─ data/manifest.json ── git push ──▶ GitHub main ──▶ Vercel project arts-district (site)
    └─ public/models/*.glb ── npm run upload ──▶ Vercel Blob store museum-models (models)
 ```
 
-- **Site**: Hosted as the Vercel project `3d-museum`. Pushing to `main` on GitHub deploys to production. The build runs `npm run validate` first, so nothing deploys if any object is missing its licence or source information.
+- **Site**: Hosted as the Vercel project `arts-district`. Pushing to `main` on GitHub deploys to production. The build runs `npm run validate` first, so nothing deploys if any object is missing its licence or source information.
 - **Models**: Uploaded to the Vercel Blob store `museum-models` with public access. `npm run upload` uploads only the models in the list, under the same `models/...` paths as locally, and skips files that are already there with the same size (`--all` uploads everything again). It needs `BLOB_READ_WRITE_TOKEN` as an environment variable. If you keep the token in a file such as `.env.local`, do not commit it.
 - **What connects the two**: The site loads a model by appending the list's `model` path to the environment variable `VITE_MODEL_BASE_URL` (`src/data/modelUrl.ts`). The Vercel project has it set to the Blob store's address. When it is empty the site uses its own `public/models/`, so local development needs no configuration. The value is baked in at build time, so changing it requires a redeploy.
 - **Security headers**: `vercel.json` adds security headers, including a Content-Security-Policy, to every response. The only place outside the site it allows loading from is the Vercel Blob public store (`*.public.blob.vercel-storage.com`), so if you point `VITE_MODEL_BASE_URL` somewhere else, update `connect-src` and `img-src` in `vercel.json` as well or models and paintings will not load. If you edit the inline script in `index.html`, update the sha256 value in the policy too (`npm test` checks this). Vercel adds the headers, so they do not apply to the local dev server.
@@ -573,11 +573,11 @@ docs/                설계·계획 문서
 ```
 출처 (스미스소니언 Open Access, 공공데이터포털)
    │  npm run collect  (이용조건 판정, 내려받기, 압축)
-   ├─ data/manifest.json ── git push ──▶ GitHub main ──▶ Vercel 프로젝트 3d-museum (사이트)
+   ├─ data/manifest.json ── git push ──▶ GitHub main ──▶ Vercel 프로젝트 arts-district (사이트)
    └─ public/models/*.glb ── npm run upload ──▶ Vercel Blob 저장소 museum-models (모델)
 ```
 
-- **사이트**: Vercel 프로젝트 `3d-museum` 에 있습니다. GitHub `main` 에 push 하면 프로덕션으로 배포되고, 빌드는 `npm run validate` 를 먼저 거치므로 라이선스·출처 정보가 빠진 유물이 있으면 배포되지 않습니다.
+- **사이트**: Vercel 프로젝트 `arts-district` 에 있습니다. GitHub `main` 에 push 하면 프로덕션으로 배포되고, 빌드는 `npm run validate` 를 먼저 거치므로 라이선스·출처 정보가 빠진 유물이 있으면 배포되지 않습니다.
 - **모델**: Vercel Blob 저장소 `museum-models` 에 공개 접근으로 올립니다. `npm run upload` 는 목록에 있는 모델만, 로컬과 같은 `models/...` 경로로 올리고, 이미 올라가 있고 크기가 같은 파일은 건너뜁니다(`--all` 로 전부 다시 올림). `BLOB_READ_WRITE_TOKEN` 을 환경 변수로 넘겨야 하며, `.env.local` 같은 파일에 두더라도 커밋하지 않습니다.
 - **둘을 잇는 값**: 사이트는 환경 변수 `VITE_MODEL_BASE_URL` 뒤에 목록의 `model` 경로를 붙여 모델을 불러옵니다(`src/data/modelUrl.ts`). Vercel 프로젝트에는 Blob 저장소 주소를 넣어 두었고, 비워 두면 같은 사이트의 `public/models/` 를 쓰므로 로컬 개발에서는 설정이 필요 없습니다. 이 값은 빌드할 때 들어가므로 바꾸면 다시 배포해야 합니다.
 - **보안 헤더**: `vercel.json` 이 모든 응답에 Content-Security-Policy 를 비롯한 보안 헤더를 붙입니다. 사이트 밖에서 받도록 허용한 곳은 Vercel Blob 공개 저장소(`*.public.blob.vercel-storage.com`)뿐이므로, `VITE_MODEL_BASE_URL` 을 다른 곳으로 바꾸면 `vercel.json` 의 `connect-src` 와 `img-src` 도 함께 고쳐야 모델과 그림이 뜹니다. `index.html` 에 직접 적힌 스크립트를 고치면 정책의 sha256 값도 바꿉니다(`npm test` 가 확인합니다). 헤더는 Vercel 이 붙이므로 로컬 개발 서버에는 적용되지 않습니다.
