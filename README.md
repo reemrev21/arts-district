@@ -2,7 +2,11 @@
 
 English · [한국어](#한국어)
 
-A virtual arts district you can walk through in the browser: museums, galleries and paintings built from open 3D scans and CC0 artworks. It has two parts: the museum district, where five museums gather, and Art Street, with its galleries and painting museum. Walk into the museums that line the plaza and streets, move between floors and rooms, and pick any object to read about it, rotate it and zoom in. Nothing to install.
+Walk down the street, step into a museum or gallery, and get close to the work. Arts District is a virtual arts district in the browser—museums, galleries and paintings built from open 3D scans and CC0 artworks, with nothing to install.
+
+[Walk through Arts District](https://arts-district.vercel.app/)
+
+It has two parts: the museum district, where five museums gather, and Art Street, with its galleries and painting museum. Walk into the museums that line the plaza and streets, move between floors and rooms, and pick any object to read about it, rotate it and zoom in.
 
 > This site is an unofficial virtual museum built with open 3D data. It is not an official service of the Smithsonian Institution or the Korea Heritage Service.
 
@@ -21,6 +25,7 @@ The start screen is at `/`. Once you enter, the address becomes `/district`, and
 - [What's inside](#whats-inside)
 - [Quick start](#quick-start)
 - [Controls](#controls)
+- [How walking and inspecting work](#how-walking-and-inspecting-work)
 - [Tech stack](#tech-stack)
 - [Project layout](#project-layout)
 - [Commands](#commands)
@@ -123,6 +128,14 @@ To bundle for deployment, run `npm run build`. The output goes to `dist/`, and `
 - **Inspect view**: Drag to rotate, and use the wheel or two fingers to zoom.
 - **Map and exhibition guide**: From the map you can go to a museum's door or straight inside. The exhibition guide lets you pick a floor and room to go to.
 - **Settings**: Graphics quality (low, medium, high), ambient volume, look sensitivity and movement style.
+
+## How walking and inspecting work
+
+Each place—the district, a museum interior, or Art Street—hands the first-person controls a `Walkable`: a set of axis-aligned collision boxes plus a `groundHeightAt(x, z, y)` function for streets, stairs and ramps. Entering or leaving a building swaps that walkable world while keeping the same camera and input code. The eye sits 1.7 m above the feet.
+
+Keyboard input, dragging to look around, the mouse wheel, and click-or-tap-to-walk all feed the same movement step. A tap on the floor becomes a target; `steerToward` converts it into forward/right input relative to the current view. Movement is split into substeps of at most 0.15 m and resolved one axis at a time against the collision boxes, treating the visitor as a 0.4 m-radius circle. That is what lets you slide along a wall instead of sticking to it, while the ground-height function carries you up stairs and between floors.
+
+For exhibits, the nearest interactable within reach competes with what the centre of the screen is pointing at; a direct tap raycasts against exhibit bounds and the surrounding walls, and the exhibit wins only if it is closer. Inspecting opens a separate scene: 3D objects can be orbited and zoomed with damped OrbitControls, while paintings switch to a flat orthographic view for panning and zooming into the large image file. Inside a museum, models load nearest-first within 24 m (at most 32 loaded, three at a time) and unload beyond 30 m, so the whole collection is never resident at once.
 
 ## Tech stack
 
@@ -326,7 +339,11 @@ The third-party materials and libraries in the table above are not covered by th
 
 [English](#arts-district) · **한국어**
 
-브라우저에서 걸어 다니는 가상의 예술 동네입니다. 공개된 3D 스캔 유물과 CC0 그림으로 만든 박물관·화랑·회화관이 있고, 박물관 다섯 곳이 모인 박물관 지구와 화랑·회화관이 있는 예술의 거리로 나뉩니다. 광장과 거리를 따라 선 박물관에 걸어 들어가 층과 전시실을 둘러보고, 유물을 고르면 설명과 함께 돌려 보고 확대·축소할 수 있습니다. 설치 없이 브라우저에서 열립니다.
+거리를 걷다가 박물관이나 갤러리에 들어가 작품을 가까이 살펴보세요. Arts District는 공개된 3D 스캔 유물과 CC0 그림으로 만든 브라우저 속 예술 동네로, 설치 없이 바로 열립니다.
+
+[Arts District 걸어보기](https://arts-district.vercel.app/)
+
+박물관 다섯 곳이 모인 박물관 지구와 화랑·회화관이 있는 예술의 거리로 나뉩니다. 광장과 거리를 따라 선 박물관에 걸어 들어가 층과 전시실을 둘러보고, 유물을 고르면 설명과 함께 돌려 보고 확대·축소할 수 있습니다.
 
 > 이 사이트는 공개 3D 데이터를 활용한 비공식 가상 박물관이며, 스미스소니언 협회나 국가유산청의 공식 서비스가 아닙니다.
 
@@ -345,6 +362,7 @@ The third-party materials and libraries in the table above are not covered by th
 - [둘러볼 곳](#둘러볼-곳)
 - [빠른 시작](#빠른-시작)
 - [조작](#조작)
+- [걷기와 살펴보기의 구현](#걷기와-살펴보기의-구현)
 - [기술 구성](#기술-구성)
 - [폴더 구조](#폴더-구조)
 - [명령](#명령)
@@ -447,6 +465,14 @@ npm run collect:paintings   # 예술의 거리와 회화관의 그림
 - **살펴보기**: 끌어서 돌리고 휠이나 두 손가락으로 확대·축소합니다.
 - **지도와 전시 안내**: 지도에서는 박물관의 문 앞으로 바로 가거나 입장할 수 있고, 전시 안내에서는 층과 전시실을 골라 이동합니다.
 - **설정**: 그래픽 품질(낮음·보통·높음), 환경음 크기, 둘러보기 감도, 이동 방식을 바꿉니다.
+
+## 걷기와 살펴보기의 구현
+
+박물관 지구, 박물관 내부, 예술의 거리처럼 장소마다 1인칭 조작 코드에 `Walkable`을 건넵니다. 축에 정렬된 충돌 상자 목록과 거리·계단·경사로의 높이를 알려 주는 `groundHeightAt(x, z, y)` 함수로 이루어져 있습니다. 건물에 들어가거나 나올 때는 카메라와 입력 코드는 그대로 두고 이 걷는 공간만 바꿔 끼웁니다. 눈높이는 발에서 1.7m입니다.
+
+키보드 이동, 끌어서 둘러보기, 마우스 휠, 바닥을 눌러 걸어가기는 모두 같은 이동 계산으로 들어갑니다. 바닥을 누르면 그 자리가 목표가 되고, `steerToward`가 현재 시점을 기준으로 앞·옆 입력으로 바꿉니다. 이동은 최대 0.15m 간격으로 잘게 나누어 축마다 따로 충돌 상자와 대조하며, 방문객은 반지름 0.4m인 원으로 취급합니다. 그래서 벽에 붙어 멈추지 않고 벽을 따라 미끄러지듯 움직이고, 바닥 높이 함수가 계단과 층 사이 이동을 맡습니다.
+
+전시물을 고를 때는 닿을 거리 안에서 가장 가까운 상호작용 대상과 화면 중앙이 가리키는 대상을 견줍니다. 직접 누르면 전시물의 경계 상자와 주변 벽에 광선을 쏘아, 전시물이 더 가까울 때만 전시물을 고릅니다. 살펴보기는 별도 장면에서 열립니다. 3D 유물은 감쇠가 있는 OrbitControls로 돌리고 확대·축소하고, 그림은 평면 직교 화면으로 바꿔 큰 이미지 파일을 옮겨 가며 확대합니다. 박물관 안에서는 24m 안의 모델을 가까운 순서로 불러오고(최대 32개, 한 번에 세 개씩), 30m 밖으로 멀어지면 메모리에서 내리므로 전체 소장품이 한꺼번에 올라오지 않습니다.
 
 ## 기술 구성
 
