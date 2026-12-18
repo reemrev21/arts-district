@@ -138,7 +138,7 @@ function run(renderer: THREE.WebGLRenderer) {
   scene.add(district.group);
   controls.setWorld(districtPlan.walkable);
   controls.place(...districtPlan.spawn.position, districtPlan.spawn.yaw);
-  /** 시작 화면이 떠 있는 동안: 처마 밑에서 거리를 내다보고, 창 크기가 바뀌면 그 자리를 다시 잡는다 */
+  /** 시작 화면이 떠 있는 동안: ATELIER 앞 광장에서 입구를 비스듬히 보고, 창 크기가 바뀌면 그 방향을 다시 잡는다 */
   let titled = false;
   const placeTitle = () => {
     const view = titleView(window.innerWidth / Math.max(1, window.innerHeight), camera.fov);
@@ -561,7 +561,7 @@ function run(renderer: THREE.WebGLRenderer) {
     }
   };
   /**
-   * 거리 주소(/district)로 열었다: 시작 화면 없이 처마 밑 자리에서 걷기 시작한다.
+   * 거리 주소(/district)로 열었다: 시작 화면 없이 ATELIER 앞 광장의 그 자리에서 걷기 시작한다.
    * 언어를 바꾸느라 다시 연 것이면 서 있던 곳(거리, 예술의 거리, 박물관 안)의 그 자리로 돌아간다.
    */
   const openDistrict = async (at: Resume | null) => {
@@ -629,7 +629,7 @@ function run(renderer: THREE.WebGLRenderer) {
       void travel(id);
     },
   });
-  /** 시작 화면을 연다: 처마 밑에서 거리를 내다보는 자리에 서고, 들어가면 거기서 걷기 시작한다 */
+  /** 시작 화면을 연다: ATELIER 앞 광장에서 입구를 비스듬히 보는 자리에 서고, 들어가면 거기서 걷기 시작한다 */
   const showStart = () => {
     titled = true;
     placeTitle();
