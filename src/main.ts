@@ -10,6 +10,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import scriptEn from '../data/docent.en.json';
 import scriptKo from '../data/docent.ko.json';
 import paintingRooms from '../data/painting-rooms.json';
+import { startAnalytics } from './analytics';
 import { createAudio } from './audio/audio';
 import { applyDocumentLang, lang, switchLang, t, type Lang } from './i18n/lang';
 import { inspectLabel, streetText } from './i18n/words';
@@ -70,6 +71,7 @@ applyDocumentLang(
       }
     : undefined,
 );
+startAnalytics();
 const script = lang === 'en' ? scriptEn : scriptKo;
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 canvas.setAttribute('aria-label', t('3D 박물관 화면. 방향키로 걷고, G 로 전시 안내를, M 으로 메뉴와 조작법을 엽니다', '3D museum view. Walk with the arrow keys; press G for the exhibition guide and M for the menu and controls'));

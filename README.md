@@ -132,6 +132,7 @@ To bundle for deployment, run `npm run build`. The output goes to `dist/`, and `
 - **Sound**: The docent speaks through the browser's speech synthesis (Web Speech API). Ambient sound and music are synthesised with Web Audio. There are no voice or music files.
 - **Checks**: Vitest tests, plus `npm run validate`, which confirms that every object and painting carries its licence and attribution. The build runs this check first.
 - **Hosting**: The site is on Vercel. Model and painting files are in Vercel Blob.
+- **Visitor statistics**: Vercel Web Analytics counts page views without cookies (`src/analytics.ts`). It runs only in production builds, and its script and endpoint are on the site's own domain (`/_vercel/insights/`), so the Content-Security-Policy needs no extra entry.
 
 ## Project layout
 
@@ -455,6 +456,7 @@ npm run collect:paintings   # 예술의 거리와 회화관의 그림
 - **소리**: 도슨트는 브라우저의 음성 합성(Web Speech API)으로 읽고, 환경음과 음악은 Web Audio 로 합성합니다. 음성·음원 파일이 없습니다.
 - **검사**: Vitest 테스트와, 모든 유물·그림의 라이선스와 출처 표기를 확인하는 `npm run validate` 가 있습니다. 빌드는 이 검사를 먼저 거칩니다.
 - **배포**: 사이트는 Vercel, 모델과 그림 파일은 Vercel Blob 에 둡니다.
+- **방문 통계**: Vercel Web Analytics 가 쿠키 없이 페이지 조회를 셉니다(`src/analytics.ts`). 프로덕션 빌드에서만 켜지고, 스크립트와 전송 주소가 사이트 자신의 주소(`/_vercel/insights/`)라서 Content-Security-Policy 에 따로 더할 것이 없습니다.
 
 ## 폴더 구조
 

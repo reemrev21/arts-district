@@ -1,5 +1,6 @@
 // 출처와 라이선스 페이지(/credits/). 3D 화면 없이 열리므로 WebGL 이 없어도 볼 수 있다.
 import street from '../data/street-sources.json';
+import { startAnalytics } from './analytics';
 import { catalog } from './data/catalog';
 import { paintingCatalog } from './data/paintingCatalog';
 import './style.css';
@@ -9,6 +10,7 @@ import { applyDocumentLang, lang } from './i18n/lang';
 import { SITE_NAME } from './site';
 import { CREDITS_TITLE } from './ui/credits';
 
+startAnalytics();
 applyPageTheme(loadTheme());
 // credits/index.html 에는 기본 언어(영어)로 적혀 있다.
 applyDocumentLang(
