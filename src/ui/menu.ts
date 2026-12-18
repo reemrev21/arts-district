@@ -8,6 +8,7 @@ import type { Rect } from '../world/types';
 import { CREDITS_TITLE, CREDITS_URL } from './credits';
 import { ART_STREET_NAME, ART_STREET_SUB, DISTRICT_NAME } from './hud';
 import { ART_STREET_MARK, mapView } from './minimap';
+import { rememberFocus, trapTab } from './focusTrap';
 import type { Settings } from './settings';
 
 export type MenuTab = 'map' | 'guide' | 'settings' | 'help';
@@ -61,6 +62,7 @@ const HELP: [string, string][] = t(
     ['Shift', '달리기'],
     ['E · 안내 누르기', '입장, 나가기, 앉기, 안내판·엘리베이터 쓰기, 유물 살펴보기'],
     ['유물 누르기', '가까이에서 살펴보기 (돌리기, 확대·축소, 설명과 출처)'],
+    ['살펴보는 중 방향키 · + − · 0', '돌리기(그림은 옮기기), 확대·축소, 처음 위치로'],
     ['숫자 1–9', '박물관 안에서 그 층으로 이동'],
     ['M', '지도 열기'],
     ['G', '전시 안내 열기 (층과 전시실 목록)'],
@@ -74,6 +76,7 @@ const HELP: [string, string][] = t(
     ['Shift', 'Run'],
     ['E · click the prompt', 'Enter, exit, sit, use signs and elevators, inspect an artifact'],
     ['Click an artifact', 'Inspect it up close (rotate, zoom, description and source)'],
+    ['While inspecting: arrow keys · + − · 0', 'Rotate (move a painting), zoom, reset the view'],
     ['Number keys 1–9', 'Go to that floor inside a museum'],
     ['M', 'Open the map'],
     ['G', 'Open the exhibition guide (floors and galleries)'],
@@ -122,6 +125,7 @@ export function createMenu(options: {
   root.hidden = true;
   const panel = el('div', 'menu-panel');
   panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-label', t('메뉴', 'Menu'));
 
   const head = el('header', 'menu-head');
@@ -141,18 +145,36 @@ export function createMenu(options: {
     // 전시 안내는 탭에 두지 않는다: 안내 바의 버튼으로 따로 연다.
     if (id !== 'guide') {
       const button = el('button', '', label);
+      button.id = `menu-tab-${id}`;
       button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', `menu-page-${id}`);
       button.addEventListener('click', () => show(id));
       tabButtons.set(id, button);
       tabs.append(button);
     }
     const page = el('section', `menu-page menu-${id}`);
+    page.id = `menu-page-${id}`;
     page.setAttribute('role', 'tabpanel');
-    page.setAttribute('aria-label', label);
+    if (id === 'guide') page.setAttribute('aria-label', label);
+    else page.setAttribute('aria-labelledby', `menu-tab-${id}`);
     pages.set(id, page);
   }
+  // 탭 줄에는 Tab 으로 한 번만 들르고, 그 안에서는 좌우 방향키와 Home · End 로 옮긴다.
+  tabs.addEventListener('keydown', (event) => {
+    const ids = [...tabButtons.keys()];
+    const at = ids.findIndex((id) => tabButtons.get(id) === document.activeElement);
+    if (at < 0) return;
+    const to = event.key === 'ArrowRight' ? (at + 1) % ids.length : event.key === 'ArrowLeft' ? (at + ids.length - 1) % ids.length : event.key === 'Home' ? 0 : event.key === 'End' ? ids.length - 1 : -1;
+    if (to < 0) return;
+    event.preventDefault();
+    show(ids[to]);
+    tabButtons.get(ids[to])!.focus();
+  });
   const show = (tab: MenuTab) => {
-    for (const [id, button] of tabButtons) button.setAttribute('aria-selected', String(id === tab));
+    for (const [id, button] of tabButtons) {
+      button.setAttribute('aria-selected', String(id === tab));
+      button.tabIndex = id === tab ? 0 : -1;
+    }
     for (const [id, page] of pages) page.hidden = id !== tab;
     tabs.hidden = tab === 'guide';
     panel.setAttribute('aria-label', tab === 'guide' ? t('전시 안내', 'Exhibition Guide') : t('메뉴', 'Menu'));
@@ -181,8 +203,14 @@ export function createMenu(options: {
   }
   if (options.map.artStreet) {
     const [, z0, x1, z1] = options.map.artStreet;
-    const mark = svg('text', { x: x1 - 2, y: (z0 + z1) / 2 + 2, class: 'chart-art', role: 'button', 'aria-label': t('예술의 거리로 이동', 'Go to Art Street') }, ART_STREET_MARK);
+    const mark = svg('text', { x: x1 - 2, y: (z0 + z1) / 2 + 2, class: 'chart-art', role: 'button', tabindex: 0, 'aria-label': t('예술의 거리로 이동', 'Go to Art Street') }, ART_STREET_MARK);
     mark.addEventListener('click', () => options.onArtStreet?.());
+    mark.addEventListener('keydown', (event) => {
+      const key = (event as KeyboardEvent).key;
+      if (key !== 'Enter' && key !== ' ') return;
+      event.preventDefault();
+      options.onArtStreet?.();
+    });
     chart.append(mark);
   }
   let streetMap: Element | null = null;
@@ -386,6 +414,12 @@ export function createMenu(options: {
     if (event.target === root) api.close();
   });
   document.body.append(root);
+  // 메뉴가 떠 있는 동안 Tab 이 뒤에 가려진 안내 바로 나가지 않게 한다.
+  const onKey = (event: KeyboardEvent) => {
+    if (root.isConnected) trapTab(event, [panel]);
+  };
+  /** 닫을 때 초점을 열기 전 자리로 돌려놓는다 */
+  let restoreFocus = () => {};
   show('map');
   renderGuide(null, 0, []);
 
@@ -395,6 +429,10 @@ export function createMenu(options: {
     },
     open(tab = 'map') {
       show(tab);
+      if (root.hidden) {
+        restoreFocus = rememberFocus();
+        window.addEventListener('keydown', onKey);
+      }
       root.hidden = false;
       resume.focus();
       // 전시 안내는 지금 있는 층이 보이는 데서 시작한다.
@@ -403,7 +441,10 @@ export function createMenu(options: {
     close() {
       if (root.hidden) return;
       root.hidden = true;
+      window.removeEventListener('keydown', onKey);
       options.onClose();
+      restoreFocus();
+      restoreFocus = () => {};
     },
     setPlace(museum, floor, rooms, roomId = null) {
       const art = !museum && Boolean(streetMap);

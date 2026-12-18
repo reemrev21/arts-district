@@ -66,7 +66,8 @@ export function loadSettings(): Settings {
     sensitivity: clamp(saved.sensitivity, 0.4, 2, 1),
     invertLook: flag(saved.invertLook, false),
     autoRun: flag(saved.autoRun, false),
-    bob: flag(saved.bob, true),
+    // 화면의 움직임을 줄이도록 해 둔 사용자는 흔들림 없이 시작한다. 설정에서 고른 값이 있으면 그것을 따른다.
+    bob: flag(saved.bob, !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)),
   };
 }
 

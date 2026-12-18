@@ -106,7 +106,7 @@ export function createMinimap(options: {
   const element = document.createElement('div');
   element.className = 'hud-minimap';
 
-  const chart = svg('svg', { viewBox: `${bounds[0]} ${bounds[1]} ${bounds[2] - bounds[0]} ${bounds[3] - bounds[1]}`, role: 'img', 'aria-label': t('미니맵: 누른 곳으로 이동합니다', 'Minimap: click to move there') });
+  const chart = svg('svg', { viewBox: `${bounds[0]} ${bounds[1]} ${bounds[2] - bounds[0]} ${bounds[3] - bounds[1]}`, role: 'img', 'aria-label': t('미니맵: 누른 곳으로 이동합니다. 키보드로는 위쪽 박물관 바로가기나 메뉴(M)의 지도를 씁니다', 'Minimap: click to move there. With a keyboard, use the museum shortcuts above or the map in the menu (M)') });
   // 보는 쪽 부채꼴은 멀어질수록 옅어진다.
   const cone = svg('radialGradient', { id: 'minimap-cone', gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 30 });
   cone.append(svg('stop', { offset: 0, class: 'minimap-cone-near' }), svg('stop', { offset: 1, class: 'minimap-cone-far' }));

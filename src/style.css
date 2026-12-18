@@ -8,7 +8,8 @@
   --paper-strong: #ffffff;
   --paper-body: #c9c6c0;
   --paper-dim: #9a968f;
-  --paper-faint: #6f6c66;
+  /* 작은 글자에도 쓰이므로 바탕과의 명암비를 4.5:1 위로 둔다 */
+  --paper-faint: #88847d;
   --line: rgba(236, 234, 229, 0.14);
   --display: 'Bodoni Moda Variable', 'Bodoni 72', Didot, 'Times New Roman', serif;
   --sans: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
@@ -22,7 +23,7 @@
   --paper-strong: #000000;
   --paper-body: #3a3835;
   --paper-dim: #5a5751;
-  --paper-faint: #817d76;
+  --paper-faint: #65615b;
   --line: rgba(26, 25, 23, 0.18);
   color-scheme: light;
 }
@@ -67,8 +68,9 @@ button.primary {
   padding: 0.8em 2.6em; font-weight: 400; letter-spacing: 0.08em;
 }
 button.primary:hover, button.primary:focus-visible { background: var(--paper-strong); color: var(--ink); }
-/* 브라우저 포커스 테두리는 쓰지 않는다. 키보드 포커스는 hover 와 같은 색 변화로 알린다. */
-:focus, :focus-visible { outline: none; }
+/* 키보드로 옮긴 초점에는 hover 와 같은 색 변화에 더해 가는 테두리를 보인다. 마우스로 누른 것에는 보이지 않는다. */
+:focus { outline: none; }
+:focus-visible { outline: 1px solid var(--paper); outline-offset: 2px; }
 select { border-bottom: 1px solid var(--line); padding: 0.3em 0.2em; }
 select option { background: var(--ink-2); color: var(--paper); }
 
@@ -196,8 +198,8 @@ button.directory-item:hover .directory-name, button.directory-item:focus-visible
 .hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; text-shadow: 0 0 6px var(--ink), 0 0 3px var(--ink), 0 0 1px var(--ink); }
 .hud > * { pointer-events: auto; }
 /* 글자 색은 화면 모드가 아니라 지금 보이는 장면의 밝기를 따른다. */
-.hud[data-tone='dark'] { --ink: #111110; --ink-rgb: 17, 17, 16; --paper: #eceae5; --paper-strong: #ffffff; --paper-dim: #9a968f; --paper-faint: #6f6c66; --line: rgba(236, 234, 229, 0.14); }
-.hud[data-tone='light'] { --ink: #e4e0d8; --ink-rgb: 228, 224, 216; --paper: #1a1917; --paper-strong: #000000; --paper-dim: #5a5751; --paper-faint: #817d76; --line: rgba(26, 25, 23, 0.18); }
+.hud[data-tone='dark'] { --ink: #111110; --ink-rgb: 17, 17, 16; --paper: #eceae5; --paper-strong: #ffffff; --paper-dim: #9a968f; --paper-faint: #88847d; --line: rgba(236, 234, 229, 0.14); }
+.hud[data-tone='light'] { --ink: #e4e0d8; --ink-rgb: 228, 224, 216; --paper: #1a1917; --paper-strong: #000000; --paper-dim: #5a5751; --paper-faint: #65615b; --line: rgba(26, 25, 23, 0.18); }
 /* 장면 위에 바로 놓이는 글자는 번지는 그림자 대신 안내 바와 같은 반투명 판 위에 올린다. */
 .hud-place {
   position: absolute; left: 16px; top: 12px; pointer-events: none; padding: 0.45rem 0.9rem; line-height: 1.5;
@@ -245,7 +247,7 @@ button.directory-item:hover .directory-name, button.directory-item:focus-visible
   position: relative; display: flex; align-items: baseline; gap: 0.55rem; height: 42px; line-height: 42px; padding: 0 1.05rem;
   color: var(--paper-dim); transition: color 160ms;
 }
-.hud-nav-no { font-size: 0.66rem; font-variant-numeric: tabular-nums; letter-spacing: 0.08em; color: var(--paper-faint); transition: color 160ms; }
+.hud-nav-no { font-size: 0.72rem; font-variant-numeric: tabular-nums; letter-spacing: 0.08em; color: var(--paper-faint); transition: color 160ms; }
 .hud-nav-name { font-size: 0.74rem; font-weight: 400; letter-spacing: 0.2em; }
 .hud-nav-button::after {
   content: ''; position: absolute; left: 1.05rem; right: 1.05rem; bottom: -1px; height: 1px; background: var(--paper);
@@ -314,13 +316,13 @@ button.directory-item:hover .directory-name, button.directory-item:focus-visible
 .hud-guide:hover .hud-tip, .hud-guide:focus-visible .hud-tip { opacity: 1; visibility: visible; transition-delay: 250ms, 250ms; }
 .hud-tool svg { display: block; }
 /* 언어 버튼: 그림 대신 바꿀 언어의 짧은 표기를 적는다 */
-.hud-lang-code { font-size: 0.68rem; font-weight: 500; letter-spacing: 0.08em; line-height: 1; }
+.hud-lang-code { font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; line-height: 1; }
 .hud-tip {
   position: absolute; right: 0; top: calc(100% + 9px); display: flex; align-items: center; gap: 0.5rem; width: max-content;
   padding: 0.3rem 0.6rem; font-size: 0.72rem; color: var(--paper); background: rgba(var(--ink-rgb), 0.93); border: 1px solid var(--line);
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 140ms, visibility 0s 140ms;
 }
-.hud-tip[data-key]::after { content: attr(data-key); padding: 0 0.3rem; font-size: 0.64rem; color: var(--paper-dim); border: 1px solid var(--paper-faint); }
+.hud-tip[data-key]::after { content: attr(data-key); padding: 0 0.3rem; font-size: 0.72rem; color: var(--paper-dim); border: 1px solid var(--paper-faint); }
 .hud-tool:hover .hud-tip, .hud-tool:focus-visible .hud-tip { opacity: 1; visibility: visible; transition-delay: 250ms, 250ms; }
 .hud-hint {
   position: absolute; left: 50%; top: 18vh; transform: translateX(-50%); width: max-content; max-width: 86vw;
@@ -597,6 +599,8 @@ button.directory-item:hover .directory-name, button.directory-item:focus-visible
 }
 /* 줄은 낮게 두고, 누르는 자리는 버튼의 여백으로 넓힌다 */
 .inspect-bar button { padding: 1rem 0.8rem; color: var(--paper); }
+/* 화면 맨 위 모서리에 붙어 있어 초점 테두리를 안쪽에 그린다 */
+.inspect-bar button:focus-visible { outline-offset: -5px; }
 .inspect-body { overflow-y: auto; padding: 2rem 2.2rem 3.5rem; scrollbar-width: thin; scrollbar-color: var(--paper-faint) transparent; }
 /* 모델이 보이는 영역의 아래쪽 가운데 */
 .inspect-stage {
@@ -712,7 +716,7 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .floormap-name, .floormap-exit-name, .floormap-floor-title { display: none; }
   .floormap-floors { margin-bottom: 4px; }
   .floormap-floors button { flex: 1; min-width: 0; padding: 0; }
-  .floormap-caption, .minimap-caption { margin-top: 3px; padding-top: 3px; font-size: 0.66rem; }
+  .floormap-caption, .minimap-caption { margin-top: 3px; padding-top: 3px; font-size: 0.72rem; }
   .minimap-site { fill-opacity: 0.5; }
   .hud-bar { left: 8px; right: 8px; transform: none; justify-content: space-between; }
   .hud-nav-name { display: none; }

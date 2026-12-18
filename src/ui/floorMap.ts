@@ -119,7 +119,7 @@ export function createFloorMap(options: {
     const y = floor * FLOOR_H;
     view = floorView(plan.bounds);
     chart.setAttribute('viewBox', `${view[0]} ${view[1]} ${view[2] - view[0]} ${view[3] - view[1]}`);
-    chart.setAttribute('aria-label', t(`${museum.name} ${floorLabel(floor)} 평면도: 누른 곳으로 이동합니다`, `${museum.name} ${floorLabel(floor)} floor plan: click to move there`));
+    chart.setAttribute('aria-label', t(`${museum.name} ${floorLabel(floor)} 평면도: 누른 곳으로 이동합니다. 키보드로는 전시 안내(G)의 전시실 목록을 씁니다`, `${museum.name} ${floorLabel(floor)} floor plan: click to move there. With a keyboard, use the gallery list in the exhibition guide (G)`));
 
     // 보는 쪽 부채꼴은 멀어질수록 옅어진다.
     const cone = svg('radialGradient', { id: 'floormap-cone', gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 30 });

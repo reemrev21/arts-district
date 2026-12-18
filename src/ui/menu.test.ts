@@ -225,3 +225,62 @@ describe('예술의 거리', () => {
     expect(chart.style.display).toBe('');
   });
 });
+
+describe('키보드와 초점', () => {
+  const key = (name: string, shiftKey = false) => new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true });
+
+  it('모달 대화상자이고, 닫으면 초점을 열기 전 자리로 돌려놓는다', () => {
+    const { menu } = make();
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    menu.open();
+    expect(document.querySelector('.menu-panel')!.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement!.textContent).toBe('돌아가기');
+    menu.close();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('Tab 이 메뉴 밖으로 나가지 않고, 닫은 뒤에는 막지 않는다', () => {
+    const { menu } = make();
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    menu.open();
+    const event = key('Tab', true);
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement!.closest('.menu-panel')).not.toBeNull();
+    expect(document.activeElement!.textContent).not.toBe('돌아가기');
+    menu.close();
+    const after = key('Tab');
+    window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+  });
+
+  it('탭은 고른 것 하나만 Tab 으로 닿고, 좌우 방향키로 옮긴다', () => {
+    const { menu } = make();
+    menu.open();
+    const tabs = buttons('.menu-tabs button');
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+    expect(page('settings').getAttribute('aria-labelledby')).toBe(tabs[1].id);
+    expect(tabs[1].getAttribute('aria-controls')).toBe(page('settings').id);
+    tabs[0].focus();
+    tabs[0].dispatchEvent(key('ArrowRight'));
+    expect(document.activeElement).toBe(tabs[1]);
+    expect(page('settings').hidden).toBe(false);
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
+    tabs[1].dispatchEvent(key('End'));
+    expect(document.activeElement).toBe(tabs[2]);
+    tabs[2].dispatchEvent(key('ArrowRight'));
+    expect(document.activeElement).toBe(tabs[0]);
+  });
+
+  it('지도의 "예술의 거리 →" 는 키보드로 닿고 Enter 로 눌린다', () => {
+    const onArtStreet = vi.fn();
+    createMenu({ map: { ...map, artStreet: [52, 30, 92, 39] }, counts, settings, onSettings: vi.fn(), onClose: vi.fn(), onTravel: vi.fn(), onEnter: vi.fn(), onFloor: vi.fn(), onRoom: vi.fn(), onExit: vi.fn(), onArtStreet });
+    const mark = document.querySelector('.chart-art')!;
+    expect(mark.getAttribute('tabindex')).toBe('0');
+    mark.dispatchEvent(key('Enter'));
+    expect(onArtStreet).toHaveBeenCalledOnce();
+  });
+});

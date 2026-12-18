@@ -72,7 +72,7 @@ applyDocumentLang(
 );
 const script = lang === 'en' ? scriptEn : scriptKo;
 const canvas = document.getElementById('view') as HTMLCanvasElement;
-canvas.setAttribute('aria-label', t('3D 박물관 화면', '3D museum view'));
+canvas.setAttribute('aria-label', t('3D 박물관 화면. 방향키로 걷고, G 로 전시 안내를, M 으로 메뉴와 조작법을 엽니다', '3D museum view. Walk with the arrow keys; press G for the exhibition guide and M for the menu and controls'));
 const params = new URLSearchParams(location.search);
 const counts = { ...Object.fromEntries(MUSEUMS.map((museum) => [museum.id, 0])), salon: salonCount(paintingRooms) } as Record<MuseumId, number>;
 for (const info of catalog) counts[museumOf(info.floor).id]++;
@@ -1643,6 +1643,8 @@ function run(renderer: THREE.WebGLRenderer) {
     if (typing) return;
     if (event.code === 'KeyE' || event.code === 'Enter') {
       if (!action) return;
+      // 버튼이나 링크에 초점이 있으면 Enter 는 그것을 누르는 데 쓴다.
+      if (event.code === 'Enter' && (event.target as HTMLElement | null)?.closest?.('button, a, summary, [role="button"]')) return;
       event.preventDefault();
       interact();
       return;

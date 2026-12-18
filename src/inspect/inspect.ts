@@ -5,10 +5,15 @@ import type { ExhibitInfo } from '../data/catalog';
 import type { PaintingInfo } from '../data/paintings';
 import { renderInfoPanel, renderPaintingPanel } from '../ui/infoPanel';
 import { clampPan, fitZoom, maxZoom, zoomAt, type PictureState, type Size } from './pictureView';
+import { PAN_STEP, TURN_STEP, ZOOM_STEP, inspectKey, orbitStep } from './inspectKeys';
+import { rememberFocus, trapTab } from '../ui/focusTrap';
 import { PALETTES, THEME_ICONS, THEME_LABELS, themeSwitchLabel, type Theme } from '../ui/theme';
 import { t } from '../i18n/lang';
 
 const ARTIFACT_INFO = t('유물 정보', 'Artifact information');
+const ARTIFACT_VIEW = t('유물 살펴보기', 'Inspect artifact');
+/** 화면의 움직임을 줄이도록 해 둔 사용자에게는 모델을 저절로 돌리지 않는다 */
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export interface Inspect {
   /** source 가 null 이면(모델을 아직 못 불러옴) 정보만 보여 준다 */
@@ -66,6 +71,9 @@ export function createInspect(
   const overlay = document.createElement('div');
   overlay.className = 'inspect';
   overlay.hidden = true;
+  // 도슨트 줄이 이 화면 밖에서 함께 쓰이므로 aria-modal 은 주지 않고, Tab 만 이 화면과 도슨트 줄 안에서 돌린다.
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-label', ARTIFACT_VIEW);
   const side = document.createElement('aside');
   side.className = 'inspect-side';
   side.setAttribute('aria-label', ARTIFACT_INFO);
@@ -103,6 +111,8 @@ export function createInspect(
 
   let model: THREE.Object3D | null = null;
   let open = false;
+  /** 닫을 때 초점을 열기 전 자리로 돌려놓는다 */
+  let restoreFocus = () => {};
 
   // 그림 살펴보기: 화면 픽셀 단위의 평면 장면에 그림 한 장을 놓는다.
   const pictureScene = new THREE.Scene();
@@ -116,7 +126,7 @@ export function createInspect(
   let picture: { size: Size; state: PictureState; view: Size; centre: { x: number; y: number }; fit: number; max: number; large: THREE.Texture | null; token: object } | null = null;
 
   const pictureHint = () => {
-    hint.textContent = pictureMaterial.map ? t('끌어서 옮기고, 휠이나 두 손가락으로 확대·축소합니다', 'Drag to move; zoom with the wheel or two fingers') : t('그림을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.', 'The painting has not loaded yet. Please try opening it again in a moment.');
+    hint.textContent = pictureMaterial.map ? t('끌어서 옮기고, 휠이나 두 손가락으로 확대·축소합니다 · 키보드: 방향키, + −, 0', 'Drag to move; zoom with the wheel or two fingers · Keyboard: arrow keys, + −, 0') : t('그림을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.', 'The painting has not loaded yet. Please try opening it again in a moment.');
     resetButton.hidden = !pictureMaterial.map;
     picturePlane.visible = Boolean(pictureMaterial.map);
   };
@@ -196,6 +206,7 @@ export function createInspect(
     pictureMaterial.map = null;
     pointers.clear();
     side.setAttribute('aria-label', ARTIFACT_INFO);
+    overlay.setAttribute('aria-label', ARTIFACT_VIEW);
     resetButton.textContent = t('처음 위치로', 'Reset view');
   };
   let home = { position: new THREE.Vector3(), target: new THREE.Vector3() };
@@ -219,7 +230,7 @@ export function createInspect(
     }
     camera.position.copy(home.position);
     controls.target.copy(home.target);
-    controls.autoRotate = true;
+    controls.autoRotate = !reducedMotion();
     controls.update();
   };
 
@@ -234,15 +245,48 @@ export function createInspect(
     body.replaceChildren();
     resize();
     onClose();
+    restoreFocus();
+    restoreFocus = () => {};
   };
 
   closeButton.addEventListener('click', close);
   resetButton.addEventListener('click', reset);
   window.addEventListener('keydown', (event) => {
-    if (open && event.code === 'Escape') {
+    if (!open) return;
+    if (event.code === 'Escape') {
       event.preventDefault();
       close();
+      return;
     }
+    // 가려진 걷는 화면의 버튼으로 초점이 나가지 않게 한다. 살펴보는 동안 함께 쓰는 도슨트 줄은 포함한다.
+    if (trapTab(event, [overlay, ...document.querySelectorAll('.docent')])) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    // 정보 패널 안에서는 방향키와 Home 이 글을 넘기는 데 쓰인다.
+    if ((event.target as HTMLElement | null)?.closest?.('input, select, textarea, .inspect-body')) return;
+    const key = inspectKey(event.code);
+    if (!key) return;
+    if (key.kind === 'reset') {
+      if (picture ? !pictureMaterial.map : !controls.enabled) return;
+      event.preventDefault();
+      reset();
+      return;
+    }
+    if (picture) {
+      if (!pictureMaterial.map) return;
+      event.preventDefault();
+      // 방향키는 보는 자리를 그쪽으로 옮긴다(그림은 반대로 밀린다).
+      if (key.kind === 'turn') picture.state = clampPan({ ...picture.state, x: picture.state.x - key.x * PAN_STEP, y: picture.state.y - key.y * PAN_STEP }, picture.size, picture.view);
+      else zoomPicture(key.dir > 0 ? ZOOM_STEP : 1 / ZOOM_STEP, { x: 0, y: 0 });
+      return;
+    }
+    if (!controls.enabled) return;
+    event.preventDefault();
+    const next = key.kind === 'turn'
+      ? orbitStep(camera.position, controls.target, key.x * TURN_STEP, key.y * TURN_STEP, 1, controls.minDistance, controls.maxDistance)
+      : orbitStep(camera.position, controls.target, 0, 0, key.dir > 0 ? 1 / ZOOM_STEP : ZOOM_STEP, controls.minDistance, controls.maxDistance);
+    controls.autoRotate = false;
+    camera.position.set(next.x, next.y, next.z);
+    controls.update();
   });
 
   return {
@@ -263,10 +307,11 @@ export function createInspect(
     open(info, source) {
       if (open) close();
       open = true;
+      restoreFocus = rememberFocus();
       body.replaceChildren(renderInfoPanel(info));
       body.scrollTop = 0;
       overlay.hidden = false;
-      hint.textContent = source ? t('끌어서 돌리고, 휠이나 두 손가락으로 확대·축소합니다', 'Drag to rotate; zoom with the wheel or two fingers') : t('3D 모델을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.', 'The 3D model has not loaded yet. Please try opening it again in a moment.');
+      hint.textContent = source ? t('끌어서 돌리고, 휠이나 두 손가락으로 확대·축소합니다 · 키보드: 방향키, + −, 0', 'Drag to rotate; zoom with the wheel or two fingers · Keyboard: arrow keys, + −, 0') : t('3D 모델을 아직 불러오지 못했습니다. 잠시 뒤 다시 열어 보세요.', 'The 3D model has not loaded yet. Please try opening it again in a moment.');
       stand.visible = Boolean(source);
       resetButton.hidden = !source;
 
@@ -299,10 +344,12 @@ export function createInspect(
     openPicture(info, texture, large) {
       if (open) close();
       open = true;
+      restoreFocus = rememberFocus();
       body.replaceChildren(renderPaintingPanel(info));
       body.scrollTop = 0;
       overlay.hidden = false;
       side.setAttribute('aria-label', t('그림 정보', 'Painting information'));
+      overlay.setAttribute('aria-label', t('그림 살펴보기', 'Inspect painting'));
       resetButton.textContent = t('처음 크기로', 'Reset size');
       controls.enabled = false;
       const token = {};
