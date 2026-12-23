@@ -324,6 +324,18 @@ button.directory-item:hover .directory-name, button.directory-item:focus-visible
 }
 .hud-tip[data-key]::after { content: attr(data-key); padding: 0 0.3rem; font-size: 0.72rem; color: var(--paper-dim); border: 1px solid var(--paper-faint); }
 .hud-tool:hover .hud-tip, .hud-tool:focus-visible .hud-tip { opacity: 1; visibility: visible; transition-delay: 250ms, 250ms; }
+/* 바가 화면보다 넓을 때 줄이는 단계(hud.ts 의 fitBar 가 붙인다) */
+.hud-bar.is-tight .hud-nav-button { gap: 0.4rem; padding: 0 0.7rem; }
+.hud-bar.is-tight .hud-nav-button::after { left: 0.7rem; right: 0.7rem; }
+.hud-bar.is-tight .hud-nav-name { letter-spacing: 0.1em; }
+.hud-bar.is-tight .hud-street, .hud-bar.is-tight .hud-nav-art { padding: 0 0.7rem; letter-spacing: 0.06em; }
+.hud-bar.is-tight .hud-street::after, .hud-bar.is-tight .hud-nav-art::after { left: 0.7rem; right: 0.7rem; }
+.hud-bar.is-numbers .hud-nav-name { display: none; }
+.hud-bar.is-numbers .hud-nav-no { font-size: 0.8rem; color: inherit; }
+.hud-bar.is-icons .hud-nav-button { padding: 0 0.55rem; }
+.hud-bar.is-icons .hud-nav-button::after { left: 0.55rem; right: 0.55rem; }
+.hud-bar.is-icons .hud-street-label, .hud-bar.is-icons .hud-guide-label { display: none; }
+.hud-bar.is-icons .hud-guide { padding: 0 0.6rem; }
 /* 위쪽 가운데의 글: 곳 이름, 조작 안내, 소리 안내를 차례로 쌓아 서로 겹치지 않게 한다 */
 .hud-notices {
   position: absolute; left: 50%; top: 11vh; transform: translateX(-50%); width: max-content; max-width: 86vw;
@@ -689,6 +701,10 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
 }
 @media (max-width: 1400px) {
   .hud-minimap { width: 208px; }
+}
+/* 태블릿: 가운데의 글을 장소 칸 아래로 내리고, 지도(208px)에 닿지 않는 폭으로 줄인다 */
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 501px) {
+  .hud-notices { top: max(11vh, 132px); max-width: calc(100vw - 464px); }
 }
 @media (max-width: 1180px) {
   .start-legal { grid-template-columns: 1fr; row-gap: 0.5rem; }

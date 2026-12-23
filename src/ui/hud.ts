@@ -56,6 +56,11 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return node;
 };
 
+/** 안내 바를 줄이는 단계: 간격 좁히기, 박물관 이름 빼고 번호만, 남은 글자도 빼고 그림만. 뒤 단계는 앞 단계에 더한다. */
+const BAR_FITS = ['is-tight', 'is-numbers', 'is-icons'];
+/** 줄인 바와 화면 가장자리 사이에 두는 틈(px) */
+const BAR_MARGIN = 8;
+
 export function createHud(options: {
   theme: Theme;
   onTheme: (theme: Theme) => void;
@@ -298,6 +303,19 @@ export function createHud(options: {
 
   const cover = el('div', 'fade');
   document.body.append(root, cover);
+
+  // 바가 화면보다 넓을 때만 한 단계씩 줄인다. 바의 폭은 언어, 있는 곳, 도슨트 버튼, 터치 여부에 따라 달라 화면 폭만으로는 정할 수 없다.
+  const fitBar = () => {
+    bar.classList.remove(...BAR_FITS);
+    if (bar.offsetWidth <= window.innerWidth) return;
+    for (const fit of BAR_FITS) {
+      bar.classList.add(fit);
+      if (bar.offsetWidth <= window.innerWidth - BAR_MARGIN * 2) return;
+    }
+  };
+  window.addEventListener('resize', fitBar);
+  // 버튼이 나타나거나 사라지고 글꼴이 바뀌어 바의 폭이 달라질 때도 다시 맞춘다.
+  if ('ResizeObserver' in window) new ResizeObserver(fitBar).observe(bar);
 
   let roomTimer = 0;
 

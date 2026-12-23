@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL_MUSEUMS, MUSEUMS, SALON, type MuseumId } from '../data/museums';
 import { LANG_CODES, LANG_NAMES, lang } from '../i18n/lang';
 import { DISTRICT_NAME, createHud, floorFromKey } from './hud';
@@ -47,6 +47,38 @@ describe('위쪽 가운데의 글', () => {
     make();
     const names = [...document.querySelector('.hud-notices')!.children].map((one) => one.classList[0]);
     expect(names).toEqual(['hud-room', 'hud-hint', 'hud-sound']);
+  });
+});
+
+describe('안내 바의 폭', () => {
+  /** 바의 폭을 줄이는 단계 수에 따라 정해 두고, 화면 폭을 바꿔 가며 붙은 단계를 읽는다. */
+  const fitsAt = (width: number) => {
+    document.body.innerHTML = '';
+    make();
+    const bar = document.querySelector<HTMLElement>('.hud-bar')!;
+    const fits = () => [...bar.classList].filter((one) => one.startsWith('is-'));
+    Object.defineProperty(bar, 'offsetWidth', { get: () => [1300, 1150, 850, 700][fits().length] });
+    vi.stubGlobal('innerWidth', width);
+    window.dispatchEvent(new Event('resize'));
+    return { bar, fits };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('바가 화면에 들어가면 줄이지 않는다', () => {
+    expect(fitsAt(1300).fits()).toEqual([]);
+  });
+
+  it('바가 화면보다 넓으면 들어갈 때까지만 차례로 줄인다', () => {
+    expect(fitsAt(1299).fits()).toEqual(['is-tight']);
+    expect(fitsAt(1024).fits()).toEqual(['is-tight', 'is-numbers']);
+    expect(fitsAt(768).fits()).toEqual(['is-tight', 'is-numbers', 'is-icons']);
+  });
+
+  it('화면이 다시 넓어지면 원래 모습으로 돌아온다', () => {
+    const { fits } = fitsAt(768);
+    vi.stubGlobal('innerWidth', 1440);
+    window.dispatchEvent(new Event('resize'));
+    expect(fits()).toEqual([]);
   });
 });
 
