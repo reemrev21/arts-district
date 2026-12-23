@@ -152,6 +152,7 @@ For exhibits, the nearest interactable within reach competes with what the centr
 ```
 src/
   main.ts            Entry point. Wires up the scene, movement and screen transitions
+  app/               The parts main.ts wires together: moving between places, using things, settings, the frame loop
   data/              Museum and room definitions, loading and validating the object and painting lists
   world/             Layout planning and 3D scenes for the streets, buildings, interiors and Art Street
   exhibits/          Loading object models and placing them on stands
@@ -489,6 +490,7 @@ npm run collect:paintings   # 예술의 거리와 회화관의 그림
 ```
 src/
   main.ts            진입점. 장면, 이동, 화면 전환을 잇습니다
+  app/               main.ts 가 잇는 부분들: 장소 이동, 쓰기와 살펴보기, 설정, 프레임 루프
   data/              박물관·전시실 정의, 유물·그림 목록 읽기와 검사
   world/             거리·건물·실내·예술의 거리의 배치 계산과 3D 화면
   exhibits/          유물 모델 불러오기와 전시대 배치
