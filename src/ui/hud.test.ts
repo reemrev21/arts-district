@@ -42,6 +42,14 @@ describe('현재 위치', () => {
   });
 });
 
+describe('위쪽 가운데의 글', () => {
+  it('곳 이름, 조작 안내, 소리 안내를 한 칸에 차례로 쌓아 서로 겹치지 않게 한다', () => {
+    make();
+    const names = [...document.querySelector('.hud-notices')!.children].map((one) => one.classList[0]);
+    expect(names).toEqual(['hud-room', 'hud-hint', 'hud-sound']);
+  });
+});
+
 describe('박물관 바로가기', () => {
   const cells = () => [...document.querySelectorAll<HTMLLIElement>('.hud-nav li')];
 

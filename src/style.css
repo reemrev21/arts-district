@@ -324,27 +324,32 @@ button.directory-item:hover .directory-name, button.directory-item:focus-visible
 }
 .hud-tip[data-key]::after { content: attr(data-key); padding: 0 0.3rem; font-size: 0.72rem; color: var(--paper-dim); border: 1px solid var(--paper-faint); }
 .hud-tool:hover .hud-tip, .hud-tool:focus-visible .hud-tip { opacity: 1; visibility: visible; transition-delay: 250ms, 250ms; }
+/* 위쪽 가운데의 글: 곳 이름, 조작 안내, 소리 안내를 차례로 쌓아 서로 겹치지 않게 한다 */
+.hud-notices {
+  position: absolute; left: 50%; top: 11vh; transform: translateX(-50%); width: max-content; max-width: 86vw;
+  /* 첫 줄은 곳 이름이 숨어 있을 때도 자리를 지켜, 이름이 뜨고 질 때 아래의 안내가 움직이지 않는다 */
+  display: grid; grid-template-rows: minmax(6.2rem, auto) auto auto; justify-items: center; align-items: start; gap: 0.7rem; pointer-events: none;
+}
 .hud-hint {
-  position: absolute; left: 50%; top: 18vh; transform: translateX(-50%); width: max-content; max-width: 86vw;
-  pointer-events: none; text-align: center; font-size: 0.9rem; color: var(--paper);
+  grid-row: 2; max-width: 100%; text-align: center; font-size: 0.9rem; color: var(--paper);
 }
 /* 소리 안내: 거리에 처음 들어섰을 때 조작 안내 아래에 잠깐 떴다 사라진다 */
 .hud-sound {
-  position: absolute; left: 50%; top: calc(18vh + 2.4rem); transform: translate(-50%, 6px); display: flex; align-items: center; gap: 0.55rem;
-  width: max-content; max-width: 86vw; padding: 0.45rem 1rem 0.45rem 0.8rem; pointer-events: none; font-size: 0.82rem; letter-spacing: 0.04em;
+  grid-row: 3; transform: translateY(6px); display: flex; align-items: center; gap: 0.55rem;
+  max-width: 100%; padding: 0.45rem 1rem 0.45rem 0.8rem; font-size: 0.82rem; letter-spacing: 0.04em;
   color: var(--paper); text-shadow: none; background: rgba(var(--ink-rgb), 0.62); border: 1px solid var(--line);
   backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
   opacity: 0; visibility: hidden; transition: opacity 700ms, transform 700ms, visibility 0s 700ms;
 }
-.hud-sound.is-shown { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 600ms, 600ms, 0s; }
+.hud-sound.is-shown { opacity: 1; visibility: visible; transform: none; transition-delay: 600ms, 600ms, 0s; }
 .hud-sound svg { flex: none; }
 .hud-room {
-  position: absolute; left: 50%; top: 11vh; transform: translate(-50%, 8px); width: max-content; max-width: 86vw;
-  pointer-events: none; text-align: center; opacity: 0; transition: opacity 700ms, transform 700ms;
+  grid-row: 1; box-sizing: border-box; max-width: 100%; transform: translateY(8px);
+  text-align: center; opacity: 0; transition: opacity 700ms, transform 700ms;
   padding: 0.7rem 1.8rem 0.75rem; text-shadow: none; background: rgba(var(--ink-rgb), 0.62); border: 1px solid var(--line);
   backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
 }
-.hud-room.is-shown { opacity: 1; transform: translate(-50%, 0); }
+.hud-room.is-shown { opacity: 1; transform: none; }
 .hud-room-title { font-size: clamp(1.3rem, 2.6vw, 1.9rem); font-weight: 300; letter-spacing: 0.16em; color: var(--paper-strong); }
 .hud-room-subtitle { font-size: 0.82rem; color: var(--paper); letter-spacing: 0.06em; }
 .hud-room-subtitle:empty { display: none; }
@@ -678,9 +683,12 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .inspect-bar { font-size: 0.95rem; }
   .inspect-tool { padding: 0.7rem 1.4rem; font-size: 0.95rem; }
 }
+/* 안내 바(도슨트 버튼까지 약 1310px)와 양옆 상자가 한 줄에 들지 않는 폭에서는 상자를 바 아래로 내린다 */
+@media (max-width: 1880px) {
+  .hud-place, .hud-minimap { top: 68px; }
+}
 @media (max-width: 1400px) {
-  .hud-place { top: 68px; }
-  .hud-minimap { top: 68px; width: 208px; }
+  .hud-minimap { width: 208px; }
 }
 @media (max-width: 1180px) {
   .start-legal { grid-template-columns: 1fr; row-gap: 0.5rem; }
@@ -710,8 +718,35 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .start-sources { grid-template-columns: 1fr; }
   .start-sources-head { display: contents; }
   .start-credits { order: 3; min-height: 40px; line-height: 40px; }
-  .hud-place { top: 70px; left: 8px; }
+  .menu { padding: 0; }
+  .menu-panel { max-height: 100%; height: 100%; border: 0; }
+  .menu-head, .menu-tabs, .menu-page, .menu-foot { padding-left: 1.1rem; padding-right: 1.1rem; }
+  .menu-tabs { gap: 1.2rem; }
+  .menu-map { grid-template-columns: 1fr; }
+  .menu-rooms { grid-template-columns: 1fr; }
+  .menu-guide-museum-head { flex-direction: column; align-items: stretch; }
+  .menu-guide-actions { justify-content: flex-end; }
+  .menu-outline-rooms { display: none; }
+  .menu-field, .menu-help div { grid-template-columns: 1fr; gap: 0.2rem; }
+  .menu-field-note { grid-column: 1; }
+  .inspect-side { top: auto; right: 0; width: auto; height: 52vh; border-right: 0; border-top: 1px solid var(--line); }
+  .inspect-body { padding-left: 1.4rem; padding-right: 1.4rem; }
+  .inspect-body { padding-top: 1.4rem; }
+  .info-title { font-size: 1.4rem; }
+  .inspect-stage { left: 0; bottom: calc(52vh + 12px); gap: 0.5rem; }
+}
+/* 휴대폰: 세로 화면과, 가로로 눕힌 낮은 화면. 안내 바를 번호와 도구만으로 줄이고 나머지 단추는 왼쪽 칸에 둔다 */
+@media (max-width: 760px), (max-height: 500px) and (max-width: 1300px) {
+  .hud-place { top: 70px; left: 8px; max-width: calc(100vw - 156px); }
   .hud-minimap { top: 70px; right: 8px; width: 132px; padding: 4px; }
+  /* 곳 이름과 안내는 양옆 상자(가장 긴 것이 화면 위에서 약 300px 까지)의 아래에 둔다 */
+  .hud-notices { top: 308px; max-width: calc(100vw - 16px); grid-template-rows: auto auto auto; }
+  .hud-room { padding: 0.5rem 1.1rem 0.55rem; }
+  .hud-room-title { font-size: 1.2rem; letter-spacing: 0.12em; }
+  /* 긴 이름이 화면 절반 폭에 갇혀 세 줄이 되지 않게 한다 */
+  .hud-target, .hud-prompt { box-sizing: border-box; width: max-content; max-width: 86vw; }
+  /* 가리킨 유물 이름은 세 줄이 된 버튼에도 닿지 않게 그 위에 둔다 */
+  .hud-target { bottom: calc(8vh + 7.3rem); }
   .minimap-name { display: none; }
   .floormap-name, .floormap-exit-name, .floormap-floor-title { display: none; }
   .floormap-floors { margin-bottom: 4px; }
@@ -738,22 +773,20 @@ body.page { overflow: visible; overscroll-behavior: auto; -webkit-user-select: t
   .hud-nav { min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .hud-nav::-webkit-scrollbar { display: none; }
   .hud-nav-card { display: none; }
-  .menu { padding: 0; }
-  .menu-panel { max-height: 100%; height: 100%; border: 0; }
-  .menu-head, .menu-tabs, .menu-page, .menu-foot { padding-left: 1.1rem; padding-right: 1.1rem; }
-  .menu-tabs { gap: 1.2rem; }
-  .menu-map { grid-template-columns: 1fr; }
-  .menu-rooms { grid-template-columns: 1fr; }
-  .menu-guide-museum-head { flex-direction: column; align-items: stretch; }
-  .menu-guide-actions { justify-content: flex-end; }
-  .menu-outline-rooms { display: none; }
-  .menu-field, .menu-help div { grid-template-columns: 1fr; gap: 0.2rem; }
-  .menu-field-note { grid-column: 1; }
-  .inspect-side { top: auto; right: 0; width: auto; height: 52vh; border-right: 0; border-top: 1px solid var(--line); }
-  .inspect-body { padding-left: 1.4rem; padding-right: 1.4rem; }
-  .inspect-body { padding-top: 1.4rem; }
-  .info-title { font-size: 1.4rem; }
-  .inspect-stage { left: 0; bottom: calc(52vh + 12px); gap: 0.5rem; }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .hud-notices { gap: 0.35rem; }
+}
+/* 눕힌 작은 휴대폰은 버튼이 세 줄까지 되므로 가리킨 유물 이름을 한 줄 더 올린다 */
+@media (max-height: 500px) and (max-width: 760px) {
+  .hud .hud-target { bottom: calc(12px + 7.3rem); }
+}
+/* 눕힌 화면은 상자 아래에 자리가 없어, 안내를 왼쪽 칸(206px 까지)과 지도(148px) 사이에 둔다 */
+@media (max-height: 500px) and (max-width: 1300px) {
+  .hud-place { max-width: 190px; }
+  .hud-notices { top: 70px; left: calc(50vw + 29px); max-width: calc(100vw - 354px); gap: 0.4rem; }
+  .hud-prompt { left: calc(50vw + 29px); bottom: 12px; max-width: calc(100vw - 354px); }
+  .hud-target { left: calc(50vw + 29px); bottom: calc(12px + 5.4rem); max-width: calc(100vw - 354px); }
 }
 @media (prefers-reduced-motion: reduce) {
   button, select, .floormap-floors button, .hud-room, .fade, .hud-bar, .hud-nav-card, .hud-nav-button::after, .hud-street::after, .hud-tip, .start-arrow, .directory-name { transition: none; }

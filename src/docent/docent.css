@@ -134,10 +134,6 @@ body:has(.docent-bar:not([hidden])) .hud-hint { display: none; }
 .hud-docent:hover, .hud-docent:focus-visible { color: var(--paper-strong); border-color: var(--paper); }
 .hud-docent[aria-pressed='true'] { color: var(--ink); background: var(--paper); border-color: var(--paper); }
 
-/* 도슨트 버튼만큼 넓어진 바가 오른쪽 위 층 지도의 층 탭을 가리지 않게, 1400px 이하에서처럼 지도를 바 아래로 내린다 */
-@media (min-width: 761px) and (max-width: 1600px) {
-  body:has(.hud-docent:not([hidden])) .hud-minimap { top: 68px; }
-}
 /* 중간 폭에서는 바가 화면 밖으로 밀리지 않게 그림만 둔다(이름은 aria-label 로 남는다) */
 @media (min-width: 761px) and (max-width: 1180px) {
   .hud-docent { padding: 0 0.5rem; }
@@ -146,13 +142,16 @@ body:has(.docent-bar:not([hidden])) .hud-hint { display: none; }
 
 /* 좁은 화면(전시 안내 링크가 왼쪽 위 칸에 있는 폭)에서는 바에 버튼을 더 둘 자리가 없어, 그 칸 안의 전시 안내 아래에 둔다 */
 .hud-place-docent { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (max-width: 1300px) {
   .hud-docent { display: none; }
   .hud-place-docent:not([hidden]) {
     display: block; pointer-events: auto; padding: 0.35rem 0; width: 100%; min-height: 40px; text-align: left; font-size: 0.8rem;
     color: var(--paper); border-top: 1px solid var(--line);
   }
   .hud-place-docent[aria-pressed='true'] { color: var(--paper-strong); text-decoration: underline; text-underline-offset: 4px; }
+  /* 멈춤 띠(세 줄까지)가 떠 있는 동안에는 아래쪽 버튼을 띠 위로 올려 둘 다 눌리게 한다 */
+  body:has(.docent-chip:not([hidden])) .hud-prompt { bottom: 132px; }
+  body:has(.docent-chip:not([hidden])) .hud-target { bottom: calc(132px + 7.3rem); }
 }
 
 /* 터치 화면은 어떤 폭에서도 누를 자리를 44px 이상으로 */
@@ -174,6 +173,25 @@ body:has(.docent-bar:not([hidden])) .hud-hint { display: none; }
   .docent-invite { padding: 0; align-items: end; }
   .docent-invite-card { width: 100%; padding: 1.5rem 1.2rem 1.2rem; border-width: 1px 0 0; }
   .docent-invite-actions .primary { flex: 1; min-height: 44px; }
+}
+
+/* 눕힌 휴대폰: 도슨트 줄도 왼쪽 칸과 지도 사이에 넣고, 곳 이름은 제목만 남겨 줄과 겹치지 않게 한다 */
+@media (max-height: 500px) and (max-width: 1300px) {
+  .docent:not(.is-inspect) .docent-bar { left: calc(50vw + 29px); bottom: 8px; width: min(720px, calc(100vw - 370px)); padding: 0.6rem 0.9rem 0.2rem; }
+  .docent:not(.is-inspect) .docent-caption { min-height: 0; max-height: 4.8em; overflow-y: auto; font-size: 0.92rem; line-height: 1.6; }
+  .docent:not(.is-inspect) .docent-meta { margin-top: 0.3rem; }
+  .docent:not(.is-inspect) .docent-progress { margin-top: 0.3rem; }
+  .docent:not(.is-inspect) .docent-controls { margin-top: 0; }
+  .docent:not(.is-inspect) .docent-btn { padding: 0 0.5rem; font-size: 0.78rem; }
+  .docent:not(.is-inspect) .docent-chip { bottom: 8px; }
+  body:has(.docent-bar:not([hidden])) .hud-room-subtitle { display: none; }
+  body:has(.docent-chip:not([hidden])) .hud-prompt { bottom: 74px; }
+  body:has(.docent-chip:not([hidden])) .hud-target { bottom: calc(74px + 5.4rem); }
+}
+
+/* 작은 휴대폰은 도슨트 줄 위에 곳 이름을 띄울 자리가 없다. 같은 이름이 왼쪽 칸과 지도에 있다 */
+@media (max-width: 760px) and (max-height: 700px) {
+  body:has(.docent-bar:not([hidden])) .hud-room { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -124,13 +124,14 @@ export function startFrameLoop(deps: {
   };
 
   renderer.setAnimationLoop(() => {
-    renderer.info.reset();
     const now = performance.now();
     const dt = Math.min((now - last) / 1000, 0.1);
     frameTimes.push(now - last);
     if (frameTimes.length > 120) frameTimes.shift();
     last = now;
+    // 그리기 횟수는 지난 프레임의 것이라, 비우기 전에 읽는다.
     if (showFps) countFps(dt);
+    renderer.info.reset();
     if (inspect.isOpen) {
       inspect.render();
       return;

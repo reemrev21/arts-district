@@ -289,7 +289,10 @@ export function createHud(options: {
   const loadingLabel = el('span', 'hud-loading-label');
   const loadingBar = el('span', 'hud-loading-bar');
   loading.append(loadingLabel, loadingBar);
-  root.append(place, bar, hint, sound, room, target, prompt, loading, fps);
+  // 곳 이름, 조작 안내, 소리 안내는 함께 뜰 수 있어 한 줄기로 쌓는다.
+  const notices = el('div', 'hud-notices');
+  notices.append(room, hint, sound);
+  root.append(place, bar, notices, target, prompt, loading, fps);
   if (options.minimap) root.append(options.minimap);
   if (options.floorMap) root.append(options.floorMap);
 
